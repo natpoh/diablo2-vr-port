@@ -93,7 +93,19 @@ template <typename... A> void LogF(const char* fmt, A... a) {
     Log(b);
 }
 
+// The held switch (vr/own_effects.h: HeldSwitches): the game's VfxSetVisible detoured once the tick first switches an effect off; a held component's "on" is passed on as "off".
+HeldSwitches g_held;
+VfxVisibleFn g_origVisible = nullptr;
+std::atomic<int> g_visHook{0};   // 0 not tried, 1 in, -1 could not be put in (the tick's own switch-off each frame, as before)
+std::atomic<unsigned> g_heldCalls{0}, g_modelsAgain{0};   // since the last 10 s line: the game's "on" kept off; our hidden models the game showed again
+
+void HookVisible(uintptr_t component, uint8_t visible) {
+    if (!g_faulted.load(std::memory_order_relaxed) && g_held.Hold(component, &visible)) g_heldCalls.fetch_add(1, std::memory_order_relaxed);
+    g_origVisible(component, visible);
+}
+
 void Fault(const char* where) {
+    g_held.Clear();   // (the game's switch passes everything on again)
     if (g_faulted.exchange(true)) return;
     LogF("own effects: a fault in %s - the option is off for this session; the effects are drawn as the game draws them (what was dimmed is not touched again)", where);
 }
@@ -530,9 +542,10 @@ void ScenePass(const bool* offEntry, const uint64_t* heroAt, bool anySolid, uint
     ListLock(lock, false);
     if (!ok) { g_sceneOk = -1; Fault("the models' layers"); return; }
     g_hiddenModels.Forget(now);
+    if (c.again) g_modelsAgain.fetch_add((unsigned)c.again, std::memory_order_relaxed);   // (counted in the 10 s line)
     if (c.again && !toldAgain) {
         toldAgain = true;
-        LogF("own effects: a solid effect's model we hid was shown again by the game - hidden again (said once)");
+        LogF("own effects: a solid effect's model we hid was shown again by the game - hidden again (said once; counted in the 10 s line)");
     }
     const int nowHidden = (int)g_hiddenModels.Count();
     if (c.hidden || c.shown || c.newMine || c.newOther || nowHidden != toldHidden || (c.solid != toldSolid && c.solid == 0)) {
@@ -684,6 +697,7 @@ struct Lift {
     std::atomic<bool> aura{false};        // [render] move_own_auras (any VR view) - else Bone Armor's height (F4)
     std::atomic<uint32_t> hits{0};        // matrices written
     uint64_t since = 0;                   // (the tick's) when it was published
+    float toldCm = NAN;                   // (the tick's) the slider's height the "drawn N cm lower" line last told (LiftToldAgain)
     bool told = false, toldPlaced = false, toldNever = false;
     char name[40] = {};
 };
@@ -775,6 +789,7 @@ void PublishLifts(const LiftWant* want, size_t n, float heightCm, const float au
         l.hits.store(0);
         l.aura.store(false);
         l.told = l.toldPlaced = l.toldNever = false;
+        l.toldCm = NAN;
     }
     for (size_t i = 0; i < n; ++i) {
         if (!AnyMove(want[i].d)) continue;
@@ -792,11 +807,13 @@ void PublishLifts(const LiftWant* want, size_t n, float heightCm, const float au
             bool moved = false;
             for (int k = 0; k < 3; ++k)
                 if (slot->d[k].load() != want[i].d[k]) { slot->d[k].store(want[i].d[k]); moved = true; }
-            if (moved && !want[i].aura) slot->told = false;   // (the slider moved: told again - the aura's ahead turns with the view every frame, so it is told once)
+            // (the slider moved: told again - not when only its world units moved with the view's height, nor for the aura, whose ahead turns with the view every frame)
+            if (moved && LiftToldAgain(want[i].aura, slot->toldCm, heightCm)) slot->told = false;
         }
         Lift& l = *slot;
         if (!l.told) {
             l.told = true;
+            l.toldCm = heightCm;
             LogMove(l, want[i], heightCm, auraCm, upm);
         }
         const uint32_t hits = l.hits.load();
@@ -940,10 +957,41 @@ void Install() {
     }
 }
 
+namespace {
+// The held switch's detour, put in the first time the tick has an effect to hold (so a session that never switches one off never has it). Said once either way.
+bool EnsureVisibleHook() {
+    if (g_visHook.load(std::memory_order_relaxed) != 0) return g_visHook.load(std::memory_order_relaxed) > 0;
+    const bool in = d2rsig::Hook(RVA_VFX_SETVISIBLE, kSigVfxVisible, sizeof kSigVfxVisible, reinterpret_cast<void*>(&HookVisible), reinterpret_cast<void**>(&g_origVisible));
+    g_visHook.store(in ? 1 : -1);
+    LogF(in ? "own effects: the game's own visibility switch VfxSetVisible 0xF6A830 is held for the hero's effects switched off in F4 - when the game switches one back on (its unit's "
+              "alpha changed) it stays off at once, in every pass and eye (before: off again only at our tick, so a pass between the two could draw it)"
+            : "own effects: the game's visibility switch VfxSetVisible 0xF6A830 could NOT be held (the hook did not go in) - an effect the game switches back on is switched off again "
+              "at our tick each frame, as before");
+    return in;
+}
+
+// Every 10 s while anything was held or shown again: how often the game undid our hide (the next player log says whether the hold was needed and works).
+void HeldReport(uint64_t now) {
+    static uint64_t nextAt = 0;
+    static bool toldFirst = false;
+    const unsigned calls = g_heldCalls.load(std::memory_order_relaxed);
+    if (calls && !toldFirst) {
+        toldFirst = true;
+        LogF("own effects: the game switched a held effect of the hero's back on - kept off at its switch (first time; then a line every 10 s while it goes on)");
+    }
+    if (now < nextAt) return;
+    nextAt = now + 10000;
+    const unsigned held = g_heldCalls.exchange(0, std::memory_order_relaxed), again = g_modelsAgain.exchange(0, std::memory_order_relaxed);
+    if (held || again)
+        LogF("own effects, 10 s: the game switched the hero's held effects back on %u time%s (kept off at VfxSetVisible; %zu held now); solid models it showed again: %u (hidden again "
+             "at our 250 ms walk)", held, held == 1 ? "" : "s", g_held.Count(), again);
+}
+}  // namespace
+
 void Tick() {
-    if (g_state.load(std::memory_order_relaxed) != 1 || g_faulted.load(std::memory_order_relaxed)) return;
+    if (g_state.load(std::memory_order_relaxed) != 1 || g_faulted.load(std::memory_order_relaxed)) { g_held.Clear(); return; }
     if (!g_on.load(std::memory_order_relaxed) && !g_slow.load(std::memory_order_relaxed) && !g_lower.load(std::memory_order_relaxed) && !g_auraMove.load(std::memory_order_relaxed) &&
-        !g_touched.load(std::memory_order_relaxed)) return;   // off, and nothing of ours to give back
+        !g_touched.load(std::memory_order_relaxed)) { g_held.Clear(); return; }   // off, and nothing of ours to give back
     ++g_ticks;
     AcquireSRWLockExclusive(&g_lock);
     if (g_cands.Count() != 0) {   // the table's overlays of units not known as the hero's: his, if they stand at his place (only while no key of his is known)
@@ -969,8 +1017,11 @@ void Tick() {
     bool anySolid = false;
     LiftWant lifts[kLifts];   // [render] lower_own_effects: the hero's solid overlays to draw lower now
     size_t nLifts = 0;
+    uintptr_t heldNow[HeldSwitches::kCapacity] = {};   // the effect components switched off now: held at the game's switch (published after the loop)
+    size_t nHeld = 0;
     if (g_tracker.Count() == 0) {
         ReleaseSRWLockExclusive(&g_lock);
+        g_held.Clear();
         if (LiftsLive()) PublishLifts(lifts, 0, 0.0f, nullptr, 0.0f, GetTickCount64());   // (ours given back)
         if (g_hiddenModels.Count()) ScenePass(offEntry, heroAt, false, GetTickCount64());   // (ours given back)
         return;
@@ -1033,6 +1084,7 @@ void Tick() {
         }
         if (p.visible < 0 && !p.setFade) {
             Apply(p, effect, true, &s.st);
+            if (s.st.hidden && comp && nHeld < HeldSwitches::kCapacity) heldNow[nHeld++] = comp;   // (still off: still held)
             if (effect && !s.told && set.on && f4) {
                 s.told = true;
                 LogF("own effects: \"%s\" (entity %08X) - %s group, the effect is made (%p)", s.name, s.entity, GroupName(s.group), (void*)effect);
@@ -1040,9 +1092,11 @@ void Tick() {
             continue;
         }
         bool ok = false;
+        if (p.visible == 1) g_held.Remove(comp);   // (let go before our own "on": the held switch would keep it off)
         if (!Write(comp, p, &ok)) { Fault("the Fade write"); break; }
         Apply(p, effect, ok, &s.st);
         if (s.st.hidden || s.st.faded) touched = true;
+        if (s.st.hidden && comp && nHeld < HeldSwitches::kCapacity) heldNow[nHeld++] = comp;
         if (p.visible == 0 && onAgain) {
             if (!s.toldOnAgain) {
                 s.toldOnAgain = true;
@@ -1068,6 +1122,9 @@ void Tick() {
         }
     }
     ReleaseSRWLockExclusive(&g_lock);
+    if (!g_faulted.load(std::memory_order_relaxed) && (nHeld == 0 || EnsureVisibleHook())) g_held.Publish(heldNow, nHeld);   // the game's own switch kept off for them
+    else g_held.Clear();
+    HeldReport(now);
     if (!g_faulted.load(std::memory_order_relaxed)) ScenePass(offEntry, heroAt, anySolid, now);   // (outside our lock: it takes the game's)
     PublishLifts(lifts, nLifts, set.heightCm, auraCm, upm, now);
     if (LiftsLive()) touched = true;

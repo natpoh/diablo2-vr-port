@@ -196,4 +196,17 @@ inline bool RightArmMatrix(const Mat& bindShield, const Mat& bindRightForearm, c
     return weaponback::Finite(weaponback::Pos(m));
 }
 
+// [shield] heads_hang_other_hand: a Necromancer's head that follows the wand to the right arm is HELD in the right hand, not strapped to the right forearm - the item as the
+// game's animation holds it against the LEFT hand (`itemNow` against `leftHandNow`, both the game's pose), reflected in the body's plane and carried by the right hand as it is
+// now. The same reflection as RightArmMatrix with the hands in place of the forearms: the item put into the left hand's bind pose (`bindLeftHand`), reflected, carried by the
+// right hand from its bind pose (`bindRightHand`) to `rightHandNow`; row `acrossRow` negated when that gives the handedness `wantSign` (the left attach bone's own). The hand's
+// bend at the wrist moves it - the forearm's does not decide it. False for numbers that are not usable (a squashed hand: the game hides the item by shrinking its bone).
+inline bool RightHandMatrix(const Mat& itemNow, const Mat& leftHandNow, const Mat& bindLeftHand, const Mat& bindRightHand, const Mat& rightHandNow, float planeX,
+                            int acrossRow, int wantSign, Mat* out) {
+    *out = itemNow;
+    if (DetSign(leftHandNow) == 0 || DetSign(bindLeftHand) == 0) return false;
+    const Mat inBind = weaponback::Mul(weaponback::Mul(itemNow, weaponback::InvAffine(leftHandNow)), bindLeftHand);   // the item in the left hand's bind pose
+    return RightArmMatrix(inBind, bindRightHand, rightHandNow, planeX, acrossRow, wantSign, out);
+}
+
 }  // namespace shieldmirror

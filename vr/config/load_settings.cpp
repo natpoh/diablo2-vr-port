@@ -1221,10 +1221,21 @@ void LoadSettings() {
     g_set.pointPickupReach.store(std::clamp(IniF(L"input", L"point_pickup_reach_cells", 0.0f), 0.0f, unleashed::lootaim::ReachCells));
     g_set.flatPortalNoOval.store(IniB(L"input", L"flat_portal_no_oval", true));
     g_set.portalNoOval.store(IniB(L"render", L"portal_no_oval", false));
+    g_set.portalRingOnOval.store(IniB(L"render", L"portal_ring_on_oval", false));         // live (vr/portal_ring.h)
+    g_set.flatPortalRingOnOval.store(IniB(L"input", L"flat_portal_ring_on_oval", false)); // live
     g_set.portalLookHorizon.store(IniB(L"input", L"portal_look_horizon", false));
     g_set.portalAuto.store(IniB(L"input", L"portal_auto", false));
     g_set.portalAutoRadius.store(std::clamp(IniF(L"input", L"portal_auto_radius", 4.0f), 1.0f, 10.0f));
     g_set.portalAutoDelay.store(std::clamp((int)IniF(L"input", L"portal_auto_delay_ms", 150.0f), 0, 2000));
+    g_set.walkEnter.store(IniB(L"input", L"walk_enter", false));                 // vr/walk_enter.h; live
+    g_set.walkEnterWarps.store(IniB(L"input", L"walk_enter_warps", true));
+    g_set.walkEnterWaypoints.store(IniB(L"input", L"walk_enter_waypoints", false));
+    g_set.walkEnterRadius.store(std::clamp(IniF(L"input", L"walk_enter_radius", 2.0f), 0.5f, 5.0f));
+    g_set.flatWalkEnter.store(IniB(L"input", L"flat_walk_enter", false));
+    g_set.flatWalkEnterWarps.store(IniB(L"input", L"flat_walk_enter_warps", true));
+    g_set.flatWalkEnterWaypoints.store(IniB(L"input", L"flat_walk_enter_waypoints", false));
+    g_set.flatWalkEnterRadius.store(std::clamp(IniF(L"input", L"flat_walk_enter_radius", 2.0f), 0.5f, 5.0f));
+    g_set.walkEnterDelay.store(std::clamp((int)IniF(L"input", L"walk_enter_delay_ms", 150.0f), 0, 2000));
     // ([render] floors_stay, was keep_room_heights, removed in 0.209.9: room_stitch fixes the same step - a kept ini's line is ignored)
     g_set.roomStitch.store(IniB(L"render", L"room_stitch", true));             // (D2R VR Unleashed's room stitch, Cal - on since 0.209.9)
     // ([ceiling] top_from_level, D2R VR Unleashed's ceiling top, removed after 0.210.4 - Serg 2026-11-10: it lifted our ceilings; a kept line is ignored)
@@ -1768,6 +1779,9 @@ void LoadSettings() {
     g_set.forearmShare.store(std::clamp(IniF(L"hands", L"forearm_twist_share", 0.5f), 0.0f, 1.0f));
     g_set.shieldForearm.store(IniB(L"shield", L"forearm", true));
     g_set.headsHang.store(IniB(L"shield", L"heads_hang", true));
+    g_set.headsCone.store(IniB(L"shield", L"heads_hang_cone", false));   // [shield] heads_hang_cone: off = it hangs straight down whatever the hand does, as before
+    g_set.headsConeDeg.store(std::clamp(IniF(L"shield", L"heads_hang_cone_angle", 100.0f), 30.0f, 170.0f));   // (heads_hang_cone_deg, the first cone's - about the game's hold line - is not read)
+    g_set.headsOtherHand.store(IniB(L"shield", L"heads_hang_other_hand", false));   // [shield] heads_hang_other_hand: off = the right-forearm strap, as before
     g_set.townHeadsLook.store(IniB(L"world", L"town_heads_look", false));
     g_set.townHeadsRangeM.store(std::clamp(IniF(L"world", L"town_heads_look_range_m", 7.0f), 2.0f, 20.0f));
     g_set.townHeadsChance.store(std::clamp((int)IniF(L"world", L"town_heads_look_chance", 50.0f), 0, 100));

@@ -210,6 +210,9 @@ void PushArms() {
     for (int side = 0; side < 2; ++side) in.shieldBusy[side] = engitem::BeltBusy(side);
     in.shieldForearm = own && (g_set.shieldForearm.load() || in.shieldHolster) && viewgate::F4() && gamestate::LeftShield();         // [shield] forearm: F4 only
     in.headsHang = own && g_set.headsHang.load() && viewgate::F4() && gamestate::HeadSide() >= 0;   // [shield] heads_hang: F4 only, a head in either hand slot
+    in.headsOtherHand = in.headsHang && g_set.headsOtherHand.load();
+    in.headSide = gamestate::HeadSide();
+    in.headsConeDeg = in.headsHang && g_set.headsCone.load() ? g_set.headsConeDeg.load() : 180.0f;   // [shield] heads_hang_cone: 180 = none                                 // [shield] heads_hang_other_hand: on the right arm, from the right hand
     {   // [shield] heads_hang: once for each change, what the hands hold and whether a head hangs (or why not)
         const int headSide = gamestate::HeadSide();
         const uint32_t codes[2] = {gamestate::HandCode(0), gamestate::HandCode(1)};
@@ -668,6 +671,20 @@ void PushArms() {
         const char* now = in.headsHang ? skel::HeadStatus() : nullptr;
         if (now != told) { told = now; if (now) LogF("vrcam: head hang: %s", now); }
         if (in.headsHang) { const std::string note = skel::HeadTakeNote(); if (!note.empty()) Log(("vrcam: " + note).c_str()); }
+        // which arm the head is on ([hands] shoulder_draw_shield moves it to the right one when the wand ends up in the left hand) and what holds it there
+        static int toldArm = -9;
+        const int wire = shieldarmwire::Arm();   // (the pose's own Input gets it there; this copy does not)
+        const int arm = !in.headsHang ? -9 : wire == 0 || wire == 2 ? wire : in.headSide == 0 ? 10 : wire;   // 10: in the right hand slot
+        if (arm != toldArm) {
+            toldArm = arm;
+            if (in.headsHang)
+                LogF("vrcam: heads hang - the head is %s", arm == 0 ? (in.headsOtherHand ? "on the RIGHT arm (it followed the wand): hangs from the right hand ([shield] heads_hang_other_hand)"
+                                                                                       : "on the RIGHT arm (it followed the wand): strapped to the right forearm and hung from that strap - the wrist's bend does not move it ([shield] heads_hang_other_hand off)")
+                                                       : arm == 2 ? "put away (shoulder_draw_shield_stow): not drawn"
+                                                       : arm == 10 ? (in.headsOtherHand ? "in the RIGHT hand slot: hangs from the right hand ([shield] heads_hang_other_hand)"
+                                                                                        : "in the RIGHT hand slot, drawn by the game on the left arm: hangs from the left hand ([shield] heads_hang_other_hand off)")
+                                                       : "on the left arm: hangs from the left hand");
+        }
     }
     if (const std::string note = skel::ArmTakeNote(); !note.empty()) Log(("vrcam: " + note).c_str());   // the arms as drawn (once per rig), [arms] full_reach's work
     in.dollTrace = g_set.dollTrace.load();

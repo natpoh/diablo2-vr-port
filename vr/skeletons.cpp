@@ -3040,6 +3040,7 @@ void PoseFlail(uintptr_t self) {
 // the cord's knot, the handle), so that it hangs under gravity, swings after the hand and twists after its turn. It swings in the ROOM, as the
 // flail's chain does. Only the bone matrices of the hero's own head; the item, its block and its stats are the game's. Unticked or any other
 // view: nothing runs, nothing is written - as before.
+std::atomic<float> g_headCone{180.0f};               // Set(): [shield] heads_hang_cone's half-angle, degrees (180: none - it hangs straight down, as before)
 std::atomic<bool> g_headOn{false};                   // Set(): [shield] heads_hang with the arms on the controllers (vrcam: F4 and a head in a hand slot)
 std::atomic<const char*> g_headWhy{"no head posed yet"};
 std::atomic<ULONGLONG> g_headSeenAt{0};              // the last pose of any head skeleton the hook met (HeadStatus: none lately is a reason too)
@@ -3057,6 +3058,8 @@ struct HeadHands {
     Mat attach[kHeadBones]{};
     Mat heroModel{};
     Mat toRoom{};
+    bool wristOk[2] = {};                            // [shield] heads_hang_cone: each wrist (the hand bone, [0] right, [1] left) as this pose left it - the cone's axis runs from it
+    V3 wrist[2]{};                                   // through the cord's knot (model space)
 };
 SRWLOCK g_headLock = SRWLOCK_INIT;
 HeadHands g_headHands;
@@ -3072,6 +3075,8 @@ void NoteHeadHands(uintptr_t self, const Hero& h, const Input& in, const std::ve
         f.attach[b] = newW[bones[b]];
         f.ok[b] = Len(V3{f.attach[b].m[0], f.attach[b].m[1], f.attach[b].m[2]}) > 0.05f && boneguard::Finite(f.attach[b].m);
     }
+    for (int s = 0; s < 2; ++s)
+        if (h.hand[s] >= 0 && h.hand[s] < (int)newW.size() && boneguard::Finite(newW[h.hand[s]].m)) { f.wrist[s] = Pos(newW[h.hand[s]]); f.wristOk[s] = true; }
     const V3 head = in.haveEye ? V3{in.eyeModel[0], in.eyeModel[1], in.eyeModel[2]} : Pos(newW[h.head]);
     const float upm = std::clamp(head.y / std::max(0.8f, in.userHeadM), 2.0f, 8.0f) * in.scale;   // model units per metre
     flailchain::Mat room;
@@ -3102,6 +3107,38 @@ bool HoldHead(const Hero& h, const std::vector<Mat>& oldW, std::vector<Mat>& new
         Propagate(h, before, newW, fromS, h.shield);
     }
     return true;
+}
+
+// [shield] heads_hang_other_hand: the head followed the wand to the RIGHT arm ([hands] shoulder_draw_shield: the wand ended up in the left hand). Off, it is strapped to the
+// right forearm as a shield is (StrapShield, mirrored) and hangs from that strap: it turns with the forearm's twist but not with the wrist's bend - the hand bends through it.
+// On: both of the head's bones (the left attach bone and shield_attach) are carried by the right HAND - the game's hold of them against its left hand, reflected in the body's
+// plane (shieldmirror::RightHandMatrix) - and PoseHead hangs it from there as it does from the left hand. A head the game hides (shrunk to a point: a weapon swap) stays the
+// game's. True when the right hand holds it.
+bool HoldHeadOther(const Hero& h, const std::vector<Mat>& oldW, std::vector<Mat>& newW) {
+    const int kl = h.hand[1], kr = h.hand[0];
+    if (kl < 0 || kr < 0 || h.weapon[1] < 0 || !h.bindOk) return false;
+    const Mat anim = Mul(oldW[h.weapon[1]], InvAffine(oldW[kl]));
+    if (Len({anim.m[0], anim.m[1], anim.m[2]}) < 0.3f) return false;   // hidden by the game
+    weaponback::Mat bl, br, ln, rn;
+    memcpy(bl.m, h.bind[kl].m, sizeof bl.m); memcpy(br.m, h.bind[kr].m, sizeof br.m);
+    memcpy(ln.m, oldW[kl].m, sizeof ln.m); memcpy(rn.m, newW[kr].m, sizeof rn.m);
+    const float planeX = shieldmirror::PlaneX(bl, br);
+    const int bones[2] = {h.weapon[1], h.shield >= 0 && h.shield != h.weapon[1] ? h.shield : -1};
+    bool held = false;
+    for (const int b : bones) {
+        if (b < 0) continue;
+        weaponback::Mat item, out;
+        memcpy(item.m, oldW[b].m, sizeof item.m);
+        const double d = boneguard::Det(oldW[b].m);
+        if (!shieldmirror::RightHandMatrix(item, ln, bl, br, rn, planeX, 0, d < -1e-9 ? -1 : d > 1e-9 ? 1 : -1, &out)) continue;
+        const std::vector<Mat> before = newW;
+        memcpy(newW[b].m, out.m, sizeof newW[b].m);
+        std::vector<char> fromS(h.count, 0);
+        fromS[b] = 1;
+        Propagate(h, before, newW, fromS, b);
+        held = true;
+    }
+    return held;
 }
 
 // A head skeleton met: where it hangs from, learned from its bind pose and its meshes' boxes, or why not.
@@ -3306,7 +3343,21 @@ void PoseHead(uintptr_t self) {
     if (!Get(self + 0x20, &world) || !Get(world, &worldCount) || worldCount != held.count || !Get(world + 4, &matrices) || !matrices) { why("its pose matrices are not the skeleton's"); return; }
     flailchain::Mat pose[kHeadMaxBones];
     if (!SafeCopy(pose, (const void*)matrices, sizeof(Mat) * (size_t)held.count)) { why("its pose matrices did not read"); return; }
-    const headhang::Done done = headhang::Drive(held.rig, held.state, toSim, fromSim, dt, {0.0f, -9.81f, 0.0f}, 1.0f, headhang::Params{}, pose, held.count);
+    headhang::Params hp;
+    hp.coneDeg = g_headCone.load(std::memory_order_relaxed);   // [shield] heads_hang_cone (180: none)
+    if (hp.coneDeg < 179.5f) {   // its axis: out of the fist - from the nearer wrist through the knot (a twist of the hand about the forearm hardly moves it)
+        const flailchain::V3 knot = flailchain::Position(toSim);
+        float best = 1e30f;
+        for (int s = 0; s < 2; ++s) {
+            if (!hands.wristOk[s]) continue;
+            const V3 m = hands.wrist[s];
+            const float* t = hands.toRoom.m;   // (the point through the model -> room matrix, row vectors)
+            const flailchain::V3 out = knot - flailchain::V3{m.x * t[0] + m.y * t[4] + m.z * t[8] + t[12], m.x * t[1] + m.y * t[5] + m.z * t[9] + t[13], m.x * t[2] + m.y * t[6] + m.z * t[10] + t[14]};
+            const float l = flailchain::Length(out);
+            if (l > 0.01f && l < 0.4f && l < best) { best = l; hp.coneAxis = out * (1.0f / l); }   // (1 .. 40 cm: the knot in that hand; else the hand's hold line)
+        }
+    }
+    const headhang::Done done = headhang::Drive(held.rig, held.state, toSim, fromSim, dt, {0.0f, -9.81f, 0.0f}, 1.0f, hp, pose, held.count);
     if (!held.state.live) { why("the head's hang did not start (its frame is not square)"); return; }
     for (int i = 0; i < held.count; ++i)
         if (!boneguard::Finite(pose[i].m)) { why("the head's pose did not come out as numbers"); held.state.live = false; return; }
@@ -6100,8 +6151,14 @@ void PoseBody(uintptr_t self, const Hero& h, const Input& given, const weight::O
         }
     };
     // [shield] heads_hang: a Necromancer's head on the left arm is not strapped - it hangs from the hand (its own bones swing it: PoseHead)
-    const bool headHangs = in.headsHang && in.mode == 2 && in.shieldArm != 0 && in.shieldArm != 2;
-    if (headHangs) {
+    // [shield] heads_hang_other_hand: one in the RIGHT hand slot, or one that followed the wand to the right arm, hangs from the right hand (off: the left hand, or the
+    // strap on the right forearm below, as before)
+    const bool headOtherHand = in.headsHang && in.headsOtherHand && in.mode == 2 && (in.shieldArm == 0 || (in.headSide == 0 && in.shieldArm != 2));
+    const bool headHangs = !headOtherHand && in.headsHang && in.mode == 2 && in.shieldArm != 0 && in.shieldArm != 2;
+    if (headOtherHand) {
+        if (in.handsValid & 1u) HoldHeadOther(h, oldW, newW);
+        g_shieldStrapped.store(0);
+    } else if (headHangs) {
         if (in.handsValid & 2u) HoldHead(h, oldW, newW);
         g_shieldStrapped.store(0);
     } else if (in.shieldForearm && in.mode == 2 && in.shieldArm == 2 && (shieldBones[0] >= 0 || shieldBones[1] >= 0)) {
@@ -6123,7 +6180,7 @@ void PoseBody(uintptr_t self, const Hero& h, const Input& given, const weight::O
     // shield on opposite arms - unless the right hand alone holds the weapon now (passed over to it): then strapped to the left forearm, the game's own arm (strapped, not left
     // to the game's pose: the left attach bone, which some rigs hang the shield on, carries the weapon's pose now). Only the drawing; the slots stay the game's.
     int rightSlotShieldArm = -1;   // the forearm the right slot's shield is strapped to this pose (0 right, 1 left; -1 not strapped): [hands] shield_fist closes that hand
-    if (carriedB >= 0 && in.leftSlotShieldRight && !in.shieldForearm && !headHangs) {
+    if (carriedB >= 0 && in.leftSlotShieldRight && !in.shieldForearm && !headHangs && !headOtherHand) {
         const bool holdsR = wo.on && wo.holds[0], holdsL = wo.on ? wo.holds[1] : true;   // (without the weight model the slot's hand, the left, holds it)
         const int arm = drawnhand::ShieldArm(holdsR, holdsL);
         bool strapped = false;
@@ -10545,6 +10602,7 @@ void Set(const Input& in) {
     g_flailHit.store(std::clamp(in.flailHit, 0.0f, 2.0f));
     g_flailWeight.store(std::clamp(in.flailWeight, 0.25f, 4.0f));
     g_headOn.store(in.headsHang && in.mode == 2);
+    g_headCone.store(std::clamp(in.headsConeDeg, 0.0f, 180.0f));
 #endif
 }
 

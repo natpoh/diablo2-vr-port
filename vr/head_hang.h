@@ -23,6 +23,12 @@
 // it overshoots a little and settles). The head's frame is carried along as the cord swings by the least turn of the cord's line (it never
 // flips as the hand turns over: the frame is the head's own, not one rebuilt from the hand's each frame).
 //
+// [shield] heads_hang_cone (Params::coneDeg, off as shipped): a free hang lets the hand bend through the head - point the fingers up and the head still
+// hangs straight down, back through the wrist (a player's report, 2026-11-28: "moving it in and out, it stays in place, floating, passing through your
+// hand"). With the cone the cord swings no farther than coneDeg from a line out of the fist (Params::coneAxis: from the wrist through the cord's knot -
+// the hand's own forward line, which a twist of the hand about the forearm hardly moves, so the head still turns freely about its cord; Serg, 2026-11-30:
+// a cone about the game's hold line dragged the head round with every twist), so a bent wrist takes the head along; inside the cone nothing changes.
+//
 // Matrices are row-major 4x4 in the row-vector convention (p' = p * M, translation in m[12..14]) - the layout of the game's bone matrices.
 #pragma once
 
@@ -168,7 +174,36 @@ struct Params {
     float twistDamping = 0.3f;   // of critical: a little under, so it overshoots a little and settles
     float maxStep = 1.0f / 240.0f;
     int maxSubsteps = 24;
+    // [shield] heads_hang_cone: the cord swings no farther than this many degrees from the line the hand holds it along (the game's own hold of the head against
+    // the hand - out of the fist, never into it): a free hang otherwise, but the head cannot hang back up through the hand, the wrist or the forearm; bend the
+    // wrist past it and the cone's wall takes the head along. 180 or more: no cone - it hangs straight down whatever the hand does (as before).
+    float coneDeg = 180.0f;
+    // The cone's axis, the simulation's frame, unit: out of the fist - the hook gives the wrist -> knot line. None (not a direction): the line the hand holds
+    // the head along (the carrier's `down` through the hand's frame), as the first cone had it - that one turns with every twist of the hand.
+    V3 coneAxis{0.0f, 0.0f, 0.0f};
 };
+// The cone's axis for this frame: p.coneAxis when it is a direction, else the hand's hold line.
+inline V3 ConeAxis(const Params& p, const V3* handRows, V3 down) { return Length(p.coneAxis) > 0.5f ? Unit(p.coneAxis) : Unit(Through(handRows, down)); }
+
+// The cord's line kept inside the cone about `axis` (unit) of half-angle `deg`: `line` (unit) as it is when inside, else the nearest line on the cone's wall
+// (in the plane of the axis and the line; a line straight against the axis: any side, the one square to `axis` nearest `side`). `wall`: that wall's outward
+// normal (the way the angle grows), when the line was moved. Off (deg >= 180, or an axis that is no direction): the line as it is, false.
+inline bool InCone(V3 axis, float deg, V3 line, V3 side, V3* out, V3* wall) {
+    *out = line;
+    if (!(deg < 179.5f) || !(Length(axis) > 0.5f) || !(Length(line) > 0.5f)) return false;
+    const float a = std::clamp(deg, 0.0f, 179.5f) * (kPi / 180.0f), cosMax = std::cos(a), sinMax = std::sin(a);
+    const float c = Dot(line, axis);
+    if (c >= cosMax) return false;
+    V3 perp = line - axis * c;
+    if (!(Length(perp) > 1e-5f)) {
+        perp = side - axis * Dot(side, axis);
+        if (!(Length(perp) > 1e-5f)) perp = Cross(axis, std::fabs(axis.x) < 0.9f ? V3{1.0f, 0.0f, 0.0f} : V3{0.0f, 1.0f, 0.0f});
+    }
+    perp = Unit(perp);
+    *out = axis * cosMax + perp * sinMax;
+    *wall = perp * cosMax - axis * sinMax;
+    return true;
+}
 
 struct State {
     flailchain::Sim sim;    // [0] the cord's top on the hand, [1] the head's weight
@@ -181,8 +216,13 @@ struct State {
 
     // At rest, hanging straight down from `anchor` (the hand's place of the cord's top): the head as the hand carries it (`hand`, unit rows)
     // turned by the least turn that takes its hanging line (`down`, the carrier's own axes) onto gravity's.
-    void Start(const V3* handRows, V3 down, V3 anchor, float cord, V3 gravity) {
-        const V3 g = Unit(gravity), c = Unit(Through(handRows, down));
+    // With a cone (coneDeg under 180: [shield] heads_hang_cone) it starts on the cone's wall when straight down is outside it.
+    void Start(const V3* handRows, V3 down, V3 anchor, float cord, V3 gravity, float coneDeg = 180.0f, V3 coneAxis = {}) {
+        const V3 c = Unit(Through(handRows, down));
+        Params cp;
+        cp.coneAxis = coneAxis;
+        V3 g = Unit(gravity), wall;
+        InCone(ConeAxis(cp, handRows, down), coneDeg, Unit(gravity), Unit(gravity), &g, &wall);
         for (int i = 0; i < 3; ++i) { hand[i] = handRows[i]; head[i] = flailchain::TurnLeast(c, g, handRows[i]); }
         Square(head);
         length = std::max(cord, 1e-4f);
@@ -203,6 +243,16 @@ struct State {
         sim.SetLengths(&length);
         sim.Step(sim.x[0], anchor, dt, g, fp);
         if (!sim.live) { live = false; return; }
+        {   // [shield] heads_hang_cone: out of the fist, never into the hand - the weight put back on the cone's wall, its speed out through the wall taken away (no bounce)
+            const V3 d = sim.x[1] - sim.x[0];
+            const float l = Length(d);
+            V3 kept, wall;
+            if (l > 1e-6f && InCone(ConeAxis(p, handRows, down), p.coneDeg, d * (1.0f / l), Unit(g), &kept, &wall)) {
+                sim.x[1] = sim.x[0] + kept * l;
+                const float out = Dot(sim.v[1] - sim.anchorVel, wall);
+                if (out > 0.0f) sim.v[1] = sim.v[1] - wall * out;
+            }
+        }
         // the head's frame carried along with the cord's line (its least turn: no twist of its own)
         const V3 was = Unit(Through(head, down)), line = Line();
         const V3 now = Length(line) > 0.5f ? line : was;
@@ -294,13 +344,13 @@ inline Done Drive(const Rig& rig, State& s, const Mat& toSim, const Mat& fromSim
     const float scale = (Length(flailchain::Row(toSim, 0)) + Length(flailchain::Row(toSim, 1)) + Length(flailchain::Row(toSim, 2))) / 3.0f;
     Done done = Done::Held;
     if (!s.live || !(dt <= 0.25f) || !(Length(anchor - s.sim.x[0]) <= jump) || (Det(hand) < 0.0f) != (Det(s.hand) < 0.0f)) {
-        s.Start(hand, rig.down, anchor, rig.length * scale, gravity);
+        s.Start(hand, rig.down, anchor, rig.length * scale, gravity, p.coneDeg, p.coneAxis);
         done = Done::Started;
     } else if (dt >= 0.0005f) {
         s.length = std::max(rig.length * scale, 1e-4f);   // (a scale change of the item carries it)
         s.Step(hand, rig.down, anchor, dt, gravity, p);
         done = Done::Stepped;
-        if (!s.live) { s.Start(hand, rig.down, anchor, rig.length * scale, gravity); done = Done::Started; }
+        if (!s.live) { s.Start(hand, rig.down, anchor, rig.length * scale, gravity, p.coneDeg, p.coneAxis); done = Done::Started; }
     }
     if (!s.live) return done;
     const Mat W = flailchain::Mul(flailchain::Mul(flailchain::Mul(toSim, Translate(anchor * -1.0f)), flailchain::Mul(Turn(hand, s.head), Translate(anchor))), fromSim);

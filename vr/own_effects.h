@@ -32,6 +32,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -663,6 +664,56 @@ private:
     std::array<uint64_t, 16> k_{};
     unsigned next_ = 0;
 };
+
+// -- the held switch: the game's own VfxSetVisible kept at "off" for the effects the tick has switched off (F4, under 100 %). Serg 2026-11-29 on 0.225.2: Energy Shield still
+// in the LEFT eye in F4 although the log said it was not drawn and its three models were hidden. The game switches an overlay's effects back ON whenever its unit's alpha changes
+// (0x76DFD5 -> VfxSetVisible); the tick found that and switched it off again - but only at its own place in the frame (the registry's close on the game thread), so whatever the
+// renderer took between the game's "on" and our "off" was drawn: in a frame of two passes (or of one eye by turns) one eye's pass can always fall in that gap. Held at the
+// switch itself, the game's "on" for such an effect is passed on as "off", on whatever thread, before anything is drawn. The tick publishes the whole set every frame (a component
+// of an effect no longer held - the slider at 100 %, not F4, the option off, the effect gone - is let go before the tick's own "on" for it). One writer (the tick), any readers.
+class HeldSwitches {
+public:
+    static constexpr size_t kCapacity = 16;   // (as many as the tracker's effects)
+    // The game's call VfxSetVisible(component, *visible): a held component asked to be shown is kept off. True when *visible was changed.
+    bool Hold(uintptr_t component, uint8_t* visible) const {
+        if (!*visible || component == 0 || !Has(component)) return false;
+        *visible = 0;
+        return true;
+    }
+    bool Has(uintptr_t component) const {
+        if (component == 0) return false;
+        for (const auto& c : c_) if (c.load(std::memory_order_acquire) == component) return true;
+        return false;
+    }
+    void Remove(uintptr_t component) {
+        if (component == 0) return;
+        for (auto& c : c_) if (c.load(std::memory_order_relaxed) == component) c.store(0, std::memory_order_release);
+    }
+    // This frame's whole set (n at most kCapacity; more are not held): the ones not in it let go first, then the new ones put in.
+    void Publish(const uintptr_t* comps, size_t n) {
+        if (n > kCapacity) n = kCapacity;
+        for (auto& c : c_) {
+            const uintptr_t v = c.load(std::memory_order_relaxed);
+            if (!v) continue;
+            bool keep = false;
+            for (size_t i = 0; i < n; ++i) if (comps[i] == v) keep = true;
+            if (!keep) c.store(0, std::memory_order_release);
+        }
+        for (size_t i = 0; i < n; ++i) {
+            if (comps[i] == 0 || Has(comps[i])) continue;
+            for (auto& c : c_)
+                if (c.load(std::memory_order_relaxed) == 0) { c.store(comps[i], std::memory_order_release); break; }
+        }
+    }
+    void Clear() { for (auto& c : c_) c.store(0, std::memory_order_release); }
+    size_t Count() const { size_t k = 0; for (const auto& c : c_) if (c.load(std::memory_order_relaxed)) ++k; return k; }
+private:
+    std::array<std::atomic<uintptr_t>, kCapacity> c_{};
+};
+
+// [render] lower_own_effects' log line "drawn N cm lower" is told again only when the slider's height changed (half a centimetre or more) - not when only the world units of it
+// changed (they follow the view's height, so they move with every crouch and nod: Serg's 0.225.2 log had 671 such lines in 40 s, a line costing ~1 ms).
+inline bool LiftToldAgain(bool aura, float toldCm, float nowCm) { return !aura && std::isfinite(toldCm) && std::isfinite(nowCm) && std::fabs(toldCm - nowCm) >= 0.5f; }
 
 }  // namespace owneffects
 

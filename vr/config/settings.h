@@ -386,10 +386,21 @@ struct Settings {
     std::atomic<float> pointPickupReach{0.0f};  // [input] point_pickup_reach_cells: past this from the hero A takes no item (0 = any distance: the hero walks up)
     std::atomic<bool>  flatPortalNoOval{true};   // [input] flat_portal_no_oval: flat F2 / F3, the town portal's black oval not drawn (vr/portal_oval.h)
     std::atomic<bool>  portalNoOval{false};      // [render] portal_no_oval: the same in VR, F2 / F3 / F4 (F1 from above keeps it)
+    std::atomic<bool>  portalRingOnOval{false};      // [render] portal_ring_on_oval: VR F2 / F3, the portal's ring kept on its oval (vr/portal_ring.h)
+    std::atomic<bool>  flatPortalRingOnOval{false};  // [input] flat_portal_ring_on_oval: the same in flat F2
     std::atomic<bool>  portalLookHorizon{false}; // [input] portal_look_horizon: flat F3, the look back to the horizon after a portal or waypoint (vr/portal_auto.h)
     std::atomic<bool>  portalAuto{false};        // [input] portal_auto: flat F2 / F3, walking into a portal enters it by the game's own click (vr/portal_auto.h)
     std::atomic<float> portalAutoRadius{4.0f};   // [input] portal_auto_radius: how near (world units, 2 a cell)
     std::atomic<int>   portalAutoDelay{150};     // [input] portal_auto_delay_ms: how long that near, walking, before it is entered
+    std::atomic<bool>  walkEnter{false};         // [input] walk_enter: VR F4, walking into a portal (or stairs / a cave mouth) enters it by the game's own interact (vr/walk_enter.h)
+    std::atomic<bool>  walkEnterWarps{true};     // [input] walk_enter_warps: level warps (stairs, cave mouths, dungeon doors, trap doors) too, not only portals
+    std::atomic<bool>  walkEnterWaypoints{false};// [input] walk_enter_waypoints: waypoints too (they open the waypoint menu)
+    std::atomic<float> walkEnterRadius{2.0f};    // [input] walk_enter_radius: how near, cells (a level warp's reach 1.5 cells more)
+    std::atomic<bool>  flatWalkEnter{false};     // [input] flat_walk_enter: flat F2 / F3 (W A S D), the same walk-in by the game's own click - in place of portal_auto
+    std::atomic<bool>  flatWalkEnterWarps{true}; // [input] flat_walk_enter_warps
+    std::atomic<bool>  flatWalkEnterWaypoints{false}; // [input] flat_walk_enter_waypoints
+    std::atomic<float> flatWalkEnterRadius{2.0f};// [input] flat_walk_enter_radius: cells
+    std::atomic<int>   walkEnterDelay{150};      // [input] walk_enter_delay_ms: how long that near, walking at it, before it is entered
     std::atomic<bool>  roomStitch{true};         // [render] room_stitch: a room built meets its built neighbour nearest the hero (D2R VR Unleashed, Cal; every view; on since 0.209.9)
     std::atomic<bool>  terrainHeights{false};    // [render] terrain_heights: each ground tile at its own floor's height, stitched to its neighbours (vr/terrain_heights.h)
     std::atomic<bool>  findPrevMatrix{false};
@@ -514,6 +525,9 @@ struct Settings {
     std::atomic<float> forearmShare{0.5f};  // [hands] forearm_twist_share: how much of the wrist's roll the forearm bone takes, 0..1
     std::atomic<bool>  shieldForearm{true}; // [shield] forearm: the shield strapped to the left forearm, not hung on the hand (F4 only)
     std::atomic<bool>  headsHang{true};     // [shield] heads_hang: a Necromancer's head hangs from its cord under the hand and swings (F4 only; skeletons.cpp, vr/head_hang.h)
+    std::atomic<bool>  headsCone{false};        // [shield] heads_hang_cone: the cord kept within heads_hang_cone_angle of the line out of the fist (wrist -> knot; vr/head_hang.h InCone); off = free hang
+    std::atomic<float> headsConeDeg{100.0f};    // [shield] heads_hang_cone_angle: that cone's half-angle, 30 .. 170
+    std::atomic<bool>  headsOtherHand{false};   // [shield] heads_hang_other_hand: a head that followed the wand to the right arm hangs from the right hand, not a right-forearm strap
     std::atomic<bool>  townHeadsLook{false};      // [world] town_heads_look: the town's people turn their heads to your eyes (F4, towns; vr/unleashed_head_look.h)
     std::atomic<float> townHeadsRangeM{7.0f};     // [world] town_heads_look_range_m: within this many metres of your eyes
     std::atomic<int>   townHeadsChance{50};       // [world] town_heads_look_chance: percent of them that look at you (decided once per character and visit)

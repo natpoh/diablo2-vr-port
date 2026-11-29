@@ -350,6 +350,7 @@ void ApplyActions(XINPUT_STATE* s) {
     if (itemgrabwire::Pressing()) interact = true;   // [weight] grab_items: the hand's grip on an item on the ground is the press of interact (its target answered below)
     if (viewgate::F4() && pointpickup::PressId()) interact = true;   // [input] point_pickup: grip held + trigger on the highlighted item is the press of interact (target below)
     if (viewgate::F4() && meleetouch::BarrelPressTarget()) interact = true;   // [gameplay] melee_touch_barrels: a swing through a barrel / pot is the press of interact on it
+    if (WalkEnterPressTarget()) interact = true;   // [input] walk_enter (F4): walking into a portal or a level warp is the press of interact on it (target below)
     if ((held & D2RVR_ACT_INTERACT) && !interact) {
         if (!toldMiss) { toldMiss = true; Log("vrcam: pick up - nothing to pick up or open here, A not pressed"); }
     } else toldMiss = false;
@@ -418,6 +419,7 @@ uintptr_t HookInteractTarget(uintptr_t mgr, uint32_t player) {
     static thread_local bool inside = false;
     const uintptr_t r = OrigInteractTarget(mgr, player);
     if (inside) return r;
+    WalkEnterGameTick();   // [input] walk_enter: the game's own reach and line test for the portal or warp walked into (its thread, every frame)
     uintptr_t t = r;
     uint8_t* flag = (uint8_t*)d2rsig::Addr(RVA_INTERACT_ON_ATTACK);
     uint8_t f = 1;
@@ -449,6 +451,12 @@ uintptr_t HookInteractTarget(uintptr_t mgr, uint32_t player) {
             g_interactTargetAt.store(GetTickCount64());
             return point;
         }
+    }
+    if (const uintptr_t walked = WalkEnterPressTarget()) {   // [input] walk_enter (F4): the portal or warp walked into, while its press is in flight
+        pointpickup::NoteOtherAnswer("a walk into a portal or stairs (walk_enter)");
+        g_interactTarget.store(walked);
+        g_interactTargetAt.store(GetTickCount64());
+        return walked;
     }
     // [input] vr_body_pick_hand (vr/vr_body_pick.h, F4): the object or NPC the aiming hand points at. Where A only attacks the game is still
     // answered its own (none): only our interact press (ApplyActions) is told there is a target.

@@ -291,6 +291,7 @@ namespace gamestate { int HeadSide(); }   // [shield] heads_hang: the hand slot 
 #include "clash_sound.h"          // [weight] clash_sound: a knock of steel on steel plays the game's block sound, as loud as it was hard
 #include "stowed_block.h"         // [hands] shield_stow_no_block: a shield put away does not block (the game's block check told the hero has none)
 #include "sewer_interaction.h"     // the Kurast sewer stairs taken with A while standing (the game's Interact query, when it finds none)
+#include "walk_enter.h"             // [input] walk_enter: VR F4, walking into a portal, stairs or a cave mouth enters it (pure part, tested)
 #include "ranged_hand_wire.h"     // [hands] shoulder_draw_ranged: a bow or crossbow put away behind a shoulder, drawn into the hand that reached
 #include "bow_swap.h"             // [bow] swap_by_grab: the bow passed from hand to hand at its grip
 #include "shoulder_swap.h"

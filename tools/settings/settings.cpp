@@ -2228,6 +2228,11 @@ std::vector<Item> g_items = {
     Only(kFlat | kF5, Toggle(L"input", L"flat_portal_no_oval", L"Flat: no black oval in the town portal", 1,
            L"Third and first person: the portal's black oval, which stands still while the blue ring turns to the camera, is not drawn; "
            L"the ring is (from sajmonsoft's flat fork). For portals seen from then on. Unticked: drawn as the game has it.")),
+    // [input] flat_portal_ring_on_oval (vr/portal_ring.h): the town portal's ring kept on its black oval in flat F2 (F3 has it already)
+    Only(kFlat | kF5, Toggle(L"input", L"flat_portal_ring_on_oval", L"Flat F2: the town portal's ring on its black oval", 0,
+           L"Third person: the portal's blue ring is drawn round its black oval, as in first person - its pieces were placed off the "
+           L"oval toward where the camera was when each was born, so the ring stood beside the oval. Then the oval may be drawn: untick "
+           L"\"Flat: no black oval in the town portal\". Live. From bearstonem/d2r-pcvr. Unticked: as before.")),
     // [gameplay] flat_move_while_attacking (Serg 2026-11-03: «на 2д режиме изнутри или от 3 лица ... при ударе можно было стрейфится», vr/move_attack.h):
     // the F4 option's cut for the 2D views - the monitor's F2 / F3 and the headset's F1 / F2 / F3 (he plays those) - its own key; the game alone cannot do
     // it (its server drops a walk until the attack's last frame), so a warning. Shown in both modes.
@@ -2283,7 +2288,7 @@ std::vector<Item> g_items = {
            L"its name lights up with a rim and that hand gives a soft pulse. Then, with that hand's grip held (as when holding a weapon), press its trigger - or press A - and that item "
            L"is picked up, not the game's nearest; farther away the hero walks up to it. The trigger without the grip, or with nothing lit: as before. "
            L"With a bow, the hand at the string draws; the hand holding a crossbow picks up by A only. From D2R VR Unleashed. Unticked: A takes the game's nearest item.")),
-    Only(kVr, Group(L"Input", L"How BodyWalk's controls reach the game: the gamepad and the walk straight from BodyWalk, which pad button \"D2R: Inventory\" presses, whether A only attacks, and picking up one thing per press.")),
+    Only(kVr, Group(L"Input", L"How BodyWalk's controls reach the game: the gamepad and the walk straight from BodyWalk, which pad button \"D2R: Inventory\" presses, whether A only attacks, picking up one thing per press, and walking into portals and stairs.")),
     Toggle(L"input", L"bodywalk_pad", L"Gamepad straight from BodyWalk", 1,
            L"The game's gamepad is BodyWalk's own report, read directly: no virtual gamepad (ViGEm) needed."),
     Only(kVr, Toggle(L"input", L"direct_walk", L"Walk straight from BodyWalk, not through the gamepad", 1,
@@ -2307,6 +2312,20 @@ std::vector<Item> g_items = {
            L"takes one item - let go and press again for the next. A press on nothing does nothing, even if something comes under it while "
            L"held, and a press held while a menu opens or closes counts only after you let go. Off: held, it takes whatever is under it, "
            L"as before. F1, F2, F3: as before. Live. (After bearstonem/d2r-pcvr, by CalMac91.)")),
+    // [input] walk_enter (vr/walk_enter.h): VR F4, walking into a portal, stairs or a cave mouth enters it by the game's own interact
+    Only(kVr, Toggle(L"input", L"walk_enter", L"VR F4: walk into a portal or stairs to enter it", 0,
+           L"First person with the controllers: walk the hero into a portal - a town portal, the red ones (the Arcane Sanctuary's in the palace, "
+           L"the Cow Level's) - and it takes you, without finding it with A. The game's own interact is pressed on it for you (as A on a "
+           L"highlighted portal), once the game's own reach test says it can be reached from where you stand. You must be walking at it (or "
+           L"standing on it); walking past one does not count. You are not sent back through the portal or stairs you came out of: walk away "
+           L"first. Off = press A on it as before. Live.")),
+    Only(kVr, Needs(L"input", L"walk_enter", 1, Toggle(L"input", L"walk_enter_warps", L"Walk in: stairs, cave mouths and dungeon doors too", 1,
+           L"Walking into the way to the next level - stairs, a cave mouth, a crypt or tomb door, a trap door - enters it too. Off = portals only. Live."))),
+    Only(kVr, Needs(L"input", L"walk_enter", 1, Toggle(L"input", L"walk_enter_waypoints", L"Walk in: waypoints too", 0,
+           L"Walking onto a waypoint opens its menu as A would. Off = waypoints only by A, as before (walking across one in town does not open it). Live."))),
+    Only(kVr, Needs(L"input", L"walk_enter", 1, Slider(L"input", L"walk_enter_radius", L"Walk in: how near, cells", 0.5f, 5, 0.1f, 2,
+           L"How near the hero must come to a portal before it takes him, in the game's cells (stairs and cave mouths reach 1.5 cells farther: "
+           L"their point is one side of the doorway). Smaller = only when you really walk into it. Live."))),
     Only(kVr, Group(L"Gestures (native OpenXR)", L"Gestures in F4 with native OpenXR: swap weapon sets by pressing the grip behind your shoulder (pick the hand), and draw gesture runes and their trails in the headset.")),
     Only(kVr, Toggle(L"hands", L"shoulder_swap", L"Swap weapon sets: the grip behind the shoulder", 0,
            L"Native OpenXR: reach a hand behind either shoulder and press its grip once - the game's own \"Swap weapons\" "
@@ -3310,6 +3329,20 @@ std::vector<Item> g_items = {
            L"Third and first person with W A S D: walk up to a town portal with a move key held and it takes you - the game's own "
            L"click on the portal, made for you once the game shows the portal under the pointer. You are not sent back through the "
            L"portal you came out of: walk away from it first. From sajmonsoft's flat fork. Off = click the portal as before."),
+    // [input] flat_walk_enter (vr/walk_enter.h): the VR F4 walk-in's rules in flat, by the game's own click; in place of portal_auto when ticked
+    Toggle(L"input", L"flat_walk_enter", L"Walk into any portal, stairs or cave mouth to enter it", 0,
+           L"Third and first person with W A S D: walk the hero into a portal (a town portal, the red ones: the Arcane Sanctuary's, the Cow "
+           L"Level's), stairs, a cave mouth or a dungeon door and it takes you - the game's own click on it, made for you once the game's own "
+           L"reach test says it can be reached from where you stand. You must be walking at it (or standing on it); walking past one does not "
+           L"count. You are not sent back through what you came out of: walk away first. Ticked, this takes the place of \"Walk into a portal "
+           L"to enter it\" above. Off = as before. Live."),
+    Needs(L"input", L"flat_walk_enter", 1, Toggle(L"input", L"flat_walk_enter_warps", L"Walk in: stairs, cave mouths and dungeon doors too", 1,
+           L"Walking into the way to the next level - stairs, a cave mouth, a crypt or tomb door, a trap door - enters it too. Off = portals only. Live.")),
+    Needs(L"input", L"flat_walk_enter", 1, Toggle(L"input", L"flat_walk_enter_waypoints", L"Walk in: waypoints too", 0,
+           L"Walking onto a waypoint opens its menu as a click would. Off = waypoints only by a click, as before. Live.")),
+    Needs(L"input", L"flat_walk_enter", 1, Slider(L"input", L"flat_walk_enter_radius", L"Walk in: how near, cells", 0.5f, 5, 0.1f, 2,
+           L"How near the hero must come to a portal before it takes him, in the game's cells (stairs and cave mouths reach 1.5 cells farther: "
+           L"their point is one side of the doorway). Smaller = only when you really walk into it. Live.")),
     Group(L"Monster plates", L"The name plate and health bar the game hangs over the monster you target: tick to take them off ordinary monsters (a prototype); champions, uniques and bosses keep theirs."),
     Toggle(L"hud", L"ordinary_mob_bars", L"Hide the plates of ordinary monsters (prototype)", 0, kOrdinaryBarsTip),
 
@@ -4384,6 +4417,12 @@ std::vector<Item> g_items = {
            L"The town portal's black oval stands still while its blue ring turns to the camera, so from any view but the game's own "
            L"from above it stands beside the ring. On: the oval is not drawn in F2, F3 and F4, the ring is; F1 keeps it. For portals "
            L"seen from then on (a new area, or after a restart). From sajmonsoft's flat fork. Off: drawn as the game has it.")),
+    // [render] portal_ring_on_oval (vr/portal_ring.h): the portal's first-person correction ([stereo] portal_once, portal_centers) in F2 / F3 too
+    Only(kVr, Toggle(L"render", L"portal_ring_on_oval", L"Town portal: the ring on its black oval in F2 and F3", 0,
+           L"The town portal's blue ring is drawn round its black oval in F2 and F3, as in F4: its pieces were placed off the oval toward "
+           L"where the camera was when each was born, so the ring stood beside the oval. Upright, facing your head. Then the oval may be "
+           L"drawn: untick \"No black oval in the town portal (F2 - F4)\". F1 as the game has it. Needs \"Town portal once for both eyes\". "
+           L"Live. From bearstonem/d2r-pcvr. Off: as before.")),
     Toggle(L"render", L"light_bounds_fix", L"Fix the game's lighting at a square or wide window", 1,
            L"The game cuts the picture into 32 x 20 tiles and finds each tile's depth range for its lights with a shader that "
            L"is right only at a 16:10 window. At a square or wide one (the VR window, 16:9) it misses rows: lights vanish in hard "
@@ -5110,6 +5149,18 @@ std::vector<Item> g_items = {
            L"out and settles; turning the hand about the cord twists it after, a little late. It is the game's own head model turned about that "
            L"point; the item, its block and its stats are the game's. It is not strapped to the forearm (the shield sliders above do not move it). "
            L"Off: as a shield - strapped to the forearm, or on the hand - stiff at the hand's angle, as before. Live.")),
+    Needs(L"arms", L"mode", 2, Needs(L"shield", L"heads_hang", 1, Toggle(L"shield", L"heads_hang_other_hand", L"A head in the right hand slot hangs from the right hand", 0,
+           L"Put the head in the right hand slot (the weapon's) and it hangs from your right hand - the game itself always draws it on the left arm. The same when it "
+           L"follows the wand to the right arm (\"the shield follows the sword\": the wand ended up in your left hand). The left hand's hold, mirrored: it goes with the "
+           L"hand when you bend the wrist. Off: in the left hand, or strapped to the right forearm like a shield, as before. Live."))),
+    Needs(L"arms", L"mode", 2, Needs(L"shield", L"heads_hang", 1, Toggle(L"shield", L"heads_hang_cone", L"The head stays out of your hand when the wrist bends", 0,
+           L"The cord swings only so far from the line out of your fist (from the wrist through the knot; the angle below). Bend the wrist and the head goes along "
+           L"with the hand - it never hangs back through the wrist or the forearm. Turning the hand about the forearm hardly moves that line, so the head still turns "
+           L"freely about its cord, and inside the angle it hangs and swings freely. Off: it hangs straight down whatever the hand does, so bending the wrist moves "
+           L"the hand through it, as before. Live."))),
+    Needs(L"arms", L"mode", 2, Needs(L"shield", L"heads_hang", 1, Needs(L"shield", L"heads_hang_cone", 1, Slider(L"shield", L"heads_hang_cone_angle",
+           L"How far the head may swing from the fist, °", 30, 170, 5, 100,
+           L"90: never behind the fist. Less: held more stiffly in the hand. More: hangs more freely. Live.")))),
     Only(kVr, Group(L"Attack along the hand (A button)", L"How the A button's attack is aimed along your hand, and how attacks stay in place in F4. Pick the aiming mode, and tick the options that keep attacks and stray clicks from walking or running the hero off. An experimental option lets you walk on after a spear or bow blow.")),
     Choice(L"bow", L"mode", L"Aiming", 4,
            {L"Off", L"Left stick while A is held", L"Shift + click along the hand", L"Turn the hero to the hand first",

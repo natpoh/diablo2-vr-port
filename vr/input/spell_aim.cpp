@@ -534,21 +534,45 @@ int SewerLevel(uintptr_t hero) noexcept {
     __try { return getLevel(reinterpret_cast<const void*>(hero)); } __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
 }
 
-uintptr_t NearbySewerWarp() {
-    if (!g_enabled.load() || !FullBody() || gamestate::MenuOpen()) return 0;
-    const uintptr_t hero = SewerHero();
-    const int level = SewerLevel(hero);
-    if (!sewerinteraction::Area(level) || !SewerLayoutReady()) return 0;
+// The head's heading on the game's grid (any length), false when the camera's axes are not known: the sewer stairs' and walk_enter's facing.
+bool HeadGridDir(float* gx, float* gy) {
     float bx = 0.0f, bz = 0.0f;   // the camera's back axis: the head looks along its negative
     bool axes = false;
     AcquireSRWLockShared(&g_skyLock);
     const SkyView& view = g_skyView[g_eye.load() & 1];
     if (view.axes_ok) { bx = view.axes[6]; bz = view.axes[8]; axes = true; }
     ReleaseSRWLockShared(&g_skyLock);
-    if (!axes || !std::isfinite(bx) || !std::isfinite(bz) || bx * bx + bz * bz < 1e-6f) return 0;
-    float gx = 0.0f, gy = 0.0f;
+    if (!axes || !std::isfinite(bx) || !std::isfinite(bz) || bx * bx + bz * bz < 1e-6f) return false;
     AcquireSRWLockShared(&g_calLock); const Calib c = g_cal; ReleaseSRWLockShared(&g_calLock);
-    aimpoint::GridDir(atan2f(-bz, -bx), xr::Running(), c.ok, c.mirror != 0, c.angle, &gx, &gy);
+    aimpoint::GridDir(atan2f(-bz, -bx), xr::Running(), c.ok, c.mirror != 0, c.angle, gx, gy);
+    return std::isfinite(*gx + *gy);
+}
+
+// The walk stick's direction (x right, y forward of the view) on the game's grid, as HeadGridDir does the head's: the view's right and forward
+// on the ground, the stick between them. False when the camera's axes are not known. [input] walk_enter: pushing into a doorway.
+bool StickGridDir(float sx, float sy, float* gx, float* gy) {
+    float r[2] = {}, b[2] = {};
+    bool axes = false;
+    AcquireSRWLockShared(&g_skyLock);
+    const SkyView& view = g_skyView[g_eye.load() & 1];
+    if (view.axes_ok) { r[0] = view.axes[0]; r[1] = view.axes[2]; b[0] = view.axes[6]; b[1] = view.axes[8]; axes = true; }
+    ReleaseSRWLockShared(&g_skyLock);
+    const float rl = std::hypot(r[0], r[1]), bl = std::hypot(b[0], b[1]);
+    if (!axes || !std::isfinite(rl + bl) || rl < 1e-3f || bl < 1e-3f) return false;
+    const float wx = sx * r[0] / rl - sy * b[0] / bl, wz = sx * r[1] / rl - sy * b[1] / bl;   // (the head looks along -back)
+    if (wx * wx + wz * wz < 1e-6f) return false;
+    AcquireSRWLockShared(&g_calLock); const Calib c = g_cal; ReleaseSRWLockShared(&g_calLock);
+    aimpoint::GridDir(atan2f(wz, wx), xr::Running(), c.ok, c.mirror != 0, c.angle, gx, gy);
+    return std::isfinite(*gx + *gy);
+}
+
+uintptr_t NearbySewerWarp() {
+    if (!g_enabled.load() || !FullBody() || gamestate::MenuOpen()) return 0;
+    const uintptr_t hero = SewerHero();
+    const int level = SewerLevel(hero);
+    if (!sewerinteraction::Area(level) || !SewerLayoutReady()) return 0;
+    float gx = 0.0f, gy = 0.0f;
+    if (!HeadGridDir(&gx, &gy)) return 0;
     const uintptr_t reach = d2rsig::Addr(RVA_SEWER_REACH);
     const sewerinteraction::Result r = sewerinteraction::Find(hero, level, gx, gy,
         [](uintptr_t at, auto& value) { return at >= 0x10000 && at <= UINTPTR_MAX - sizeof value && SafeRead(&value, reinterpret_cast<const void*>(at), sizeof value); },
@@ -567,6 +591,191 @@ uintptr_t NearbySewerWarp() {
     return r.unit;
 }
 
+// ---- [input] walk_enter (vr/walk_enter.h): VR F4, walking into a portal, stairs or a cave mouth enters it --------------------------------
+// The frame's thread gathers the portals and warps round the hero (the sewer stairs' room walk, read only), picks the one he walks into and
+// offers it; the game's thread, in the interact target's lookup, asks the game's own reach and line test (0x348650) about that one; the machine
+// then presses the pad's A once (ApplyActions) with the interact lookups answered with the unit (HookInteractTarget, HookSpellTarget) - the
+// game's own interact, as a press of A on a highlighted portal. Never a level change of ours.
+std::atomic<uintptr_t> g_walkEnterAsk{0};        // the target offered (frame thread) ...
+std::atomic<uintptr_t> g_walkEnterOk{0};         // ... the one the game's reach test took (game thread), 0: refused
+std::atomic<ULONGLONG> g_walkEnterOkAt{0};
+std::atomic<uintptr_t> g_walkEnterPress{0};      // the press's unit (frame thread), stamped every frame it lasts
+std::atomic<ULONGLONG> g_walkEnterPressAt{0};
+
+bool GameReachTest(uintptr_t reach, uintptr_t local, uintptr_t unit) noexcept {   // (apart: __try and objects don't mix, C2712)
+    __try { return reinterpret_cast<int (*)(uintptr_t, uintptr_t, int, void*)>(reach)(local, unit, 0, nullptr) != 0; }
+    __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+
+void WalkEnterGameTick() {
+    const uintptr_t ask = g_walkEnterAsk.load(std::memory_order_acquire);
+    if (!ask) return;
+    const uintptr_t hero = SewerHero(), reach = d2rsig::Addr(RVA_SEWER_REACH);
+    bool ok = false;
+    if (hero && reach) ok = GameReachTest(reach, hero, ask);
+    g_walkEnterOk.store(ok ? ask : 0);
+    g_walkEnterOkAt.store(GetTickCount64(), std::memory_order_release);
+}
+
+uintptr_t WalkEnterPressTarget() {
+    const ULONGLONG at = g_walkEnterPressAt.load(std::memory_order_acquire), now = GetTickCount64();
+    if (!at || now < at || now - at > 200 || !viewgate::F4()) return 0;   // (the frames stopped: no press held for ever)
+    return g_walkEnterPress.load();
+}
+
+// [input] flat_walk_enter (vr/walk_enter.h Click): flat F2 / F3, the click under way - its unit answers the map click's target lookup
+// (HandAnswer) and the game's hover is compared with it (HookMouseGround). Stamped every frame it lasts.
+std::atomic<uintptr_t> g_walkClickUnit{0};
+std::atomic<ULONGLONG> g_walkClickAt{0};
+uintptr_t FlatWalkClickUnit() {
+    const ULONGLONG at = g_walkClickAt.load(std::memory_order_acquire), now = GetTickCount64();
+    if (!at || now < at || now - at > 200 || !FlatRules()) return 0;   // (the frames stopped: nothing answered for ever)
+    return g_walkClickUnit.load();
+}
+bool PortalClick(bool down);   // (vr/combat/combat_ticks.cpp: the left button through the window, as [input] portal_auto's click)
+
+// Once a frame (VrFrame). One walk-in per mode: VR F4 ([input] walk_enter: the pad's A, the interact lookups answered) or flat F2 / F3 with
+// mouse look and W A S D ([input] flat_walk_enter: the mouse's point on the target, the game's own left click - in place of portal_auto).
+// The same target, rules and no-bounce guard for both (vr/walk_enter.h).
+void WalkEnterFrame() {
+    enum class Mode { None, Vr, Flat };
+    static walkenter::Machine machine;
+    static walkenter::Heading heading;
+    static walkenter::Click click;
+    static bool toldLayout = false, forcing = false;
+    const ULONGLONG now = GetTickCount64();
+    const bool live = g_enabled.load() && g_inWorld.load();
+    const bool vrOn = g_set.walkEnter.load() && live && FullBody();
+    bool flatOn = false;
+    if (!vrOn && g_set.flatWalkEnter.load() && live && FlatRules()) {
+        const int view = ArView() ? FlatRulesView() : ViewNow();   // (VR F5: flat F3's - its ViewNow() is 5)
+        flatOn = (view == 2 || view == 3) && ShooterActive() && KeyMoveMode();
+    }
+    const Mode mode = vrOn ? Mode::Vr : flatOn ? Mode::Flat : Mode::None;
+    const char* key = mode == Mode::Flat ? "flat_walk_enter" : "walk_enter";
+    walkenter::In in;
+    in.now = now;
+    in.areaGen = g_areaSetGen.load();
+    walkenter::Options opt;
+    if (mode == Mode::Flat) {
+        in.radius = g_set.flatWalkEnterRadius.load();
+        opt.warps = g_set.flatWalkEnterWarps.load();
+        opt.waypoints = g_set.flatWalkEnterWaypoints.load();
+    } else {
+        in.radius = g_set.walkEnterRadius.load();
+        opt.warps = g_set.walkEnterWarps.load();
+        opt.waypoints = g_set.walkEnterWaypoints.load();
+    }
+    in.delayMs = g_set.walkEnterDelay.load();
+    opt.radiusCells = in.radius;
+    const bool layout = mode != Mode::None && SewerLayoutReady();
+    if (mode != Mode::None && !layout && !toldLayout) {
+        toldLayout = true;
+        LogF("vrcam: walk into portals and stairs - the game's room lists / reach test not as on 3.3.93787 (another build?): off ([input] %s)", key);
+    }
+    const uintptr_t hero = layout ? SewerHero() : 0;
+    bool keys = false, forward = false;   // flat: a move key held (as portal_auto), W among them
+    if (mode == Mode::Flat && GameFocused() && !ChatOpen()) {
+        auto held = [](int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; };
+        forward = held('W');
+        keys = forward || held('A') || held('S') || held('D');
+    }
+    in.wanted = hero && !gamestate::MenuOpen() &&
+                (mode == Mode::Flat || (g_interactHooked.load() && !itemgrabwire::Pressing() && !pointpickup::PressId()));
+    walkenter::Candidate cands[48];
+    int n = 0;
+    float hx = 0.0f, hy = 0.0f;
+    if (in.wanted)
+        n = walkenter::Gather(hero,
+            [](uintptr_t at, auto& value) { return at >= 0x10000 && at <= UINTPTR_MAX - sizeof value && SafeRead(&value, reinterpret_cast<const void*>(at), sizeof value); },
+            [](uint32_t type, uint32_t cls) {
+                return type == walkenter::kTileType ? walkenter::Kind::WarpTile : walkenter::OfObjectKind(ObjectKindOf(cls));
+            },
+            cands, 48, &hx, &hy);
+    in.heroOk = in.wanted && hx > 0.0f && hy > 0.0f;
+    in.heroX = hx;
+    in.heroY = hy;
+    heading.Step(now, in.heroOk, hx, hy);
+    float sx = 0.0f, sy = 0.0f;
+    const bool stick = mode == Mode::Vr && in.heroOk && WalkStickNow(&sx, &sy);   // VR: the walk stick held - pushing into a doorway walks too
+    if (mode == Mode::Flat) {
+        in.moving = keys;
+    } else {
+        uint32_t animMode = 0;
+        const bool modeOk = in.heroOk && SafeRead(&animMode, reinterpret_cast<const void*>(hero + 0xC), sizeof animMode);
+        in.moving = (modeOk && (animMode == 2 || animMode == 3 || animMode == 6)) || heading.Moving(now) || stick;   // walk, run, town walk
+    }
+    float dx = 0.0f, dy = 0.0f;
+    bool haveDir = heading.Dir(now, &dx, &dy);
+    const char* dirFrom = "his walk";
+    // pressed against the doorway, his place still: where the stick pushes (VR), else where he looks (VR: the head; flat: the camera, while W
+    // walks that way)
+    if (!haveDir && stick) { haveDir = StickGridDir(sx, sy, &dx, &dy); dirFrom = "the stick"; }
+    if (!haveDir && (mode == Mode::Flat ? forward : in.moving)) { haveDir = HeadGridDir(&dx, &dy); dirFrom = mode == Mode::Flat ? "the camera" : "the head"; }
+    const walkenter::Pick pick = in.heroOk ? walkenter::Choose(cands, n, hx, hy, dx, dy, haveDir, opt, machine.nearUnit()) : walkenter::Pick{};
+    const walkenter::Candidate* c = pick.index >= 0 ? &cands[pick.index] : nullptr;
+    in.unit = c ? c->unit : 0;
+    in.nearestAny = pick.nearestAny;
+    g_walkEnterAsk.store(in.unit, std::memory_order_release);
+    const bool fresh = now - g_walkEnterOkAt.load(std::memory_order_acquire) < 300;
+    in.accepted = in.unit && fresh && g_walkEnterOk.load() == in.unit;
+    const walkenter::Out o = machine.Step(in);
+    // VR: the pad's A while the press lasts
+    if (o.press && mode == Mode::Vr) {
+        g_walkEnterPress.store(o.press);
+        g_walkEnterPressAt.store(now, std::memory_order_release);
+    } else {
+        g_walkEnterPressAt.store(0, std::memory_order_release);
+        g_walkEnterPress.store(0);
+    }
+    // flat: the mouse's click on it
+    if (o.started && mode == Mode::Flat && c) click.Start(now, c->unit, c->x, c->y, in.areaGen);
+    const uintptr_t aimed = click.unit();
+    const walkenter::ClickOut k = click.Step(now, mode == Mode::Flat && in.wanted, in.areaGen, aimed && g_portalHover.load(std::memory_order_acquire),
+                                             ClickLookupHooked());
+    if (k.force) {
+        g_walkClickUnit.store(aimed);
+        g_walkClickAt.store(now, std::memory_order_release);
+        g_portalForceX.store(2.0f * k.x);   // (world units: twice the cell)
+        g_portalForceZ.store(2.0f * k.y);
+        if (!g_portalForce.exchange(true, std::memory_order_release)) g_portalHover.store(false);   // a new aim: the hover found from now on
+        forcing = true;
+    } else if (forcing) {
+        forcing = false;
+        g_walkClickAt.store(0, std::memory_order_release);
+        g_walkClickUnit.store(0);
+        g_portalForce.store(false, std::memory_order_release);
+        g_portalHover.store(false);
+    }
+    if (k.up) PortalClick(false);
+    if (k.down) PortalClick(true);
+    static unsigned told = 0;
+    if (o.started && c && (++told <= 30 || told % 25 == 0))
+        LogF("vrcam: walked into a %s (class %u, id %u, %.1f cells, heading by %s) - %s ([input] %s)", walkenter::KindName(c->kind), c->cls, c->id,
+             pick.dist, dirFrom, mode == Mode::Flat ? "the game's mouse point on it, its own click next" : "the game's interact pressed on it", key);
+    static unsigned toldClick = 0;
+    if ((k.clicked || k.gaveUp) && ++toldClick <= 30)
+        Log(k.clicked ? "vrcam: flat: walked in - the left button clicked on it (the game's own click; [input] flat_walk_enter)"
+                      : "vrcam: flat: walked in - the game's hover did not show it in 0.7 s: no click ([input] flat_walk_enter)");
+    static ULONGLONG missAt = 0;   // walking right by one and not taking it: why (the next test's log)
+    if (!c && pick.nearIndex >= 0 && in.moving && now - missAt > 3000) {
+        missAt = now;
+        const walkenter::Candidate& m = cands[pick.nearIndex];
+        LogF("vrcam: walking %.1f cells from a %s (class %u, id %u) - not taken: %s ([input] %s)", pick.nearDist, walkenter::KindName(m.kind), m.cls, m.id,
+             !machine.armed() ? "not armed yet (came out of one, or pressed one: walk radius + 1 cells away from every portal and warp first)"
+             : pick.nearCos <= -1.5f ? "no heading known"
+             : pick.nearCos < walkenter::kFacingCos ? "heading past it, not at it" : "?", key);
+    }
+    if (c && pick.kept && o.started)
+        LogF("vrcam: the level warp kept while pushing into its doorway (%.1f cells from its point) ([input] %s)", pick.dist, key);
+    static ULONGLONG refusedAt = 0;
+    if (c && in.moving && machine.armed() && fresh && !in.accepted && now - refusedAt > 5000) {
+        refusedAt = now;
+        LogF("vrcam: walking into a %s (class %u, %.1f cells) - the game's own reach / line test refused it: not entered ([input] %s)",
+             walkenter::KindName(c->kind), c->cls, pick.dist, key);
+    }
+}
+
 thread_local bool t_touchAnswer = false;   // [debug] melee_press_trace: the lookup was answered with the touched monster
 
 // [input] vr_body_pick_hand (vr/vr_body_pick.h, F4): the resolver's two lookups and the map click's answer the unit the aiming hand points at - a hostile
@@ -575,6 +784,7 @@ thread_local bool t_touchAnswer = false;   // [debug] melee_press_trace: the loo
 // only the hand picked. None of ours: the game's answer.
 void* HandAnswer(uintptr_t ret, int skill, void* game) {
     if (ret == g_clickTargetRet && FlatRules()) {   // [input] flat_body_target: flat, the map click's lookup - the crosshair's unit
+        if (const uintptr_t walked = FlatWalkClickUnit()) return (void*)walked;   // [input] flat_walk_enter: the portal or warp walked into, its click under way
         // [input] flat_pickup_key_on / flat_item_hitbox: an item first - the pick-up key's while its press is under way, Alt's by its hitbox
         if (const uintptr_t item = FlatItemClickAnswer((uintptr_t)game)) return (void*)item;
         const uintptr_t flat = FlatClickTarget((uintptr_t)game);
@@ -618,6 +828,8 @@ void* HookSpellTarget(void* mgr, int skill) {
     // instead, as InteractTarget answers it, so the prompt and the press agree. An object or NPC the hand points at ([input] vr_body_pick_hand) comes first.
     if (skill == kInteractSkill && (pointpickup::PressId() || !VrHandTarget(vrbody::Ask::Interact)))
         t = reinterpret_cast<void*>(PointPickupAnswer(reinterpret_cast<uintptr_t>(t)));
+    if (skill == kInteractSkill && !pointpickup::PressId() && !itemgrabwire::Pressing())   // [input] walk_enter: the portal or warp walked into, while its press lasts
+        if (const uintptr_t walked = WalkEnterPressTarget()) t = reinterpret_cast<void*>(walked);
     if (g_ptActive.load(std::memory_order_relaxed))
         if (const int which = LookupOf(ret); which >= 0) PressTraceLookup(which, t, t_touchAnswer);   // [debug] melee_press_trace
     return t;

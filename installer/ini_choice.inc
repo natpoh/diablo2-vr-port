@@ -410,6 +410,26 @@ begin
   end;
 end;
 
+// The town portal's black oval back (Serg 2026-11-29: "верни черный круг посреди портала"): [render] portal_no_oval and [input] flat_portal_no_oval
+// shipped 1 (the oval hidden) from 0.186 to 0.225, 0 since 0.226, with the ring put on the oval ([render] portal_ring_on_oval, [input]
+// flat_portal_ring_on_oval - new keys, they come in on their own). Once, at the first update that has the mark [support] portal_oval_0226 (one of
+// the shipped defaults, in with the new keys right after this): a kept 1 becomes 0. Set back to 1 after that, it stays.
+procedure MoveToPortalOval0226(Ini: String);
+begin
+  if not IniWasThere then Exit;   // a first install: the shipped defaults are 0 already
+  if GetIniString('support', 'portal_oval_0226', '<none>', Ini) <> '<none>' then Exit;
+  if IniValue(GetIniString('render', 'portal_no_oval', '<none>', Ini)) = '1' then
+  begin
+    SetIniString('render', 'portal_no_oval', '0', Ini);
+    Log('d2r_vr.ini: [render] portal_no_oval=1 -> 0 (0.226: the town portal''s black oval back, in its ring; once)');
+  end;
+  if IniValue(GetIniString('input', 'flat_portal_no_oval', '<none>', Ini)) = '1' then
+  begin
+    SetIniString('input', 'flat_portal_no_oval', '0', Ini);
+    Log('d2r_vr.ini: [input] flat_portal_no_oval=1 -> 0 (0.226: the town portal''s black oval back, in its ring; once)');
+  end;
+end;
+
 procedure ApplyIni(Dir: String);
 var
   Ini, Def: String;
@@ -440,6 +460,7 @@ begin
     MoveToSergSettings0216(Ini);  // (the same: its mark [support] serg_settings_0216 is one of them)
     MoveToMapLaser0217(Ini);      // (the same: its mark [support] map_laser_0217 is one of them)
     MoveToSkyDome1500(Ini);       // (the same: its mark [support] sky_dome_1500_0218 is one of them)
+    MoveToPortalOval0226(Ini);    // (the same: its mark [support] portal_oval_0226 is one of them)
     Secs := TStringList.Create;
     Keys := TStringList.Create;
     Vals := TStringList.Create;

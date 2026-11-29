@@ -4,6 +4,7 @@
 // cut whole from vr/vrcam.cpp. The present's order is vr/render/effects/effects.cpp's PresentCommon. What it gives: vr/frame/frame_order.h.
 #include "../vrcam_headers.h"
 #include "../billboards.h"   // [stereo] portal_once
+#include "../portal_ring.h"  // [render] portal_ring_on_oval: the portal's correction in F2 / F3 too
 #include "../view_keys.h"   // [view] keys: which F keys pick the view
 #include "../skill_wheel.h"  // [gestures] voice_all_views: no voice cast with the skill panel up (skillwheel::IsOpen)
 #include "../f5_toolbar.h"  // [hud] f5_toolbar: F5's toolbar low in front
@@ -962,7 +963,13 @@ static DWORD UpdateThreadBody() {
             prophook::Install();   // only once [stereo] props_once_a_pair asks for it
             // [stereo] portal_once / particles_head_centre: the town portal and screen-facing particles to the head's centre in first person
             // (after bearstonem/d2r-pcvr, MIT; vr/billboards.h). The hooks go in once their bytes check; the keys switch them live.
-            billboards::Install(&Log, +[]() { return g_enabled.load() && g_inWorld.load() && !ThirdPerson() && !Overhead() && !gamestate::MenuOpen(); });
+            // The portal's part also in F2 / F3 with [render] portal_ring_on_oval (VR) / [input] flat_portal_ring_on_oval (flat): its ring on its oval
+            // there too (vr/portal_ring.h).
+            billboards::Install(&Log, +[]() { return g_enabled.load() && g_inWorld.load() && !ThirdPerson() && !Overhead() && !gamestate::MenuOpen(); },
+                                +[]() {
+                                    const bool all = g_set.platform.load() == 1 ? g_set.portalRingOnOval.load() : g_set.flatPortalRingOnOval.load();
+                                    return portalring::Wants(g_enabled.load(), g_inWorld.load(), gamestate::MenuOpen(), ThirdPerson(), Overhead(), ViewNow(), all);
+                                });
             cavelight::Install();   // only once [cave_light] enabled, [fog] game_fog or [sky] game_sky (the lighting's time of day) asks for it
             InstallLabelHooks();
             InstallLabelArea();   // only once [hud] labels_whole_eye asks for it

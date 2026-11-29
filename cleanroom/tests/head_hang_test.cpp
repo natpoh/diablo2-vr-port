@@ -224,6 +224,185 @@ void TestSwing() {
     for (int i = 2; i < 8; ++i) EXPECT(energyAt[i] <= energyAt[i - 1] + 1e-3f, "the held swing never gains energy (second %d: %.4f after %.4f)", i, energyAt[i], energyAt[i - 1]);
 }
 
+// [shield] heads_hang_cone: the cord swings no farther than the cone from the line the hand holds it along - bend the wrist and the head goes along, it never
+// hangs back up through the hand; inside the cone it is the free hang it was; 180 degrees is no cone at all.
+void TestCone() {
+    // the hand's hold line, the carrier's -Y through a frame turned about z by `deg`: 0 straight down, 90 along +x, 180 straight up (the fingers up, the wrist bent back)
+    auto holdAt = [](float deg, V3* rows) { Frame({0, 0, 1}, deg / kDeg, rows); };
+    {   // a cone of 60 degrees about a level hold: it starts on the wall nearest to straight down, 30 degrees off it; no cone: straight down
+        V3 rows[3];
+        holdAt(90.0f, rows);
+        const V3 c = Through(rows, kDown);
+        State s;
+        s.Start(rows, kDown, {0.0f, 1.2f, 0.0f}, 0.25f, kG, 60.0f);
+        EXPECT(s.live, "started in a cone");
+        EXPECT(std::fabs(AngleDeg(s.Line(), c) - 60.0f) < 0.05f, "on the cone's wall (%.2f deg from the hold)", AngleDeg(s.Line(), c));
+        EXPECT(std::fabs(AngleDeg(s.Line(), kDown) - 30.0f) < 0.05f, "the wall's line nearest straight down (%.2f deg off it)", AngleDeg(s.Line(), kDown));
+        EXPECT(AngleDeg(Through(s.head, kDown), s.Line()) < 0.05f, "the head on its cord");
+        for (int f = 0; f < 270; ++f) {
+            Params p;
+            p.coneDeg = 60.0f;
+            s.Step(rows, kDown, {0.0f, 1.2f, 0.0f}, 1.0f / 90.0f, kG, p);
+        }
+        EXPECT(std::fabs(AngleDeg(s.Line(), c) - 60.0f) < 0.1f && std::fabs(AngleDeg(s.Line(), kDown) - 30.0f) < 0.1f, "a still hand: it rests on the wall (%.2f deg from the hold)", AngleDeg(s.Line(), c));
+        State free;
+        free.Start(rows, kDown, {0.0f, 1.2f, 0.0f}, 0.25f, kG);
+        EXPECT(AngleDeg(free.Line(), kDown) < 0.01f, "no cone: straight down, as before");
+    }
+    // the wrist bent from a hold straight down to straight up over a second, the hand still in place: with the cone the head goes along and never leaves it;
+    // without (the old hang) it stays hanging down - 180 degrees from the hold, back through the hand
+    for (const float cone : {45.0f, 60.0f, 90.0f, 180.0f}) {
+        State s;
+        Params p;
+        p.coneDeg = cone;
+        float worst = 0.0f, endFromHold = 0.0f, stretch = 0.0f, offLine = 0.0f;
+        Run(s, kDown, 0.25f, 90.0f, 2.0f,
+            [&](float t, V3* rows, V3* place) {
+                holdAt(180.0f * std::clamp(t, 0.0f, 1.0f), rows);
+                *place = {0.0f, 1.2f, 0.0f};
+            },
+            [&](float t, const State& st) {
+                V3 rows[3];
+                holdAt(180.0f * std::clamp(t, 0.0f, 1.0f), rows);
+                const float d = AngleDeg(st.Line(), Through(rows, kDown));
+                worst = std::max(worst, d);
+                endFromHold = d;
+                stretch = std::max(stretch, Length(st.sim.x[1] - st.sim.x[0]) - 0.25f);
+                offLine = std::max(offLine, AngleDeg(Through(st.head, kDown), st.Line()));
+            },
+            p);
+        // (Run starts it without the cone: straight down, the hold straight down too - inside any cone)
+        if (cone < 179.0f) {
+            EXPECT(worst < cone + 0.5f, "cone %.0f: the cord never leaves it while the wrist bends (worst %.2f deg from the hold)", cone, worst);
+            EXPECT(endFromHold < cone + 0.5f, "cone %.0f: the hand pointing up, the head still out of the fist (%.2f deg)", cone, endFromHold);
+        } else {
+            EXPECT(endFromHold > 170.0f, "no cone: the hand pointing up, the head hangs straight back down through it (%.1f deg from the hold) - the old way", endFromHold);
+        }
+        EXPECT(stretch < 0.25f * 1e-3f, "cone %.0f: the cord never stretches (%.5f)", cone, stretch);
+        EXPECT(offLine < 0.1f, "cone %.0f: the head on its cord's line (%.3f deg)", cone, offLine);
+        EXPECT(s.live, "cone %.0f: still live", cone);
+    }
+    {   // inside the cone it is the free hang: a small jerk about a hold straight down swings the same with a 60 degree cone as without one
+        State a, b;
+        Params cone;
+        cone.coneDeg = 60.0f;
+        float apart = 0.0f, maxDeg = 0.0f;
+        auto hand = [](float t, V3* rows, V3* place) {
+            Frame({0, 1, 0}, 0.0f, rows);
+            const float k = std::clamp(t / 0.15f, 0.0f, 1.0f);
+            *place = {0.08f * k * k * (3.0f - 2.0f * k), 1.2f, 0.0f};
+        };
+        V3 rows[3], place;
+        hand(0.0f, rows, &place);
+        a.Start(rows, kDown, place, 0.25f, kG);
+        b.Start(rows, kDown, place, 0.25f, kG, 60.0f);
+        for (int f = 1; f <= 360; ++f) {
+            hand(f / 90.0f, rows, &place);
+            a.Step(rows, kDown, place, 1.0f / 90.0f, kG, Params{});
+            b.Step(rows, kDown, place, 1.0f / 90.0f, kG, cone);
+            apart = std::max(apart, Length(a.sim.x[1] - b.sim.x[1]));
+            maxDeg = std::max(maxDeg, AngleDeg(a.Line(), kDown));
+        }
+        EXPECT(maxDeg > 5.0f && maxDeg < 55.0f, "the jerk swings it, inside the cone (%.1f deg)", maxDeg);
+        EXPECT(apart < 1e-5f, "inside the cone: the very same swing (%.7f m apart at most)", apart);
+    }
+    {   // shaken hard, any frame rate, the cone about a hold turning every which way: numbers, on the cord, inside the cone
+        std::mt19937 rng(11);
+        std::uniform_real_distribution<float> u(-1.0f, 1.0f), dtr(1.0f / 240.0f, 1.0f / 20.0f);
+        State s;
+        V3 rows[3];
+        Frame({0.3f, 1.0f, 0.2f}, 0.5f, rows);
+        s.Start(rows, kDown, {0.0f, 1.2f, 0.0f}, 0.3f, kG, 50.0f);
+        Params p;
+        p.coneDeg = 50.0f;
+        float worst = 0.0f;
+        bool numbers = true;
+        for (int f = 0; f < 2000; ++f) {
+            Frame({u(rng), u(rng), u(rng) + 0.01f}, u(rng) * kPi, rows);
+            s.Step(rows, kDown, {u(rng) * 0.3f, 1.2f + u(rng) * 0.3f, u(rng) * 0.3f}, dtr(rng), kG, p);
+            if (!s.live || !Finite(s.sim.x[1]) || !Finite(s.head[0])) { numbers = false; break; }
+            worst = std::max(worst, AngleDeg(s.Line(), Through(rows, kDown)));
+        }
+        EXPECT(numbers, "shaken in a cone: it stays numbers and live");
+        EXPECT(worst < 50.5f, "shaken: never out of the cone (worst %.2f deg)", worst);
+    }
+    // The axis out of the fist (Params::coneAxis, wrist -> knot; Serg 2026-11-30: about the hand's hold line the cone dragged the head round with every twist).
+    // The forearm level, pointing forward (+z), the knot in front of the wrist: the axis is +z. Twisting the hand about the forearm (z) by 120 degrees over
+    // half a second: the axis does not move, the head hangs inside the 100 degree cone - the very same as with no cone, and it turns about its cord after the hand.
+    {
+        const V3 axis{0.0f, 0.0f, 1.0f};
+        auto twisted = [](float t, V3* rows, V3* place) {
+            Frame({0, 0, 1}, 2.094f * std::clamp(t / 0.5f, 0.0f, 1.0f), rows);   // (the hold line, the carrier's -Y, turns with it: a cone about it would drag the head round)
+            *place = {0.0f, 1.2f, 0.3f};
+        };
+        Params free, cone;
+        cone.coneDeg = 100.0f;
+        cone.coneAxis = axis;
+        State a, b;
+        V3 rows[3], place;
+        twisted(0.0f, rows, &place);
+        a.Start(rows, kDown, place, 0.25f, kG);
+        b.Start(rows, kDown, place, 0.25f, kG, cone.coneDeg, cone.coneAxis);
+        float apart = 0.0f, headApart = 0.0f;
+        for (int f = 1; f <= 180; ++f) {
+            twisted(f / 90.0f, rows, &place);
+            a.Step(rows, kDown, place, 1.0f / 90.0f, kG, free);
+            b.Step(rows, kDown, place, 1.0f / 90.0f, kG, cone);
+            apart = std::max(apart, Length(a.sim.x[1] - b.sim.x[1]));
+            for (int i = 0; i < 3; ++i) headApart = std::max(headApart, Length(a.head[i] - b.head[i]));
+        }
+        EXPECT(apart < 1e-5f && headApart < 1e-4f, "a twist about the forearm: the cone out of the fist changes nothing (%.7f m, %.6f apart)", apart, headApart);
+        EXPECT(std::fabs(TurnDeg(kDown, Through(a.head, V3{1, 0, 0}), Through(b.head, V3{1, 0, 0}))) < 0.01f, "the head turns about its cord exactly as the free one");
+        // ... and the same twist with the first cone (about the hold line, 60 degrees) does drag it: that was the fault
+        State c;
+        Params old;
+        old.coneDeg = 60.0f;
+        twisted(0.0f, rows, &place);
+        c.Start(rows, kDown, place, 0.25f, kG, 60.0f);
+        float dragged = 0.0f;
+        State d;
+        d.Start(rows, kDown, place, 0.25f, kG);
+        for (int f = 1; f <= 180; ++f) {
+            twisted(f / 90.0f, rows, &place);
+            c.Step(rows, kDown, place, 1.0f / 90.0f, kG, old);
+            d.Step(rows, kDown, place, 1.0f / 90.0f, kG, free);
+            dragged = std::max(dragged, AngleDeg(c.Line(), d.Line()));
+        }
+        EXPECT(dragged > 20.0f, "about the hold line the cone drags the head off its free hang (%.1f deg) - why the axis is out of the fist now", dragged);
+    }
+    // The wrist bent back until the fingers point up (the axis wrist -> knot turns from forward to up over a second), 100 degrees: the head is never behind the
+    // fist (never more than 100 degrees from the axis); at the end it stands out 10 degrees below level, not hanging down through the wrist.
+    {
+        State s;
+        Params p;
+        p.coneDeg = 100.0f;
+        V3 rows[3];
+        Frame({0, 1, 0}, 0.0f, rows);
+        s.Start(rows, kDown, {0.0f, 1.2f, 0.3f}, 0.25f, kG, 100.0f, V3{0.0f, 0.0f, 1.0f});
+        float worst = 0.0f;
+        V3 axis{};
+        for (int f = 1; f <= 180; ++f) {
+            const float k = std::clamp(f / 90.0f, 0.0f, 1.0f) * 1.5708f;
+            axis = {0.0f, std::sin(k), std::cos(k)};
+            p.coneAxis = axis;
+            s.Step(rows, kDown, {0.0f, 1.2f, 0.3f}, 1.0f / 90.0f, kG, p);
+            worst = std::max(worst, AngleDeg(s.Line(), axis));
+        }
+        EXPECT(worst < 100.5f, "the wrist bent back: never behind the fist (worst %.2f deg from the axis)", worst);
+        EXPECT(std::fabs(AngleDeg(s.Line(), kDown) - 80.0f) < 1.0f, "the fingers up: it rests 10 degrees below level (%.2f deg from straight down)", AngleDeg(s.Line(), kDown));
+    }
+    {   // InCone itself: inside untouched; outside onto the wall, the wall's normal square to it and pointing out; a line straight against the axis takes `side`
+        V3 out, wall{};
+        EXPECT(!InCone(kDown, 60.0f, Unit(V3{0.3f, -1.0f, 0.0f}), kDown, &out, &wall) && Length(out - Unit(V3{0.3f, -1.0f, 0.0f})) < 1e-6f, "inside: as it is");
+        EXPECT(InCone(kDown, 60.0f, V3{1.0f, 0.0f, 0.0f}, kDown, &out, &wall), "outside: moved");
+        EXPECT(std::fabs(AngleDeg(out, kDown) - 60.0f) < 0.01f && out.x > 0.0f && std::fabs(out.z) < 1e-6f, "onto the wall toward the line (%.3f %.3f %.3f)", out.x, out.y, out.z);
+        EXPECT(std::fabs(Dot(out, wall)) < 1e-5f && Dot(wall, V3{1.0f, 0.0f, 0.0f}) > 0.0f, "the wall's normal square to it, outward");
+        EXPECT(InCone(kDown, 60.0f, V3{0.0f, 1.0f, 0.0f}, V3{0.0f, 0.0f, 1.0f}, &out, &wall) && out.z > 0.8f, "straight against it: toward `side` (%.3f %.3f %.3f)", out.x, out.y, out.z);
+        EXPECT(!InCone(kDown, 180.0f, V3{0.0f, 1.0f, 0.0f}, kDown, &out, &wall), "180 degrees: no cone");
+        EXPECT(!InCone(V3{}, 60.0f, V3{0.0f, 1.0f, 0.0f}, kDown, &out, &wall), "no axis: no cone");
+    }
+}
+
 void TestPeriod() {
     // a free swing after a small jerk: its period is a pendulum's, 2 pi sqrt(L / g)
     const float cord = 0.25f;
@@ -449,6 +628,7 @@ int main() {
     TestTurnBetween();
     TestHangsDown();
     TestSwing();
+    TestCone();
     TestPeriod();
     TestTwist();
     TestTurnOver();

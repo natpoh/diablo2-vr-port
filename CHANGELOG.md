@@ -1,5 +1,27 @@
 # What's new in D2R VR
 
+## 0.226.0
+
+Walk into a portal, stairs or a cave to enter it, the town portal's black oval back in its ring, and the Sorceress's Energy Shield no longer covering your eyes.
+
+- **Walk in to enter, in VR first person** (`[input] walk_enter`, on; D2R VR Settings, "VR F4: walk into a portal or stairs to enter it"):
+  walk the hero into a portal - a town portal or the red ones, such as the Arcane Sanctuary's in the Palace or the Cow Level's - onto stairs,
+  into a cave mouth or a dungeon door, and it takes you, without finding it with A. The game's own interact is pressed on it for you, once the
+  game's own reach test says it can be reached; walking past one does not count, and you are not sent straight back through what you came out
+  of. Waypoints only with their own switch ("Walk in: waypoints too"). From your reports - thank you.
+- **Walk in to enter, on the monitor** (`[input] flat_walk_enter`, on; "Walk into any portal, stairs or cave mouth to enter it"): the same in
+  flat F2 and F3 with W A S D, by the game's own click.
+- **The town portal's black oval is back, inside its ring** (`[render] portal_ring_on_oval` and `[input] flat_portal_ring_on_oval`, on;
+  `portal_no_oval` / `flat_portal_no_oval` now 0): the ring's pieces were placed toward where the game's camera was, so in VR they stood beside
+  the oval and we hid it. Now the ring is drawn round the oval in F2 and F3 too, as it already was in F4. Ported from bearstonem/d2r-pcvr's
+  portal correction - thank you: <https://github.com/bearstonem/d2r-pcvr>. Setup shows the oval once in kept settings too.
+- **The Sorceress's Energy Shield no longer covers your eyes in first person**: its sphere was meant to be hidden in F4 ("Draw the hero's own
+  effects fainter"), but its model was missing from the table, and the game switched the effect back on between our frames - one eye, or both
+  with one pass two pictures, looked from inside the sphere. Both fixed.
+- **Necromancer heads** (two new switches, off; Weapon Adjust tab): a head in the right hand slot - or one that jumps to the right arm - can
+  hang from the right hand (`[shield] heads_hang_other_hand`), and a head can be kept out of your hand when the wrist bends while it still
+  turns freely on its cord (`heads_hang_cone`, `heads_hang_cone_angle`).
+
 ## 0.225.1
 
 Three fixes from your reports: no freeze on Exit while SteamVR is still starting, walking straight with the camera turned round, and the flat F2 toolbar back at the bottom.

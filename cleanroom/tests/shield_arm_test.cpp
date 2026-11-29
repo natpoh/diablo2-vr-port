@@ -163,6 +163,53 @@ void Mirror() {
 	}
 }
 
+// [shield] heads_hang_other_hand: a Necromancer's head that followed the wand to the right arm is held by the right HAND (RightHandMatrix) - the game's hold of it against the
+// left hand, reflected, carried by the right hand: it goes with the wrist's bend, whatever the game's own animation does with its left arm.
+void OtherHand() {
+	using namespace shieldmirror;
+	const V3 down{0, -1, 0};
+	const Mat bindHL = Make({1, 0, 0}, down, {0, 0, 1}, {0.35f, 1.00f, 0.0f});    // the left hand: a mirrored frame (as the rig's left bones)
+	const Mat bindHR = Make({0, 0, 1}, down, {1, 0, 0}, {-0.35f, 1.00f, 0.0f});   // the right hand: a proper, relabelled one
+	EXPECT(DetSign(bindHL) == -1 && DetSign(bindHR) == 1);
+	const float planeX = PlaneX(bindHL, bindHR);
+	// the head's attach bone in the left fist: 3 cm out of the palm, 5 cm down, 2 cm forward of the hand bone; mirrored like the left bones
+	const Mat itemBind = Make({1, 0, 0}, down, {0, 0, 1}, {0.38f, 0.95f, 0.02f});
+	// the game's own pose: its left arm somewhere else entirely (turned 50 degrees, moved) - the head held in that hand as ever
+	const float c = std::cos(0.87f), s = std::sin(0.87f);
+	const Mat G = Make({c, 0, -s}, {0, 1, 0}, {s, 0, c}, {0.2f, -0.1f, 0.3f});
+	const Mat leftNow = weaponback::Mul(bindHL, G);
+	const Mat itemNow = weaponback::Mul(weaponback::Mul(itemBind, weaponback::InvAffine(bindHL)), leftNow);
+	// the right hand in its bind pose: the reflection of the hold, whatever the game's left arm does - 3 cm out of the right palm (-x), the handedness the left bone's
+	Mat atBind;
+	EXPECT(RightHandMatrix(itemNow, leftNow, bindHL, bindHR, bindHR, planeX, 0, -1, &atBind));
+	EXPECT(Near(weaponback::Pos(atBind), {-0.38f, 0.95f, 0.02f}));
+	EXPECT(Near(weaponback::Row(atBind, 1), down));
+	EXPECT(DetSign(atBind) == -1);
+	// the right hand bent at the wrist by 60 degrees (about the hand bone's own place, forward) and moved: the head goes with the hand exactly - the wrist's bend moves it
+	const float cb = std::cos(1.05f), sb = std::sin(1.05f);
+	const V3 w = weaponback::Pos(bindHR);
+	const Mat toW = Make({1, 0, 0}, {0, 1, 0}, {0, 0, 1}, weaponback::Mul(w, -1.0f)), fromW = Make({1, 0, 0}, {0, 1, 0}, {0, 0, 1}, w);
+	const Mat bend = weaponback::Mul(weaponback::Mul(toW, Make({1, 0, 0}, {0, cb, sb}, {0, -sb, cb}, {0, 0, 0})), fromW);
+	const Mat X = weaponback::Mul(bend, Make({1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {0.05f, 0.25f, 0.30f}));
+	const Mat rightNow = weaponback::Mul(bindHR, X);
+	Mat bent;
+	EXPECT(RightHandMatrix(itemNow, leftNow, bindHL, bindHR, rightNow, planeX, 0, -1, &bent));
+	EXPECT(SameMat(bent, weaponback::Mul(atBind, X)));
+	EXPECT(DetSign(bent) == -1);
+	// against the unbent hand moved the same way: the bend alone moved the head's knot (the fist turns about the wrist, the knot 5 cm from it goes along)
+	const Mat moved = weaponback::Mul(atBind, Make({1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {0.05f, 0.25f, 0.30f}));
+	EXPECT(weaponback::Len(weaponback::Add(weaponback::Pos(bent), weaponback::Mul(weaponback::Pos(moved), -1.0f))) > 0.03f);
+	// a proper bone wanted (+1) keeps the reflection's sign; a hand the game squashed (the item hidden) or an unusable row gives nothing
+	{
+		Mat out;
+		EXPECT(RightHandMatrix(itemNow, leftNow, bindHL, bindHR, bindHR, planeX, 0, +1, &out));
+		EXPECT(DetSign(out) == 1);
+		Mat squashed{};
+		EXPECT(!RightHandMatrix(itemNow, squashed, bindHL, bindHR, bindHR, planeX, 0, -1, &out));
+		EXPECT(!RightHandMatrix(itemNow, leftNow, bindHL, bindHR, bindHR, planeX, 1, -1, &out));
+	}
+}
+
 // The two ticks are independent: FOLLOW (weapon and shield on opposite arms) and STOW (a grip behind the left shoulder puts the shield away and draws it).
 In Gesture(bool follow, bool stow, unsigned hands, int pressBy = -1, bool busy = false) {
 	In in;
@@ -340,10 +387,11 @@ int main() {
 	Follows();
 	Ticks();
 	Mirror();
+	OtherHand();
 	if (g_fails) {
 		std::printf("shield_arm_test: %d FAILED\n", g_fails);
 		return 1;
 	}
-	std::printf("shield_arm_test: weapon and shield on opposite arms (every way the weapon changes hands, both hands on it, a sword let go, no shield), the face axes from the bind pose, the right forearm's mirrored strap and its handedness: all passed\n");
+	std::printf("shield_arm_test: weapon and shield on opposite arms (every way the weapon changes hands, both hands on it, a sword let go, no shield), the face axes from the bind pose, the right forearm's mirrored strap and its handedness, a head held in the right hand (heads_hang_other_hand): all passed\n");
 	return 0;
 }

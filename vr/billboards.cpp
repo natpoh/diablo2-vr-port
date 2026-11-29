@@ -1,10 +1,12 @@
 // [stereo] portal_once / portal_centers / particles_head_centre - see vr/billboards.h.
 // From bearstonem/d2r-pcvr vr/billboards.cpp at 9c3e88e (2026-10-10), MIT, Copyright (c) 2026 bearstonem (the notice: LICENSE).
 // Ported to D2R VR Authentic: their native-OpenXR memory reads and hook metrics left out (guarded reads here), the three parts switched
-// by our ini keys, a log line when the game's bytes do not match. The logic is theirs, unchanged.
+// by our ini keys, a log line when the game's bytes do not match. The logic is theirs, unchanged - but for when the portal's parts run
+// (portalWanted: also F2 / F3 with [render] portal_ring_on_oval, vr/portal_ring.h) and how near a view of ours may be (wider eyes' gaps).
 #include "billboards.h"
 #include "billboard_signatures.h"
 #include "portal_billboard.h"
+#include "portal_ring.h"   // [render] portal_ring_on_oval: the portal's correction in F2 / F3 too, and how near a view of ours is
 #include "sigscan.h"
 #include "aura_view.h"   // the one hook of view.direction, shared with [render] aura_centre
 #include <windows.h>
@@ -21,6 +23,7 @@ using Align = void (*)(void*, const void*, void*);
 Align original=nullptr,viewAligned=nullptr;
 void (*logger)(const char*)=nullptr;
 bool (*wanted)()=nullptr;
+bool (*portalWanted)()=nullptr;   // the portal's parts: first person, and F2 / F3 with portal_ring_on_oval (vr/portal_ring.h)
 bool installed=false;
 using ScriptView=void (*)(void*,const void*,const void*);
 ScriptView originalDirection=nullptr,originalPosition=nullptr;
@@ -32,7 +35,7 @@ bool directionShared=false;   // view.direction hooked by vr/aura_view.cpp, whic
 bool portalMissTold=false,centerMissTold=false,quadMissTold=false;
 uintptr_t gameBase=0;
 SRWLOCK centerLock=SRWLOCK_INIT;
-float center[3]{};ULONGLONG centerAt=0;
+float center[3]{};ULONGLONG centerAt=0;float centerReachSq=4.f;
 std::atomic<bool> reported{false};
 bool Read(void* to,const void* from,size_t bytes) {
     __try { std::memcpy(to,from,bytes);return true; }
@@ -46,9 +49,9 @@ bool ReadAt(void* to,uint64_t address,size_t bytes) {
     return address>=0x10000&&address<0x0000800000000000ull&&
         bytes<0x10000&&Read(to,reinterpret_cast<const void*>(address),bytes);
 }
-bool Head(portal::Vec& eye) {
+bool Head(portal::Vec& eye,float* reachSq=nullptr) {
     ULONGLONG at;
-    AcquireSRWLockShared(&centerLock);std::memcpy(&eye,center,sizeof eye);at=centerAt;ReleaseSRWLockShared(&centerLock);
+    AcquireSRWLockShared(&centerLock);std::memcpy(&eye,center,sizeof eye);at=centerAt;if(reachSq)*reachSq=centerReachSq;ReleaseSRWLockShared(&centerLock);
     return at&&GetTickCount64()-at<=250&&portal::Finite(eye);
 }
 bool PortalDefinition(uint64_t definition,bool offsets=false) {
@@ -67,7 +70,7 @@ void CenterPosition(void* output,const void* input,uint32_t mask,const void* wor
     portal::Vec head;
     // 19 is the observed native local-point -> world-point path. Keep all
     // other conversions and non-center particle positions exactly native.
-    if(mask!=19||!portalReady.load()||!portalEnabled.load()||!centerEnabled.load()||!wanted||!wanted()||!Head(head)) {
+    if(mask!=19||!portalReady.load()||!portalEnabled.load()||!centerEnabled.load()||!portalWanted||!portalWanted()||!Head(head)) {
         originalLocalPosition(output,input,mask,worker);return;
     }
     struct Stream {uint64_t data;uint32_t count,stride;};
@@ -98,9 +101,9 @@ void CenterPosition(void* output,const void* input,uint32_t mask,const void* wor
         logger("vrcam: town portal - its centre offsets put on one anchor for both eyes (the game's local-to-world transform kept) [stereo] portal_centers; after bearstonem/d2r-pcvr, MIT");
 }
 void CorrectScriptView(void* output,const void* input,const void* context,bool direction) {
-    if(!portalReady.load()||!portalEnabled.load()||!wanted||!wanted())return;
-    portal::Vec head;
-    if(!Head(head))return;
+    if(!portalReady.load()||!portalEnabled.load()||!portalWanted||!portalWanted())return;
+    portal::Vec head;float reachSq=4.f;
+    if(!Head(head,&reachSq))return;
     struct Stream {uint64_t data;uint32_t count,stride;};
     Stream out{},in{};portal::Context c{};
     if(!Read(&out,output,sizeof out)||!Read(&in,input,sizeof in)||!Read(&c,context,sizeof c)||
@@ -122,7 +125,7 @@ void CorrectScriptView(void* output,const void* input,const void* context,bool d
             if(ReadAt(&nativeEye,views.data+uint64_t(view)*0x1f8+0x70,sizeof nativeEye)) {
                 const float x=nativeEye.x-head.x,y=nativeEye.y-head.y,z=nativeEye.z-head.z;
                 const float distance=x*x+y*y+z*z;
-                cameraMatches=std::isfinite(distance)&&distance<=4.f;
+                cameraMatches=std::isfinite(distance)&&distance<=reachSq;   // 2 units (theirs), more for a wide eyes' gap
             }
         }
         if(!cameraMatches)continue;
@@ -169,9 +172,9 @@ void ScreenAlign(void* self,const void* view,void* batch) {
     if(!reported.exchange(true)&&logger)logger("vrcam: particles - screen-facing quads face the head's centre in both eyes (the game's world up and animation kept) [stereo] particles_head_centre; after bearstonem/d2r-pcvr, MIT");
 }
 }
-void SetCenter(const float position[3]) {
+void SetCenter(const float position[3],float eyeHalf) {
     AcquireSRWLockExclusive(&centerLock);
-    std::memcpy(center,position,sizeof center);centerAt=GetTickCount64();
+    std::memcpy(center,position,sizeof center);centerAt=GetTickCount64();centerReachSq=portalring::ReachSq(eyeHalf);
     ReleaseSRWLockExclusive(&centerLock);
 }
 bool DirectionHooked() {return originalDirection!=nullptr;}
@@ -182,8 +185,8 @@ void AfterDirection(void* out,const void* in,const void* context) {
 void ConfigurePortal(bool enabled) {portalEnabled.store(enabled);}
 void ConfigurePortalCenters(bool enabled) {centerEnabled.store(enabled);}
 void ConfigureParticles(bool enabled) {particlesEnabled.store(enabled);}
-void Install(void (*log)(const char*),bool (*active)()) {
-    if(installed&&portalReady.load()&&originalLocalPosition)return;logger=log;wanted=active;
+void Install(void (*log)(const char*),bool (*active)(),bool (*portalActive)()) {
+    if(installed&&portalReady.load()&&originalLocalPosition)return;logger=log;wanted=active;portalWanted=portalActive;
     using namespace signatures;
     // asked every tick: a miss is told only after 30 s (the game's code pages may still be decrypting at the start)
     static const ULONGLONG firstAt=GetTickCount64();

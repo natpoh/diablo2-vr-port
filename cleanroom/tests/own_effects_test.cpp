@@ -539,10 +539,17 @@ void Models() {
     const int bone = SolidOfModelKey("bonearmor");
     EXPECT(bone >= 0 && std::strcmp(table::kEntries[bone].name, "bonearmorfront") == 0);
     EXPECT(SolidOfModelKey("") < 0 && SolidOfModelKey(nullptr) < 0 && SolidOfModelKey("nectorso") < 0);
-    bool modelsOnSolidOnly = true;
-    for (unsigned i = 0; i < table::kCount; ++i)
+    bool modelsOnSolidOnly = true, everySolidHasModel = true;
+    for (unsigned i = 0; i < table::kCount; ++i) {
         if (table::kEntries[i].model[0] && !table::kEntries[i].solid) modelsOnSolidOnly = false;
+        if (table::kEntries[i].solid && !table::kEntries[i].model[0]) everySolidHasModel = false;   // a solid entry with no model: its mesh is never hidden (Energy Shield in 0.225.1)
+    }
     EXPECT(modelsOnSolidOnly);
+    EXPECT(everySolidHasModel);
+    // Energy Shield (urzhya 2026-11-28: the sphere covered an eye in F4): its overlay's mesh, as the game loads it, is found as the energyshield entry
+    const int shield = SolidOfModelKey("fxmeshenergyshield");
+    EXPECT(shield >= 0 && std::strcmp(table::kEntries[shield].name, "energyshield") == 0);
+    EXPECT(ModelKey("data/hd/vfx/meshes/FX_Mesh_EnergyShield_lod0.model", k, sizeof k) && SolidOfModelKey(k) == shield);
 
     Mem m;
     auto rd = [&](uintptr_t a, void* o, size_t n) { return m.rd(a, o, n); };
@@ -778,6 +785,49 @@ void Tracking() {
     EXPECT(!k.Has(11) && !k.Any());
 }
 
+// The held switch (Serg 0.225.2: Energy Shield in the LEFT eye) and the lift's log line.
+void Held() {
+    HeldSwitches h;
+    uint8_t v = 1;
+    EXPECT(!h.Hold(0x1000, &v) && v == 1);                           // nothing held: the game's "on" goes through
+    const uintptr_t set1[] = {0x1000, 0x2000};
+    h.Publish(set1, 2);
+    EXPECT(h.Count() == 2 && h.Has(0x1000) && h.Has(0x2000) && !h.Has(0x3000) && !h.Has(0));
+    v = 1;
+    EXPECT(h.Hold(0x1000, &v) && v == 0);                            // a held effect's "on" is kept off
+    v = 0;
+    EXPECT(!h.Hold(0x1000, &v) && v == 0);                           // an "off" is not changed
+    v = 1;
+    EXPECT(!h.Hold(0x3000, &v) && v == 1);                           // another effect: untouched
+    v = 1;
+    EXPECT(!h.Hold(0, &v) && v == 1);
+    h.Publish(set1, 2);
+    EXPECT(h.Count() == 2);                                          // the same set again: no doubles
+    const uintptr_t set2[] = {0x2000, 0x4000};
+    h.Publish(set2, 2);                                              // 0x1000 let go (back at 100 % / not F4 / gone), 0x4000 new
+    EXPECT(h.Count() == 2 && !h.Has(0x1000) && h.Has(0x2000) && h.Has(0x4000));
+    v = 1;
+    EXPECT(!h.Hold(0x1000, &v) && v == 1);
+    h.Remove(0x2000);                                                // let go before the tick's own "on"
+    v = 1;
+    EXPECT(!h.Hold(0x2000, &v) && v == 1 && h.Count() == 1);
+    uintptr_t many[HeldSwitches::kCapacity + 4];
+    for (size_t i = 0; i < HeldSwitches::kCapacity + 4; ++i) many[i] = 0x10000 + i * 0x100;
+    h.Publish(many, HeldSwitches::kCapacity + 4);                    // more than it holds: the first sixteen, nothing breaks
+    EXPECT(h.Count() == HeldSwitches::kCapacity && h.Has(many[0]) && h.Has(many[HeldSwitches::kCapacity - 1]) && !h.Has(0x4000));
+    h.Publish(nullptr, 0);
+    EXPECT(h.Count() == 0);
+    h.Publish(set1, 2);
+    h.Clear();
+    EXPECT(h.Count() == 0 && !h.Has(0x1000));
+
+    EXPECT(!LiftToldAgain(false, -60.0f, -60.0f));                   // the same slider: not told again (the world units follow the head)
+    EXPECT(!LiftToldAgain(false, -60.0f, -60.3f));
+    EXPECT(LiftToldAgain(false, -60.0f, -40.0f));                    // the slider moved: told
+    EXPECT(!LiftToldAgain(true, 10.0f, 30.0f));                      // the aura ring: told once
+    EXPECT(!LiftToldAgain(false, NAN, -60.0f));                      // never told yet: the first line is the slot's own
+}
+
 }  // namespace
 
 int main() {
@@ -794,6 +844,7 @@ int main() {
     Hero();
     Place();
     Tracking();
+    Held();
     if (g_fails) {
         std::printf("own_effects_test: %d of %d FAILED\n", g_fails, g_checks);
         return 1;

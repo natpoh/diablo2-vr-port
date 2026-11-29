@@ -189,6 +189,7 @@ std::atomic<bool> g_portalForce{false}, g_portalHover{false};
 std::atomic<float> g_portalForceX{0.0f}, g_portalForceZ{0.0f};
 void* PortalHeroUnit();   // (below, with HeroAnimMode's unit)
 bool PortalClass(uint32_t cls) { return cls < (uint32_t)flatobj::kObjN && flatbody::ObjKind(flatobj::kObj[cls]) == 4; }
+int ObjectKindOf(uint32_t cls) { return cls < (uint32_t)flatobj::kObjN ? flatbody::ObjKind(flatobj::kObj[cls]) : 0; }
 bool PortalUnderPointer() {
     void* hero = PortalHeroUnit();
     if (!hero || g_mapClick.load() != 1) return false;   // (the map click's hook in: ClientIndex's and HoverUnit's bytes checked)
@@ -720,8 +721,11 @@ constexpr float kSkyCells = 20.0f;
 
 bool HookMouseGround(void* mgr, float* x, float* y, uint64_t pixel) {
     const bool gameOk = OrigMouseGround(mgr, x, y, pixel);
+    if (g_set.flatWalkEnter.load() && FlatRules()) WalkEnterGameTick();   // [input] flat_walk_enter: the game's reach / line test for the target offered (its thread)
     if (g_portalForce.load(std::memory_order_acquire) && x && y && FlatRules() && g_enabled.load()) {
-        if (PortalUnderPointer()) g_portalHover.store(true, std::memory_order_release);
+        // the game's hover is the target: [input] flat_walk_enter's unit itself, else (portal_auto) any portal
+        const uintptr_t walked = FlatWalkClickUnit();
+        if (walked ? (uintptr_t)GameHoverNow() == walked : PortalUnderPointer()) g_portalHover.store(true, std::memory_order_release);
         *x = g_portalForceX.load() / flatground::kRenderPerCell;
         *y = g_portalForceZ.load() / flatground::kRenderPerCell;
         return true;

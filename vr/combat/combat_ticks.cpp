@@ -44,7 +44,7 @@ bool PortalClick(bool down) {
 void FlatPortalFrame() {
     const bool flat = FlatRules();   // (flat, VR F5)
     const bool lookWanted = flat && g_set.portalLookHorizon.load();
-    const bool autoOn = flat && g_set.portalAuto.load();
+    const bool autoOn = flat && g_set.portalAuto.load() && !g_set.flatWalkEnter.load();   // ([input] flat_walk_enter takes its place: vr/input/spell_aim.cpp WalkEnterFrame)
     static portalauto::Arrival arrival;
     static portalauto::Machine machine;
     static bool idle = true;
@@ -91,6 +91,7 @@ void FlatPortalFrame() {
     }
     in.hoverIsPortal = g_portalHover.load(std::memory_order_acquire);
     const portalauto::Out o = machine.Step(in);
+    if (!autoOn && idle && !o.up) return;   // (the mouse's point left to [input] flat_walk_enter's click, which shares it)
     if (o.force) {
         g_portalForceX.store(o.forceX);
         g_portalForceZ.store(o.forceZ);

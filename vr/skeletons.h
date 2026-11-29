@@ -353,6 +353,14 @@ struct Input {
     // and the head's own bones (PoseHead, the skeleton hook) turn it about the point it hangs from: down under gravity, swinging and twisting
     // after the hand. vrcam: F4 only, a head in either hand slot. Off = a shield's strap (or the hand), as before.
     bool headsHang = false;
+    // [shield] heads_hang_other_hand: with headsHang, a head in the RIGHT hand slot (headSide 0 - the game still draws it on the left arm), or one that followed the wand to
+    // the right arm ([hands] shoulder_draw_shield, shieldArm 0), hangs from the right HAND (HoldHeadOther: the left hand's hold reflected). Off = the left hand, or the strap on
+    // the right forearm, as before.
+    bool headsOtherHand = false;
+    int headSide = -1;           // gamestate::HeadSide(): the hand slot the head is in - 0 right, 1 left, -1 none
+    // [shield] heads_hang_cone / heads_hang_cone_angle: with headsHang, the cord swings no farther than this many degrees from the line the hand holds the head
+    // along (headhang::Params::coneDeg): it cannot hang back up through the hand when the wrist bends. 180 = no cone, as before.
+    float headsConeDeg = 180.0f;
     // [fist] <class>_close / <class>_open, % / 100: how far a free hand closes with the grip
     // squeezed and with it let go, per hero class (kHeroClasses) - the rigs differ: the full
     // fist rolled the paladin's fingers into his palm (2026-10-06).

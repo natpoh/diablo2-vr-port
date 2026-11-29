@@ -1632,6 +1632,11 @@ target_compile_options(table_rows_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
 add_executable(portal_oval_test cleanroom/tests/portal_oval_test.cpp)
 target_include_directories(portal_oval_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/vr)
 target_compile_options(portal_oval_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
+# [render] portal_ring_on_oval / [input] flat_portal_ring_on_oval (vr/portal_ring.h): the town portal's ring on its oval in F2 / F3 - when the
+# correction runs, how near a view of ours is, and the ring centres on the oval's anchor for any camera. Run: portal_ring_test.exe
+add_executable(portal_ring_test cleanroom/tests/portal_ring_test.cpp)
+target_include_directories(portal_ring_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/vr)
+target_compile_options(portal_ring_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
 # [body] lock (F4) and flat_hold_trunk (flat F3), vr/trunk_hold.h: the trunk's axis, and which pose each bone above the pelvis takes.
 add_executable(trunk_hold_test cleanroom/tests/trunk_hold_test.cpp)
 target_include_directories(trunk_hold_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/vr)
@@ -1648,6 +1653,10 @@ target_compile_options(aim_tilt_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
 add_executable(portal_auto_test cleanroom/tests/portal_auto_test.cpp)
 target_include_directories(portal_auto_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/vr)
 target_compile_options(portal_auto_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
+# [input] walk_enter (vr/walk_enter.h): VR F4, walking into a portal, stairs or a cave mouth enters it - the target, the heading, the press, no bounce
+add_executable(walk_enter_test cleanroom/tests/walk_enter_test.cpp)
+target_include_directories(walk_enter_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/vr)
+target_compile_options(walk_enter_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
 # [sky] weather_first_person (vr/weather_place.h): where the game's rain and snow go in first person, the pure part
 add_executable(weather_place_test cleanroom/tests/weather_place_test.cpp)
 target_compile_options(weather_place_test PRIVATE /utf-8 /W4 /EHsc /permissive-)

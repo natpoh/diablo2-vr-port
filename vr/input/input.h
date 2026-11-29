@@ -157,6 +157,17 @@ bool PointRay(int hand, float* o, float* d, float* reachM, int* src);
 bool PointRayDebugNow(PointRayDebug* out);
 void PortalOvalTick();           // [input] flat_portal_no_oval (flat), [render] portal_no_oval (VR)
 bool PortalClass(uint32_t cls);
+int ObjectKindOf(uint32_t cls);   // an object's kind by its Objects.txt id (flat_pick_obj.inc: 4 portal, 5 waypoint, 6 stairs / trap door), 0 none
+// [input] walk_enter (vr/walk_enter.h, vr/input/spell_aim.cpp): VR F4, walking into a portal or a level warp enters it. WalkEnterFrame: once a
+// frame (VrFrame); WalkEnterGameTick: the game's thread, in the interact target's lookup - the game's reach and line test for the target offered;
+// WalkEnterPressTarget: the unit the pad's A is pressed on now (0 none) - ApplyActions presses interact, the interact lookups answer it.
+void WalkEnterFrame();
+void WalkEnterGameTick();
+uintptr_t WalkEnterPressTarget();
+// [input] flat_walk_enter: flat F2 / F3, the unit the walk-in's click is on now (0 none) - the map click's target lookup answers it, the hover is
+// compared with it (any thread).
+uintptr_t FlatWalkClickUnit();
+bool WalkStickNow(float* sx, float* sy);   // vr/input/walk.cpp: the walk stick as held (x right, y forward of the view), false at rest
 extern std::atomic<bool> g_portalForce, g_portalHover;
 extern std::atomic<float> g_portalForceX, g_portalForceZ;
 

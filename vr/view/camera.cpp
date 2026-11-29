@@ -158,7 +158,7 @@ bool FollowBodyOffsets(float whole[3], float upper[3]) {
 }
 
 void VrFrame() {
-    prevscan::FrameDone(); AfrNextFrame(); engitem::Frame(g_enabled.load() && FullBody()); FlatPortalFrame(); FlatPickupFrame(); campfire::Frame();
+    prevscan::FrameDone(); AfrNextFrame(); engitem::Frame(g_enabled.load() && FullBody()); FlatPortalFrame(); WalkEnterFrame(); FlatPickupFrame(); campfire::Frame();
     FollowStep();   // [camera] smooth_follow: once a game frame, with the look-at the game just gave its camera
 }
 
@@ -790,9 +790,10 @@ bool VrViewInner(const d2rcam::WorldView& in, float out[16]) {
     const float hangA[3] = {hang.x, hang.y, hang.z};
     for (int i = 0; i < 3; ++i) g_eyeWorld[i].store(hangA[i]);
     g_headCentre[0].store(eye.x); g_headCentre[1].store(eye.y); g_headCentre[2].store(eye.z);
-    {   // the portal and the screen-facing particles face this, not each eye's camera ([stereo] portal_once, vr/billboards.h)
+    {   // the portal and the screen-facing particles face this, not each eye's camera ([stereo] portal_once, vr/billboards.h); the eyes' half gap
+        // (the last view's) tells how far each eye's view may stand from it ([render] portal_ring_on_oval in F3's diorama)
         const float centre[3] = {eye.x, eye.y, eye.z};
-        billboards::SetCenter(centre);
+        billboards::SetCenter(centre, g_eyeHalf.load());
     }
     g_headAhead[0].store(ahead.x); g_headAhead[1].store(ahead.y); g_headAhead[2].store(ahead.z);
     g_headOk.store(true);

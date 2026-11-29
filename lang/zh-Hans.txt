@@ -851,6 +851,8 @@ input.vr_body_pick_hand.label = VR F4：攻击和互动指向你的手所指之�
 input.vr_body_pick_hand.tip = 用手柄的第一人称：用瞄准的手指向怪物的身体，攻击就会打向它；指向箱子、门、神殿、传送门或 NPC，互动就会作用于它。仅当没有其他功能为这次按键瞄准时生效（沿手方向的法术、接触命中、按视线跳跃）；射程和是否命中仍由游戏决定。取消勾选：游戏自己的自动瞄准。
 input.flat_portal_no_oval.label = 平面：城镇传送门中不显示黑色椭圆
 input.flat_portal_no_oval.tip = 第三人称和第一人称：传送门的黑色椭圆在蓝色光环转向摄像机时保持不动，它不再绘制；光环照常绘制（来自 sajmonsoft 的平面分支）。对此后看到的传送门生效。取消勾选：按游戏原样绘制。
+input.flat_portal_ring_on_oval.label = 平面 F2：城镇传送门的光环在其黑色椭圆上
+input.flat_portal_ring_on_oval.tip = 第三人称：传送门的蓝色光环绕着它的黑色椭圆绘制，与第一人称一样 - 它的各个碎片原本被放在椭圆之外、朝向每个碎片生成时摄像机所在的位置，因此光环立在椭圆旁边。这样就可以绘制椭圆：取消勾选“平面：城镇传送门中不显示黑色椭圆”。即时生效。来自 bearstonem/d2r-pcvr。取消勾选：和以前一样。
 @status.flat_move_attack_warn.label = 会改变游戏自身的逻辑：在暗黑破坏神 II 中，英雄在攻击动画结束前会站定不动。下面的选项让游戏服务器在挥击出手后立即接受移动。关闭 = 游戏自身的规则。
 gameplay.flat_move_while_attacking.label = 2D 视角：每次挥击后横移（会改变游戏）
 gameplay.flat_move_while_attacking.tip = 显示器上的第三人称和第一人称（F2、F3，用 W A S D），以及头显的 F1、F2、F3（用左摇杆）：按住移动时，英雄在攻击命中或箭矢、标枪射出后立即继续移动——向侧面、后方或前方，朝摄像机所看的方向——而不是站着等完攻击动画的剩余部分；如果同时按住攻击键或鼠标，他会出手、迈步、再出手。在游戏中，动画最后一帧之前提出的移动请求会被其服务器丢弃；此选项让移动在那时被接受。出手前的站定仍然保留，攻击仍是游戏自己的：命中率、伤害、法力、箭矢——以及攻击速度：下一次攻击（点击、按住鼠标键、攻击键或技能键）会等到完整动画本应结束时才发出。仅限普通攻击和投掷：不含法术、踢击或 Zeal / Fend / Strafe。矛和弓：矛、长柄武器、标枪、弓和弩。所有武器：也包括剑、斧、锤、爪和空手。单人游戏，或你主持的 TCP/IP 游戏——此时也适用于加入玩家的英雄（取此项与 VR F4 选项中较宽的一个，无论他们用哪种视角）；加入他人的游戏时由主持人的设置决定。VR F4 有自己的选项（Weapon Adjust）；显示器的 F1：和以前一样。关闭：游戏自身的停顿。即时生效。
@@ -883,7 +885,7 @@ input.point_pickup.tip = 用手柄的第一人称：把任意一只手臂伸向�
 
 # --- Input ---
 group.input = 输入
-group.input.help = BodyWalk 的操控如何传到游戏：直接来自 BodyWalk 的游戏手柄和行走，“D2R：物品栏”按下哪个手柄按键，A 键是否只用于攻击，以及每次按键只拾取一件东西。
+group.input.help = BodyWalk 的操控如何传到游戏：直接来自 BodyWalk 的游戏手柄和行走，“D2R：物品栏”按下哪个手柄按键，A 键是否只用于攻击，每次按键只拾取一件东西，以及走进传送门和楼梯。
 input.bodywalk_pad.label = 手柄直接来自 BodyWalk
 input.bodywalk_pad.tip = 游戏的手柄就是 BodyWalk 自己的报告，直接读取：无需虚拟手柄（ViGEm）。
 input.direct_walk.label = 直接由 BodyWalk 行走，不经过手柄
@@ -898,6 +900,14 @@ input.a_attack_only.label = A 键仅用于攻击
 input.a_attack_only.tip = 拾取、打开和对话则交给 BodyWalk 的动作“D2R：拾取 / 互动”。
 input.interact_one_press.label = 拾取 / 互动：每次按键一件
 input.interact_one_press.tip = VR 第一人称（F4）：“拾取 / 互动”（无需 BodyWalk 时为右 A 键，或 BodyWalk 的动作）在你按下的那一刻作用于其下的东西，不作用于别的：按一下打开的箱子不会同时给你它的战利品，在一堆东西上按住只会拿一件 - 松开再按才拿下一件。按在空处什么也不做，即使按住期间有东西进入其下；菜单打开或关闭时按住的按键，要在你松开之后才算数。关闭：按住时它会拿起其下的任何东西，与以前一样。F1、F2、F3：与以前一样。即时生效。（参照 CalMac91 在 bearstonem/d2r-pcvr 中的做法。）
+input.walk_enter.label = VR F4：走进传送门或楼梯即可进入
+input.walk_enter.tip = 用手柄的第一人称：让英雄走进传送门 - 城镇传送门、红色传送门（宫殿里的秘法庇护所传送门、奶牛关传送门）- 它就会带你进入，无需用 A 键去找它。一旦游戏自己的可达性检测表明从你所站的位置可以到达，就会替你在它上面按下游戏自己的互动（如同在高亮的传送门上按 A）。你必须朝它走去（或站在它上面）；从旁边走过不算。你不会被刚走出来的传送门或楼梯送回去：先走开。关闭 = 和以前一样在它上面按 A。即时生效。
+input.walk_enter_warps.label = 走入进入：楼梯、洞口和地牢门也算
+input.walk_enter_warps.tip = 走进通往下一层的入口 - 楼梯、洞口、墓穴或古墓的门、地板暗门 - 也会进入。关闭 = 仅传送门。即时生效。
+input.walk_enter_waypoints.label = 走入进入：传送点也算
+input.walk_enter_waypoints.tip = 走到传送点上会像按 A 一样打开它的菜单。关闭 = 和以前一样只能用 A 打开传送点（在城镇里从上面走过不会打开）。即时生效。
+input.walk_enter_radius.label = 走入进入：多近，单位：格
+input.walk_enter_radius.tip = 英雄必须离传送门多近它才会带走他，单位为游戏的格（楼梯和洞口的范围再远 1.5 格：它们的点在门口的一侧）。更小 = 只有真正走进去时才会进入。即时生效。
 
 # --- Gestures (native OpenXR) ---
 group.gestures_native_openxr = 手势（原生 OpenXR）
@@ -1557,6 +1567,9 @@ input.portal_look_horizon.label = 穿过传送门或传送点后看向地平线
 input.portal_look_horizon.tip = 第一人称：你要低头看着传送门才能走进去，出来时也还在低头。开启：穿过传送门或传送点后，视线回到地平线（只调上下；你面朝的方向不变）。来自 sajmonsoft 的平面分支。关闭 = 和以前一样。
 input.portal_auto.label = 走进传送门即可进入
 input.portal_auto.tip = 使用 W A S D 的第三人称和第一人称：按住移动键走到城镇传送门前，它就会带你进入 - 一旦游戏显示传送门在指针下方，就替你在传送门上做一次游戏自己的点击。你不会被刚走出来的那个传送门送回去：先离开它。来自 sajmonsoft 的平面分支。关闭 = 和以前一样点击传送门。
+input.flat_walk_enter.label = 走进任何传送门、楼梯或洞口即可进入
+input.flat_walk_enter.tip = 使用 W A S D 的第三人称和第一人称：让英雄走进传送门（城镇传送门、红色传送门：秘法庇护所的、奶牛关的）、楼梯、洞口或地牢门，它就会带你进入 - 一旦游戏自己的可达性检测表明从你所站的位置可以到达，就替你在它上面做一次游戏自己的点击。你必须朝它走去（或站在它上面）；从旁边走过不算。你不会被刚走出来的地方送回去：先走开。勾选后，它取代上方的“走进传送门即可进入”。关闭 = 和以前一样。即时生效。
+input.flat_walk_enter_waypoints.tip = 走到传送点上会像点击一样打开它的菜单。关闭 = 和以前一样只能点击打开传送点。即时生效。
 
 # --- Monster plates ---
 group.monster_plates.help#2 = 游戏挂在你所瞄准的怪物头顶的名称牌和血条：勾选可把它们从普通怪物身上去除（原型）；精英怪、独特怪物和首领保留各自的名称牌。
@@ -2330,6 +2343,8 @@ render.roofs_two_sided.label = 屋顶：显示其底面，而非天空
 render.roofs_two_sided.tip = 游戏只从上方绘制屋顶，所以从被保留的屋顶下方看，天空会透出来。开启：屋顶的材质（名为“roof”的屋顶模型材质）被构建为双面，其下表面也会绘制。材质在其区域加载时构建：改动会在你去往下一个区域时显现（当前已加载的内容保持原来的面，直到游戏再次加载它，最迟到下次启动）。库拉斯特下水道入口（第三幕）的墙和台阶也一样，从台阶上看它们的背面会透出天空。仅限 VR。其他一概不变。来自 bearstonem/d2r-pcvr（MIT）。关闭：游戏自己的。
 render.portal_no_oval.label = 城镇传送门中不显示黑色椭圆（F2 - F4）
 render.portal_no_oval.tip = 城镇传送门的黑色椭圆在蓝色光环转向摄像机时保持不动，所以除了游戏自己的俯视视角外，从任何视角看它都立在光环旁边。开启：F2、F3 和 F4 中不绘制椭圆，光环照常绘制；F1 保留椭圆。对此后看到的传送门生效（新区域，或重启之后）。来自 sajmonsoft 的平面分支。关闭：按游戏原样绘制。
+render.portal_ring_on_oval.label = 城镇传送门：在 F2 和 F3 中光环在其黑色椭圆上
+render.portal_ring_on_oval.tip = 在 F2 和 F3 中，城镇传送门的蓝色光环绕着它的黑色椭圆绘制，与 F4 一样：它的各个碎片原本被放在椭圆之外、朝向每个碎片生成时摄像机所在的位置，因此光环立在椭圆旁边。竖直，朝向你的头部。这样就可以绘制椭圆：取消勾选“城镇传送门中不显示黑色椭圆（F2 - F4）”。F1 按游戏原样。需要“城镇传送门双眼共用一个”。即时生效。来自 bearstonem/d2r-pcvr。关闭：和以前一样。
 render.light_bounds_fix.label = 修正方形或宽窗口下的游戏光照
 render.light_bounds_fix.tip = 游戏把画面切成 32 x 20 的图块，并用一个着色器为每个图块求出其灯光的深度范围，而这个着色器只在 16:10 的窗口下才正确。在方形或宽窗口（VR 窗口、16:9）下它会漏掉若干行：灯光在硬边的矩形中消失，移动头部时屋顶的明暗会闪烁。开启：在 VR 渲染时由我们自己的着色器正确完成这项工作，有无 ReShade 均可（在 16:10 下数值与游戏的相同）。关闭立即生效；重新勾选后下次启动游戏时生效。关闭：游戏自己的。
 render.light_bounds_flat.label = ……平面模式下也修正
@@ -2822,6 +2837,12 @@ debug.shield_blink.label = 让绑着的盾牌闪烁（检查：你看到的盾�
 debug.shield_blink.tip = 这是一项测试，不是设置：绑着的盾牌所挂的骨骼每两秒中有半秒被隐藏。如果屏幕上的盾牌闪烁，那它就是这些滑块、左肩后收起以及跳到另一只手臂所作用的那一面。如果不闪烁，你看到的盾牌挂在别的东西上——请告诉我们。即时生效。
 shield.heads_hang.label = 死灵法师的头颅悬挂在绳上
 shield.heads_hang.tip = 第一人称（F4）：死灵法师手中的缩小头颅会从绳上垂下来——从游戏悬挂它的点，即拳头里的绳结或把手——无论手的角度如何。移动手会像绳上的重物一样摆动它：它会滞后、荡出去再安定下来；绕绳转动手会让它稍晚一点跟着扭转。这是游戏自己的头颅模型绕该点转动；物品、其格挡和属性仍是游戏的。它没有绑在前臂上（上方的盾牌滑块不会移动它）。关闭：当作盾牌——绑在前臂上，或在手上——随手的角度僵硬不动，和以前一样。即时生效。
+shield.heads_hang_other_hand.label = 右手栏位中的头颅挂在右手上
+shield.heads_hang_other_hand.tip = 把头颅放进右手栏位（武器的栏位），它就挂在你的右手上 - 游戏本身总是把它画在左臂上。当它跟随魔杖到右臂上时也一样（“盾牌随剑”：魔杖最终到了你的左手）。左手握法的镜像：弯曲手腕时它会跟着手走。关闭：在左手中，或像盾牌一样绑在右前臂上，和以前一样。即时生效。
+shield.heads_hang_cone.label = 手腕弯曲时头颅不会进入手中
+shield.heads_hang_cone.tip = 绳子只能从拳头伸出的那条线（从手腕穿过绳结；下方的角度）摆开一定范围。弯曲手腕，头颅就跟着手走 - 它绝不会反向穿过手腕或前臂垂挂。绕前臂转动手几乎不会移动那条线，因此头颅仍能绕绳自由转动，在该角度之内它自由悬挂和摆动。关闭：无论手怎么动它都笔直下垂，因此弯曲手腕时手会穿过它，和以前一样。即时生效。
+shield.heads_hang_cone_angle.label = 头颅可从拳头摆开的范围，°
+shield.heads_hang_cone_angle.tip = 90：绝不会到拳头后面。更小：在手中握得更僵硬。更大：挂得更自由。即时生效。
 
 # --- Attack along the hand (A button) ---
 group.attack_along_the_hand_a_button = 沿手攻击（A 键）
@@ -6319,6 +6340,8 @@ vr.map.on = 开
 vr.map.off = 关
 
 # ===== Keys of this file that en.txt does not list (an English used under several keys, worded here for one of them) =====
+shield.heads_hang_cone_deg.label = 头颅可从拳头摆开的范围，°
+shield.heads_hang_cone_deg.tip = 更小：在手中握得更僵硬。更大：挂得更自由。即时生效。
 stick.angle_scale.label = 转向强度
 stick.angle_scale.tip = 近似模式：摇杆按摄像机转向角乘以此值来旋转（0.5 = 一半）。
 build.picked = 已选

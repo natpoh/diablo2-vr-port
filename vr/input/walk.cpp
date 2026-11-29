@@ -148,6 +148,19 @@ bool BodyWalkWalk(float* px, float* py, bool* own = nullptr) {
     return l > 1e-4f;
 }
 
+// [input] walk_enter: the walk stick the game is given, as the player holds it (x right, y forward of the view, -1 .. 1), false when it rests
+// (the game's dead zone) - the hero pushing into a doorway walks though his place does not move.
+bool WalkStickNow(float* sx, float* sy) {
+    BWPadMirror m;
+    if (!PadMirrorRead(&m)) return false;
+    const bool room = roomwalkwire::IsRoomStick(m.thumb_lx, m.thumb_ly) || wipwire::IsOurStick(m.thumb_lx, m.thumb_ly);
+    const float lx = (float)m.thumb_lx, ly = (float)m.thumb_ly;
+    if (lx * lx + ly * ly <= 10349.0f * 10349.0f && !room) return false;
+    *sx = std::clamp(lx / 32767.0f, -1.0f, 1.0f);
+    *sy = std::clamp(ly / 32767.0f, -1.0f, 1.0f);
+    return *sx != 0.0f || *sy != 0.0f;
+}
+
 // What the player asks for now, as the game's keyboard move wants it (x right,
 // y up on the game's screen, length <= 1); false = nothing (the game then
 // stops the hero itself). W A S D while our mouse look is on, the window in

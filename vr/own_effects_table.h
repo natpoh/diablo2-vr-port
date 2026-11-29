@@ -79,7 +79,7 @@ inline constexpr Entry kEntries[] = {
     {"direwolfcharged", 1, 0, ""},   // fenris_rage
     {"eldritchblastperiodic", 1, 0, ""},   // eldritchblastperiodic
     {"enchant", 1, 0, ""},   // enchant
-    {"energyshield", 1, 1, ""},   // energyshield; solid
+    {"energyshield", 1, 1, "fxmeshenergyshield"},   // energyshield; solid
     {"engorgestate", 1, 0, ""},   // engorge
     {"fade", 1, 0, ""},   // fade
     {"fanaticismback", 2, 0, ""},   // fanaticism
