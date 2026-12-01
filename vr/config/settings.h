@@ -370,6 +370,11 @@ struct Settings {
     std::atomic<bool>  flatClickShoot{true}; // [input] flat_click_shoot: flat mouse look, a click with no target under the crosshair = a shot there, never a walk
     std::atomic<bool>  flatAimGround{true};  // [input] flat_aim_ground: flat with our camera, the mouse's point is the cell of the ground drawn under it (raised floors)
     std::atomic<bool>  flatShotAtCrosshair{true};   // [input] flat_shot_at_crosshair: flat mouse look, a ranged weapon's click on a hostile monster is a shot at the crosshair (vr/flat_shot.h)
+    std::atomic<bool>  flatPotionArc{false};         // [input] flat_potion_arc: flat F2 / F3, a throwing potion aimed with an arc and a circle, stopped by a monster on the way (vr/flat_lob.h)
+    std::atomic<float> flatPotionMaxCells{25.0f};   // [input] flat_potion_max_cells: ... the circle's farthest from the hero (flatlob::ClampMaxCells)
+    std::atomic<bool>  flatPotionAimEnemy{true};    // [input] flat_potion_aim_enemy: ... the crosshair on a hostile monster within the cap throws at it
+    std::atomic<bool>  flatPotionWalls{true};       // [input] flat_potion_walls: ... walls, closed doors and solid objects stop it (the game's collision cells, vr/flat_lob_cells.h)
+    std::atomic<bool>  flatPotionBottle{true};      // [input] flat_potion_bottle: ... a bottle flies the arc, the game's own potion hidden (vr/potion_hide.h)
     std::atomic<bool>  shotAtRelease{true};         // [gameplay] shot_at_release: the arrow turned at the server's create to where its shooter aims at that moment (vr/shot_release.h; who hosts decides)
     std::atomic<bool>  flatBodyPick{true};   // [input] flat_body_pick: flat F2 / F3, a unit or object clicked by its body (vr/flat_body.h)
     std::atomic<bool>  flatPickupKeyOn{false};  // [input] flat_pickup_key_on: flat F2 / F3 mouse look, a key picks up an item - the game's own click on it (vr/flat_pickup.h)
@@ -450,6 +455,9 @@ struct Settings {
     // [hands] spell_aim_model: the aim along the hand from the hero as drawn - a staff's, wand's or orb's axis, else the hand's fingers or palm
     // (vr/spell_aim_model.h), F4 only, with no hand-set correction; off (or no fresh pose) = the controller's axes and [bow] aim_yaw / staff_aim_yaw
     std::atomic<bool>  spellAimModel{false};
+    // [hands] spell_aim_weapons: with spell_aim_model, a melee weapon in hand (one- or two-handed) aims along its own blade / haft toward its point as a
+    // wand does (vr/spell_aim_model.h AxisKind, BladeDir), its point [bow] caster_range out. Off = its hand's fingers or palm, hand_range, as before
+    std::atomic<bool>  spellAimWeapons{false};
     // [hands] spell_aim_walking: a spell's caster is the hero when it is the unit the aim function works on, not only when the camera's look-at is on it
     // (that look-at trails a walking hero: the cast went with the game's target). Off = the look-at test alone, as before
     std::atomic<bool>  spellAimWalking{true};
@@ -463,6 +471,7 @@ struct Settings {
     std::atomic<bool>  spellAim{true};      // [hands] spell_aim: a spell that flies goes along the hand, no auto-target (mode 4); off = the game's
     std::atomic<bool>  aimNoChase{true};    // [gameplay] aim_no_chase: the cast's own look at the controller's target (0x1454A0) finds none for a directed cast
     std::atomic<bool>  leapByGaze{true};    // [gameplay] leap_by_gaze: Leap and Leap Attack go where the head looks (F4, vr/leap_gaze.h); off = the game's aim
+    std::atomic<bool>  chargeByGaze{false}; // [gameplay] charge_by_gaze: the Paladin's Charge goes where the head looks - the monster under the gaze, else its ground point (F4); off = the game's aim
     std::atomic<bool>  whirlStickSteer{false};   // [gameplay] whirlwind_stick_steer: each Whirlwind cast aims 10 cells where the pushed walk stick would walk (F4, vr/unleashed_whirl_steer.h); off = as before
     std::atomic<bool>  teleportCircle{true};   // [gameplay] teleport_circle: the point skills (Teleport, Fire Wall, Meteor ...) by a tap where the head looks, by a hold to an arc's circle (F4); off = the game's
     std::atomic<bool>  leapArc{false};         // [gameplay] leap_arc: Leap and Leap Attack on the arc too (off: leap_by_gaze alone)

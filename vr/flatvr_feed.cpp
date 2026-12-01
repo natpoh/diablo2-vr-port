@@ -325,7 +325,7 @@ void Present(ID3D12Device* dev, ID3D12CommandQueue* q, ID3D12Resource* bb, const
         depthNow = g_depthTex.tex != nullptr;
     }
 
-    ID3D12GraphicsCommandList* l = natived3d::OpenList(dev);
+    ID3D12GraphicsCommandList* l = natived3d::OpenList(dev, L"d2rvr flatvr feed copy");
     if (!l) return;   // (our list was not free: this present goes without - FlatVR keeps the last)
     bool publish = false;
     {

@@ -121,6 +121,8 @@ std::atomic<uint32_t> g_liveKind{0};  // ... and its D2RVR_WeaponType
 std::atomic<bool> g_throwWanted{false};   // [hands] throw_autoaim_deg: the monsters near the hero are wanted for a throw's auto-aim
 std::atomic<bool> g_wallsWanted{false};   // [weight] wall_contact_mode 2 (Bear's): the server's game and the hero's unit are wanted for the wall cells (vr/unleashed_wall_cells.cpp)
 std::atomic<bool> g_coopWanted{false};    // [gameplay] melee_direct_client_host: the server's game is wanted for the joined players' touches (vr/coop_strike_wire.cpp)
+std::atomic<bool> g_lobWanted{false};     // [input] flat_potion_walls (vr/flat_lob_cells.cpp): the server's game is wanted for the cells under a thrown potion's arc
+std::atomic<uint32_t> g_lobHeroId{0};     // ... learned by the flat hero's id (flat scans no hero of its own)
 std::atomic<uint32_t> g_coopHeroId{0};    // ... and a joined hero's id it is learned by too (a flat host scans no hero of its own)
 std::atomic<bool> g_moveWanted{false};    // [weight] grab_moves_unit: the server's game is wanted for the knockback (vr/grab_move.cpp)
 std::atomic<bool> g_bowWanted{false};     // [bow] pitch_aim: ... and for a bow's or crossbow's shot aimed by its line (vr/bow_pitch_wire.cpp)
@@ -423,7 +425,8 @@ uintptr_t HookLookup(uintptr_t game, int type, uint32_t id) {
     trace.Resume();
     const uint32_t statusHero = g_statusHeroId.load(std::memory_order_relaxed);
     const uint32_t coopHero = g_coopHeroId.load(std::memory_order_relaxed);
-    if (type == 0 && unit && (id == g_heroId.load(std::memory_order_relaxed) || (statusHero && id == statusHero) || (coopHero && id == coopHero)) &&
+    const uint32_t lobHero = g_lobHeroId.load(std::memory_order_relaxed);
+    if (type == 0 && unit && (id == g_heroId.load(std::memory_order_relaxed) || (statusHero && id == statusHero) || (coopHero && id == coopHero) || (lobHero && id == lobHero)) &&
         game != g_serverGame.load(std::memory_order_relaxed) &&
         g_learnGame.load(std::memory_order_relaxed)) {
         uintptr_t back = 0;
@@ -3556,7 +3559,7 @@ void Install() {
     static ULONGLONG retryAt = 0;
     static unsigned tries = 0;
     if ((!g_wanted.load() && !g_throwWanted.load() && !g_bowWanted.load() && !g_leapWanted.load() && !g_pickWanted.load() && !g_statusWanted.load() && !g_moveWanted.load() && !g_wallsWanted.load() &&
-         !g_coopWanted.load()) || g_serverHook.load() == 1 || !g_ctx ||
+         !g_coopWanted.load() && !g_lobWanted.load()) || g_serverHook.load() == 1 || !g_ctx ||
         GetTickCount64() < retryAt)
         return;
     retryAt = GetTickCount64() + (tries < 30 ? 2000 : 30000);   // the server's code is decrypted as it runs: tried again
@@ -3588,6 +3591,9 @@ void SetWallsWanted(bool on) { g_wallsWanted.store(on); }
 void SetCoopWanted(bool on) { g_coopWanted.store(on); }
 bool CoopWanted() { return g_coopWanted.load(); }
 void SetCoopHero(uint32_t id) { g_coopHeroId.store(id, std::memory_order_relaxed); }
+void SetLobWanted(bool on) { g_lobWanted.store(on); }
+bool LobWanted() { return g_lobWanted.load(); }
+void SetLobHero(uint32_t id) { g_lobHeroId.store(id, std::memory_order_relaxed); }
 uint32_t HeroId() { return g_heroId.load(); }
 bool ThrowWanted() { return g_throwWanted.load(); }
 void SetBowWanted(bool on) { g_bowWanted.store(on); }

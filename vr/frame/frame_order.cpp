@@ -995,7 +995,7 @@ static DWORD UpdateThreadBody() {
             stowedblock::Install();   // only once [hands] shield_stow_no_block asks for it
             spatialaudio::Install(g_inWorld.load());   // only once [audio] head_follow asks for it (and at the plugin's load, below)
             soundtrace::Install();                     // [debug] sound_trace: only once it is ticked
-            if (meleetouch::Wanted() || meleetouch::ThrowWanted() || meleetouch::BowWanted() || g_set.leapByGaze.load() || meleetouch::StatusWanted() || meleetouch::CoopWanted()) meleetouch::Install();   // only once melee_touch, a throw's auto-aim, a bow's pitch, leap_by_gaze or the wrist status asks for it
+            if (meleetouch::Wanted() || meleetouch::ThrowWanted() || meleetouch::BowWanted() || g_set.leapByGaze.load() || g_set.chargeByGaze.load() || meleetouch::StatusWanted() || meleetouch::CoopWanted() || meleetouch::LobWanted()) meleetouch::Install();   // only once melee_touch, a throw's auto-aim, a bow's pitch, leap_by_gaze or the wrist status asks for it
             engitem::InstallHook();   // only once belt_models or [debug] engine_unit asks for it
             beltglow::Install();      // only once [hands] belt_inner_glow or belt_empty_bottle (darker) asks for it
             auraview::Install();      // [render] aura_centre: its hook goes in once the option is ticked (vr/aura_view.cpp)

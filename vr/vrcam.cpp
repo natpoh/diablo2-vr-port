@@ -1106,7 +1106,7 @@ int D2rvrWristUnitsState() { return engitem::WristUnitsState(); }   // (xr.cpp: 
 
 // The start without ReShade (LoadReShade: no ReShade loaded or joined since 0.203): vr/plugin/reshade_load.cpp
 
-static const char g_info_version[] = "0.226.0";
+static const char g_info_version[] = "0.227.0";
 
 // Who this is. D2RLoader prints "<name> <version> by <author>" for every plugin, and d2r-pcvr (a fork of our 0.152) carries the
 // same id, name and author as we did - "vrcam ... by BodyWalkVR" told a support log nothing. The id stays (the log file
@@ -1245,6 +1245,7 @@ D2RL_PLUGIN_EXPORT bool D2RLoaderLoadPlugin(const PluginContext* ctx) noexcept {
     g_iniPath[n] = 0;
     wcscat_s(g_iniPath, L"d2r_vr.ini");
     crash::Install(g_info_version);   // first: a start that dies leaves its last step in d2r_vr_start.txt
+    firstexc_run::Install(g_info_version, GetPrivateProfileIntW(L"debug", L"first_exceptions", 1, g_iniPath) != 0);   // [debug] first_exceptions: each thread's first exceptions to a file (crash batches 11-29 / 12-01: P, R, H)
     sessionlogs::Start();   // [support] session_logs: this game's logs into logs\sessions\<its start>, kept 30 days
     crashwatch::Start(g_info_version);   // [support] crash_reports: D2R VR Crash Reporter watches this game from outside (off: nothing, as before)
     moddatawatch::Start();   // [mods] restore_mod_data: D2R VR's files in its .mpq gone (D2RMM's wipe, barti4033 0.218.3) - said; on: Settings makes them again
@@ -1459,6 +1460,7 @@ D2RL_PLUGIN_EXPORT bool D2RLoaderLoadPlugin(const PluginContext* ctx) noexcept {
     meleearm::Init(ctx);   // [gameplay] melee_skill_armed: the log
     meleetouch::Init(ctx);
     grabmove::Init(ctx);   // [weight] grab_moves_unit (vr/grab_move.cpp)
+    lobcells::Init(ctx);   // [input] flat_potion_walls: the game's collision cells under a flat potion's arc (vr/flat_lob_cells.cpp)
     wallcollide::Init(ctx, &Log, [](int side, float amplitude, int ms) { haptics::Pulse(haptics::FromSkel(side), amplitude, ms); });   // [weight] wall_contact_mode 2 (Bear's)
     attackpath::InitNet(ctx);   // [gameplay] flat_attack_path: a joined player's channel to the host
     flatmenu::Init(ctx, g_iniPath);   // [hud] game_menu_settings: the host's rules channel "HR" (always: D2RLoader takes channels at the load only) and the console's "vrrules"
@@ -1544,6 +1546,7 @@ D2RL_PLUGIN_EXPORT void D2RLoaderUnloadPlugin() noexcept {
     if (g_updateThreadId) PostThreadMessageW(g_updateThreadId, WM_QUIT, 0, 0);
     moddatawatch::Stop();   // [mods] restore_mod_data: its thread (Settings, if still busy, finishes on its own)
     rtsswatch::Stop();     // [support] rtss_warning: its thread (it ends by itself after the first minute), before the log goes)
+    firstexc_run::Uninstall();   // [debug] first_exceptions: its handler out, its counts in the log, its file closed
     crash::Uninstall();
     strikestatswire::Stop();   // [stats] strike_stats: the last numbers written, the thread joined
     savebackups::Stop();   // [support] save_backups: what the game wrote at its exit backed up, the thread joined

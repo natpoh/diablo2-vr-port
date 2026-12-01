@@ -1032,6 +1032,20 @@ gameplay.quick_blow_faster.tip = 突破游戏的攻击速度。开启快速打�
 gameplay.quick_blow_min_ms.label = 快速打击：两次打击之间的最短等待，毫秒
 gameplay.quick_blow_min_ms.tip = 比动画更快出手：下一击不早于上一击之后的这段时间（服务器的帧为 40 ms，所以等待按整帧计算）。0：触碰多快就多快。TCP/IP 游戏：使用主机的值。实时生效。
 
+# --- Throwing potions in first and third person ---
+group.throwing_potions_in_first_and_third_person = 第一人称和第三人称投掷药水
+group.throwing_potions_in_first_and_third_person.help = 显示器上 F2 和 F3 中的毒气和燃油药水：沿可见的弧线投出，被路上的怪物、墙壁和物体挡住。
+input.flat_potion_arc.label = 平面：用弧线和圆圈瞄准投掷药水（新）
+input.flat_potion_arc.tip = 新功能，会改变玩法。手持毒气或燃油药水时，在第一人称和第三人称中：弧线显示药水飞向哪里，圆圈显示落在哪里，就像 VR 中的定点技能。第一人称：沿你的视线投出 - 向上更远，向下更近。第三人称：落在准星下方的地面上。弧线碰到的怪物会挡住它，药水飞向那个怪物。投掷落向圆圈。未勾选：像标枪一样 - 药水飞向弓箭射击会去的地方。
+input.flat_potion_max_cells.label = 平面：药水最远投掷距离，格
+input.flat_potion_max_cells.tip = 圆圈离英雄最远能到哪里。第一人称：向上看 30 度投到这么远，平视大约是它的 40 %。
+input.flat_potion_aim_enemy.label = 平面：药水飞向准星下的怪物
+input.flat_potion_aim_enemy.tip = 准星对准最远投掷范围内的怪物：弧线飞向那个怪物（它前面的怪物仍会先挡住药水）。未勾选：只由弧线决定药水落在哪里。
+input.flat_potion_walls.label = 平面：墙壁和物体挡住投出的药水
+input.flat_potion_walls.tip = 墙壁、关着的门，或弧线低低掠过的木桶或箱子会挡住药水，药水落在它前面 - 依据游戏自己的投射物阻挡地图。单人游戏以及你当主机时有效；加入别人游戏的玩家没有这张地图，弧线会穿过墙壁。未勾选：只有怪物会挡住它。
+input.flat_potion_bottle.label = 平面：投出的药水沿弧线飞行
+input.flat_potion_bottle.tip = 一个药水颜色的玻璃瓶沿弧线飞行，在游戏的爆炸发生时落在圆圈上。游戏自己的药水在弧线下方直线飞行，所以这段时间会被隐藏。未勾选：照常使用游戏的药水。
+
 # --- Swing timer ---
 group.swing_timer = 挥击计时器
 group.swing_timer.help = 每次攻击之后，游戏还要多久才接受下一次攻击，以及这一击造成了什么。仅作显示：游戏的攻击速度和判定保持不变。
@@ -3220,6 +3234,12 @@ group.barbarian_whirlwind.help = 野蛮人的旋风斩朝哪里去，仅限 VR �
 gameplay.whirlwind_stick_steer.label = 野蛮人：行走摇杆操控旋风斩
 gameplay.whirlwind_stick_steer.tip = 仅限 VR 第一人称（F4）。当你推动行走摇杆时，你施放的每个旋风斩 - 按一次，或按住按键时的每次重复 - 都会朝那个推动方向旋转 10 格，而不是朝你瞄准处附近的怪物。旋风一旦开始就无法转向，所以请按住按键，用摇杆操控下一次旋风。不会替你按任何键：施放、法力和命中都是游戏自己的，只是选择了落点。摇杆静止时，或旋风斩被设为触碰施放时：和以前一样瞄准。关闭：和以前一样瞄准。即时生效。
 
+# --- Paladin Charge ---
+group.paladin_charge = 圣骑士冲锋
+group.paladin_charge.help = 圣骑士的冲锋（Charge）冲向哪里，仅限 VR 第一人称（F4）。勾选后，冲向你看的地方，而不是英雄面朝的方向。
+gameplay.charge_by_gaze.label = 圣骑士：冲锋冲向你看的地方
+gameplay.charge_by_gaze.tip = 仅限 VR 第一人称（F4）。像往常一样用它自己的按键或栏位施放冲锋：英雄冲向头显视线所指的怪物（如果有），否则冲向视线与地面相交的地方 - 而不是英雄碰巧面朝的方向。如果视线在技能射程内碰不到地面（看向前方或上方），就朝那个方向冲满射程。为触碰准备的冲锋保留被触碰的怪物。只有施放的目标点（或怪物）是我们的：射程、法力和冲锋本身都是游戏的。关闭：游戏自己的瞄准，和以前一样。即时生效。
+
 # --- Point skills (arc and circle) ---
 group.point_skills_arc_and_circle = 定点技能（弧线与圆圈）
 group.point_skills_arc_and_circle.help = 在 F4 中带弧线地向某个点施放瞄准技能（传送、火墙、流星、暴风雪、诅咒……）：轻点在你注视之处施放，按住显示弧线和圆圈，松开后施放进圆圈。滑块设置圆圈能到多远、弧线升多高、它的颜色以及绘制得多明显。
@@ -4087,6 +4107,8 @@ hands.spell_aim_by.choice0 = 手
 hands.spell_aim_by.choice1 = 视线
 hands.spell_aim_model.label = 按所绘制的手或长杖瞄准法术
 hands.spell_aim_model.tip = 仅限 VR 第一人称（F4）。开启：法术飞行的那条线来自所绘制的英雄本身，不做任何修正：手中的长杖、魔杖或法球沿自身瞄准，指向其顶端（开启武器重量时：沿着你手握住的杆身）；没有这些时，沿着手指的方向——手指朝上或朝下时则从手掌射出。竖直握持的长杖用它的手来瞄准。沿手的攻击（[bow] mode 4）也是同样的方式。弓、弩、标枪或投掷武器保持它们自己的线。游戏自己的施法——技能、法力、投射物——不会改变，只改变瞄准的位置。关闭，或没有新的姿态：使用手柄的射线和瞄准修正滑块（武器调整），和以前一样。参照 d2r-pcvr（bearstonem，MIT）。调试 > 瞄准射线：“法术的射线”可显示它。
+hands.spell_aim_weapons.label = 也沿近战武器瞄准法术
+hands.spell_aim_weapons.tip = VR 第一人称（F4），配合上方的 "Aim spells by the drawn hand or staff"。开启：手持剑、斧、锤、棍棒、权杖、匕首或爪 - 以及双手剑、斧、大锤、矛或长柄武器 - 会像魔杖一样瞄准法术：从握柄沿刀刃指向尖端，按武器画出的样子（开启武器重量时：按你的握法）。法术的目标点和魔杖的一样远（"Wand or orb aim point"）。盾牌从不瞄准；弓、弩、标枪或投掷武器保留自己的瞄准线。它只选择游戏自己的法术瞄向哪里，就像点击一样 - 触碰命中和每次攻击都不变。关闭：持武器的手用手指瞄准，和以前一样。Debug > Aim rays："Spell's ray" 会显示它。即时生效。
 hands.staff_upright_arm.label = 竖直持握的长杖沿手臂瞄准
 hands.staff_upright_arm.tip = 仅限 VR 第一人称（F4），配合上面的“按所绘制的手或长杖瞄准法术”。法术落在地面上的一点，所以只有这条线的朝向算数——而竖直握持的长杖几乎没有朝向：它的朝向只是几度倾斜和手的抖动。开启：接近竖直时由手臂瞄准，从你所绘制的肩膀穿过你的手；当你把长杖从竖直倾斜开时，它自己的轴线平滑地接管。因此向一侧倾斜的长杖会把法术送向那一侧，而竖直的则飞向你的手臂所指之处。魔杖或法球的瞄准与以前相同。它只选择游戏自己的法术瞄准哪里，如同一次点击。关闭：长杖自己的线，与以前相同。调试 > 瞄准射线：“法术的射线”用浅蓝色画出手臂，射线随手臂的主导程度从绿色转为蓝色。源自 d2r-pcvr（bearstonem，MIT）。即时生效。
 hands.staff_upright_full_deg.label = 偏离竖直在此范围内仅由手臂瞄准，°
@@ -4346,7 +4368,9 @@ debug.log_async_auto.tip = 在上面那一项关闭时，每行日志的写入�
 debug.dred.label = 说明 GPU 设备为何丢失（DRED）
 debug.dred.tip = 当图形设备被移除（GPU 卡死、页面错误、驱动重置）时，游戏会结束——在它自己的 DX12 代码中一次检查失败之后，在头显的运行时记录“HRESULT failure [887a0005]”之前一刻。开启：游戏创建其设备之前先请求 Windows 的 DRED，设备丢失的那一刻，日志（d2r-vr-vrcam.log）和 d2rloader\logs\d2r_vr_gpu_fault.txt 会说明原因：理由、GPU 停止时每个命令列表已做到哪里、页面错误的地址以及在那里分配或释放了什么，还有插件自己最后触及 GPU 内存的事件。请发送该文件。它会让运行时在命令之间多出一个标记的开销。需要重启游戏。关闭：设备丢失仍会被记录，但只有理由。
 debug.dred_events.label = ... 并说出 GPU 停止处游戏的事件
-debug.dred_events.tip = 启用 DRED 时：报告还会指出每个未完成的命令列表停止处所打开的游戏事件（Windows 会保存游戏每个事件标记的文本 - Windows 10 2004 及更高版本），这样卡死时能知道它处于游戏的哪一次绘制中，而不只是“DrawIndexedInstanced”。有少量开销。下次启动游戏时生效。
+debug.dred_events.tip = 使用 DRED 时：报告还会列出每个未完成命令列表停下处游戏打开的事件（Windows 会保留游戏每个事件标记的文本 - Windows 10 2004 及更新版本），因此卡死会说明发生在游戏的哪次绘制中，而不只是 "DrawIndexedInstanced"。D2R VR 自己的渲染步骤也有名字（"d2rvr depth copy"、"d2rvr fx pass ..."、"d2rvr dome bake"）。开销很小。下次启动游戏时生效。
+debug.first_exceptions.label = 将每个线程的首批异常写入文件
+debug.first_exceptions.tip = 有些游戏结束时没有任何人能写出的报告（第 5 幕结束画面或死亡后出现 0xC00000FF "bad function table"）：导致游戏崩溃的异常是在处理之前的异常时抛出的。开启：每个线程的首批异常（每个线程几处，每局 16 个，以及最多 8 种导致游戏崩溃的类型），连同它们的堆栈和之前的异常，写入 d2rloader\logs\d2r_vr_first_exceptions.txt - 不包括 D2R VR 自己有意捕获的读取。不会改变或处理任何东西；只是写入。崩溃时请把这个文件一起发来。下次启动游戏时生效。
 debug.stats_leak_trace.label = 列出离开游戏时泄漏的属性列表
 debug.stats_leak_trace.tip = 针对游戏返回菜单时在结束阶段自己报出的消息："We have leaked Stats when the unit stats have all been deleted"。开启：游戏创建的每个属性列表（物品的、状态的）都会连同创建它的代码一起记下，并在游戏释放它时忘掉——游戏的函数照常运行，什么也不改。如果离开游戏时还有不属于任何单位的列表，日志（d2r-vr-vrcam.log）和 d2rloader\logs\d2r_vr_stats_leak.txt 会在游戏结束前片刻列出每一个——在哪里创建，以及 D2R VR 的代码是否参与其中。请把它发过来。每个列表耗费几微秒。需要重启游戏。
 debug.d3d12_validation.label = D3D12 调试层：错误写入日志（慢）

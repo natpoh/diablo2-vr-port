@@ -10,6 +10,7 @@
 
 #include "../../vr/death_ragdoll.h"
 #include "../../vr/doll_pose.h"
+#include "../../vr/sparse_lookup.h"
 
 #include <cmath>
 #include <cstdio>
@@ -359,8 +360,8 @@ int main() {
 	}
 	{   // 0.195.3, Serg: a zombie's torso lay on the ground, an arm and a hand floated where they had stood - parts hung on its bones, which the game stops
 		// making once its death animation is over. 0.196.1: a zombie killed while held - its pieces still in the air: the part was forgotten the first tick
-		// its corpse was not drawn, and the storage refused its write. Kept while the body is a dead one we have (drawn or not), written through its own
-		// component while that still holds it, a part on a part goes with it.
+		// its corpse was not drawn, and the storage refused its write. Kept while the body is a dead one we have (drawn or not), written into the component
+		// the storage holds for it now while that still holds it (0.226.3: never through a pointer kept from before), a part on a part goes with it.
 		const auto act = [](bool known, bool poseNow, bool ours) { return dr::HangNext(known, poseNow, ours).act; };
 		EXPECT(act(true, true, false) == dr::HangDo::Carry && act(true, true, true) == dr::HangDo::Carry, "a dead body drawn: carried with it");
 		EXPECT(act(true, false, true) == dr::HangDo::PutBack && !dr::HangNext(true, false, true).drop,
@@ -373,19 +374,20 @@ int main() {
 		const float game[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, 6, 7, 1}, bone[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 1};
 		const float local[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0.1f, 0.2f, 0.3f, 1};
 		dr::Hangs h;
-		dr::Hang* a = h.Note(0x300064, 0x5000, 40, 0, game, bone, local, 0x00000999u, 0xABC000);
-		EXPECT(a && h.Count() == 1 && a->entity == 0x300064 && a->bone == 40 && a->onEntity == 0 && a->game[12] == 5.0f && !a->ours && a->component == 0xABC000,
-		       "a part on a bone noted as the game made it, with its component");
+		const dr::HangPlace here{7, 0xB0B0};   // (the area the game set, its hero)
+		dr::Hang* a = h.Note(0x300064, 0x5000, 40, 0, game, bone, local, 0x00000999u, here);
+		EXPECT(a && h.Count() == 1 && a->entity == 0x300064 && a->bone == 40 && a->onEntity == 0 && a->game[12] == 5.0f && !a->ours && dr::SamePlace(a->place, here),
+		       "a part on a bone noted as the game made it, with the place it was met in");
 		a->ours = true;
 		const float game2[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 8, 6, 7, 1};
-		a = h.Note(0x300064, 0x5000, 40, 0, game2, bone, local, 0x00000999u, 0xABC000);
+		a = h.Note(0x300064, 0x5000, 40, 0, game2, bone, local, 0x00000999u, here);
 		EXPECT(h.Count() == 1 && a->game[12] == 8.0f && !a->ours, "the game made it again: its matrix replaces ours, nothing owed");
-		EXPECT(!h.Note(0, 0x5000, 40, 0, game, bone, local, 0, 0) && !h.Note(101, 0, 40, 0, game, bone, local, 0, 0) &&
-		           !h.Note(102, 0x5000, -1, 0, game, bone, local, 0, 0) && !h.Note(103, 0x5000, 40, 0, game, bone, nullptr, 0, 0) && h.Count() == 1,
+		EXPECT(!h.Note(0, 0x5000, 40, 0, game, bone, local, 0, here) && !h.Note(101, 0, 40, 0, game, bone, local, 0, here) &&
+		           !h.Note(102, 0x5000, -1, 0, game, bone, local, 0, here) && !h.Note(103, 0x5000, 40, 0, game, bone, nullptr, 0, here) && h.Count() == 1,
 		       "no entity, no body, neither a bone nor a part to hang on, no local matrix: not noted");
 		// a forearm piece on the upper arm's part: its parent field names the part's slot (the low 20 bits)
 		EXPECT(h.OfSlot(0x10000064u) == h.Of(0x300064) && !h.OfSlot(0xFFFFFu) && !h.OfSlot(0x65u), "the part hung on is found by its slot");
-		dr::Hang* c = h.Note(0x300070, 0x5000, -1, 0x300064, game, I, local, 0x10000064u, 0xABD000);
+		dr::Hang* c = h.Note(0x300070, 0x5000, -1, 0x300064, game, I, local, 0x10000064u, here);
 		EXPECT(c && c->bone == -1 && c->onEntity == 0x300064 && h.Count() == 2, "a part on a part noted, no bone of its own");
 		float w[16];
 		const float parentWorld[16] = {0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 10, 0, 20, 1};   // turned a quarter about y, at (10, 0, 20)
@@ -401,17 +403,70 @@ int main() {
 		       "another local matrix or parent there: another part's component now - not written");
 		// full
 		for (uint32_t e = 200; h.Count() < dr::Hangs::kMax; ++e)
-			if (dr::Hang* x = h.Note(e, 0x6000, 3, 0, game, bone, local, 0, 0)) x->ours = true;
+			if (dr::Hang* x = h.Note(e, 0x6000, 3, 0, game, bone, local, 0, here)) x->ours = true;
 		dr::Hang* free1 = h.Of(0x300070);
 		const uint32_t gives = free1->entity;
 		free1->ours = false;   // (the game's matrix in it)
 		h.Of(0x300064)->ours = true;
-		EXPECT(h.Note(999, 0x6000, 3, 0, game, bone, local, 0, 0) && !h.Of(gives) && h.Of(999) && h.Count() == dr::Hangs::kMax,
+		EXPECT(h.Note(999, 0x6000, 3, 0, game, bone, local, 0, here) && !h.Of(gives) && h.Of(999) && h.Count() == dr::Hangs::kMax,
 		       "full: the part with the game's matrix in it makes room, never one owed its matrix back");
 		h.Of(999)->ours = true;
-		EXPECT(!h.Note(1000, 0x6000, 3, 0, game, bone, local, 0, 0) && !h.Of(1000), "full of parts owed back: the new one waits");
+		EXPECT(!h.Note(1000, 0x6000, 3, 0, game, bone, local, 0, here) && !h.Of(1000), "full of parts owed back: the new one waits");
 		h.Drop(*h.Of(999));
 		EXPECT(h.Count() == dr::Hangs::kMax - 1 && !h.Of(999), "dropped");
+		// 0.226.3, crash group H (rows 379 / 435: the game's walk of its entity tree read freed memory 7 s after a town portal, parts hung on dead bodies
+		// about): in another area or game every part is forgotten at once - nothing written back, even the ones owed the game's matrix
+		EXPECT(h.ForgetElsewhere(here) == 0 && h.Count() == dr::Hangs::kMax - 1, "the same area and game: every part kept");
+		const dr::HangPlace town{8, 0xB0B0}, otherGame{7, 0xC0C0}, noGame{7, 0};
+		EXPECT(!dr::SamePlace(here, town) && !dr::SamePlace(here, otherGame) && !dr::SamePlace(here, noGame) && dr::SamePlace(here, dr::HangPlace{7, 0xB0B0}),
+		       "another area, another game, no game: another place");
+		dr::Hangs g;
+		for (uint32_t e = 1; e <= 5; ++e)
+			if (dr::Hang* x = g.Note(e, 0x6000, 3, 0, game, bone, local, 0, here)) x->ours = (e % 2) == 0;
+		dr::Hang* inTown = g.Note(77, 0x7000, 3, 0, game, bone, local, 0, town);
+		EXPECT(inTown && g.Count() == 6, "a part met in the town after the portal");
+		EXPECT(g.ForgetElsewhere(town) == 5 && g.Count() == 1 && g.Of(77) && !g.Of(2) && !g.Of(4),
+		       "the portal taken: the 5 parts of the area left forgotten (the 2 owed back too), the town's kept");
+		EXPECT(g.ForgetElsewhere(noGame) == 1 && g.Count() == 0, "the game left: none kept");
+		dr::Hang* again = g.Note(77, 0x7000, 3, 0, game, bone, local, 0, here);
+		EXPECT(again && dr::SamePlace(again->place, here) && g.ForgetElsewhere(here) == 0, "noted again: the place it is met in now");
+	}
+	{   // 0.226.3, crash group H: a part is written only into the component the game's transform storage holds for its entity now, found the way the
+		// renderer's views find it (vr/sparse_lookup.h) - an entity freed, its slot given to another (another generation), its page gone: not found
+		std::map<uintptr_t, uint8_t> mem;
+		const auto put = [&](uintptr_t at, const void* v, size_t n) { for (size_t i = 0; i < n; ++i) mem[at + i] = static_cast<const uint8_t*>(v)[i]; };
+		const auto read = [&](uintptr_t at, void* out, size_t n) {
+			for (size_t i = 0; i < n; ++i) {
+				const auto it = mem.find(at + i);
+				if (it == mem.end()) return false;
+				static_cast<uint8_t*>(out)[i] = it->second;
+			}
+			return true;
+		};
+		const uintptr_t sparse = 0x10000, packed = 0x30000, page3 = 0x20000;
+		const uint64_t pages[4] = {0, 0, 0, page3};   // page 3 alone (ids 0x3xx)
+		put(sparse, pages, sizeof pages);
+		const uint32_t part = 0x50000364u, other = 0x60000364u;   // slot 0x364, generations 5 and 6
+		uint32_t slots[256];
+		for (uint32_t& v : slots) v = sparselookup::kNoSlot;
+		slots[0x64] = 2;          // part 0x...364 at dense index 2
+		slots[0x65] = 0x7000009;  // high bits not the index (the low 20 bits: 9)
+		put(page3, slots, sizeof slots);
+		const uint32_t ids[4] = {0x10000300u, 0x20000301u, part, 0x30000365u};
+		put(packed, ids, sizeof ids);
+		uint32_t i = 99;
+		EXPECT(sparselookup::DenseIndex(sparse, sparse + sizeof pages, packed, 4, part, i, read) && i == 2, "the part found where the storage holds it (%u)", i);
+		i = 99;
+		EXPECT(!sparselookup::DenseIndex(sparse, sparse + sizeof pages, packed, 4, other, i, read) && i == 99,
+		       "the same slot, another generation (the part freed, the slot another entity's): not found - nothing written");
+		EXPECT(!sparselookup::DenseIndex(sparse, sparse + sizeof pages, packed, 4, 0x50000366u, i, read), "no component for it in its page: not found");
+		EXPECT(!sparselookup::DenseIndex(sparse, sparse + sizeof pages, packed, 4, 0x50000365u, i, read), "its index past the packed ids: not found");
+		EXPECT(!sparselookup::DenseIndex(sparse, sparse + sizeof pages, packed, 4, 0x50000164u, i, read), "its page empty: not found");
+		EXPECT(!sparselookup::DenseIndex(sparse, sparse + sizeof pages, packed, 4, 0x50000564u, i, read), "its page past the page table: not found");
+		EXPECT(!sparselookup::DenseIndex(sparse, sparse + sizeof pages, packed, 2, part, i, read), "the storage shrank below it: not found");
+		EXPECT(!sparselookup::DenseIndex(sparse + sizeof pages, sparse, packed, 4, part, i, read), "a page table that does not read as one: not found");
+		mem.erase(page3 + 0x64 * 4);
+		EXPECT(!sparselookup::DenseIndex(sparse, sparse + sizeof pages, packed, 4, part, i, read), "its slot does not read (memory gone): not found");
 	}
 	std::printf(g_fails ? "death_ragdoll_test: %d FAILED\n" : "death_ragdoll_test: all passed\n", g_fails);
 	return g_fails ? 1 : 0;

@@ -746,6 +746,10 @@ struct CastPose {
     bool weapon = false;
     int weaponSide = 0;
     float weaponOrigin[3] = {}, weaponTip[3] = {};
+    // [hands] spell_aim_weapons: the same bone's Z (a claw's or katar's blade lies along it) and its sign against the forearm in the game's own
+    // pose (+1 toward the fist, -1 against, 0 unknown) - as skel::PosedBlade's axis[2] / zSign, for vr/blade_shape.h LineOf
+    float weaponZ[3] = {0, 0, 1};
+    int weaponZSign = 0;
 };
 bool CastPoseNow(CastPose* out, unsigned maxAgeMs = 100);
 

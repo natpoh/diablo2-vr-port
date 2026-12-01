@@ -1,5 +1,29 @@
 # What's new in D2R VR
 
+## 0.227.0
+
+The Paladin's Charge goes where you look, spells aimed along a sword like a wand, and fixes for crashes from your reports.
+
+- **Paladin: Charge goes where you look, in VR first person** (`[gameplay] charge_by_gaze`, on; D2R VR Settings, Skills, "Paladin: Charge
+  goes where you look"): cast Charge with its own key or slot as ever, and the hero charges the monster your headset looks at, or toward the
+  spot on the ground you look at, up to the skill's range - not where the hero happens to face. It is still the game's own Charge; only its
+  direction is ours. From your ideas (rivas_10) - thank you.
+- **Spells aimed along a melee weapon, in VR first person** (`[hands] spell_aim_weapons`, on; Auto-target, "Aim spells along a melee weapon
+  too", with "Aim spells by the drawn hand or staff"): a sword, axe, mace, scepter, dagger or claw - and the two-handed swords, axes, mauls,
+  spears and pole-arms - aims spells the way a wand does, from the grip along the blade toward its point. A shield never aims; bows,
+  crossbows and throwing weapons keep their own line. Only the game's own cast's aim point changes. From your reports (urzhya) - thank you.
+- **Flat F2 / F3: throwing potions along an arc** (`[input] flat_potion_arc`, off for now; Mechanics, "Flat: aim throwing potions with an
+  arc and a circle"): gas and oil potions show VR's arc and landing circle on the monitor, stop at a monster, wall or object on the way, and a
+  bottle flies the arc. Not yet tried in the game by us - tick it if you want to try it.
+- **Fewer crashes after a portal with weapons and body parts lying around**: the pieces of fallen monsters (their weapons, cut-off parts)
+  were moved by writing to the game's memory where they used to be; after a portal or an area change that place could already hold
+  something else. They are now written only where the game holds them right now, and forgotten when you change area.
+- **Better crash reports** (nothing changes in the game): `[debug] first_exceptions` (on) writes each thread's first exceptions to
+  `d2rloader\logs\d2r_vr_first_exceptions.txt`, sent with a crash report, for the games that end after the Act 5 end screen or a death with no
+  report anyone could write; D2R VR's own drawing passes are named for the GPU's crash report (DRED); and the safe fog scan
+  (`[render] game_fog_scan_safe`) is on again - with it off, its caught reads filled D2RLoader's crash slots. Setup turns it on once in kept
+  settings too.
+
 ## 0.226.0
 
 Walk into a portal, stairs or a cave to enter it, the town portal's black oval back in its ring, and the Sorceress's Energy Shield no longer covering your eyes.

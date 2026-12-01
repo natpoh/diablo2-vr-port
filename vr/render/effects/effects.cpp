@@ -1082,6 +1082,25 @@ bool PointRayWanted() { return g_set.pointPickupRay.load() && g_set.pointPickup.
 // [debug] melee_boxes: the capsules hit by touch tests, only in VR first person (F4)
 bool MeleeBoxesWanted() { return meleeboxes::Wanted() && g_enabled.load() && g_inWorld.load() && FullBody() && !ThirdPerson(); }
 // [multiplayer] pose_share: our pose out, the other players' drawn and met (PoseShareTick, BodiesWithPlayers, ...): vr/mp/pose_share.cpp
+// [input] flat_potion_bottle (vr/flat_lob.h): the potions in flight in flat F2 / F3 - each a glass bottle (its body and its neck, two see-through capsules) in the
+// potion's colour (gas green, oil orange), on the arc it was thrown along; world units from where the hands hang, as the capsules below
+int FlatPotionBottleMarks(const float eyeAt[3], float (*a)[4], float (*b)[4], int max) {
+    constexpr int kMaxBottles = 4;
+    float pa[kMaxBottles * 2][3], pb[kMaxBottles * 2][3], r[kMaxBottles * 2];
+    pointcast::Element el[kMaxBottles];
+    const int nb = FlatLobBottles(pa, pb, r, el, std::min(kMaxBottles, max / 2));
+    int n = 0;
+    for (int i = 0; i < nb; ++i) {
+        const int colour = el[i] == pointcast::Element::Poison ? meleeboxes::kCGreen : el[i] == pointcast::Element::Fire ? meleeboxes::kCThrustNo : meleeboxes::kCGrey;
+        const float kind = (float)meleeboxes::TouchKind(colour, meleeboxes::kGlass);
+        for (int k = 0; k < 2 && n < max; ++k, ++n) {
+            const int j = i * 2 + k;
+            a[n][0] = pa[j][0] - eyeAt[0]; a[n][1] = pa[j][1] - eyeAt[1]; a[n][2] = pa[j][2] - eyeAt[2]; a[n][3] = r[j];
+            b[n][0] = pb[j][0] - eyeAt[0]; b[n][1] = pb[j][1] - eyeAt[1]; b[n][2] = pb[j][2] - eyeAt[2]; b[n][3] = kind;
+        }
+    }
+    return n;
+}
 // [gameplay] teleport_circle, with an effect older than the beam's own drawing (PaOn): the arc and the circle while a point skill's button is held - the arc as thin red tubes from the staff's tip down to the ground, a ring
 // of them on the hero's ground round the circle's place and a ball in its middle, in world units from where the hands hang (the capsules' frame, each eye from its
 // own camera). 0 when none is up.
@@ -2096,7 +2115,7 @@ void Effects(ID3D12Device* dev, ID3D12CommandQueue* q, ID3D12Resource* bb) {
         if (!wanted) g_fxWaitSince.store(0, std::memory_order_relaxed);   // (not waiting for a build: none is wanted)
         else
         if (!g_fxWaitSince.load(std::memory_order_relaxed)) g_fxWaitSince.store(GetTickCount64());
-        ID3D12GraphicsCommandList* l = domeatlas::Ours() ? natived3d::OpenList(dev) : nullptr;
+        ID3D12GraphicsCommandList* l = domeatlas::Ours() ? natived3d::OpenList(dev, L"d2rvr dome atlas (no effect)") : nullptr;
         DomeAtlas(dev, q, l, false);
         if (l) natived3d::Submit(q);
         return;
@@ -2132,7 +2151,7 @@ void Effects(ID3D12Device* dev, ID3D12CommandQueue* q, ID3D12Resource* bb) {
     }
     EffectWorldOff(g_fx);   // [render] effect_world unticked: the sky and fog passes left out, the overlays as before
     if (ID3D12Resource* g = domeatlas::BakedGain()) g_fx->BindSemantic("D2RVR_DOME_GAIN", g, DXGI_FORMAT_R16G16B16A16_FLOAT);
-    if (ID3D12GraphicsCommandList* l = natived3d::OpenList(dev)) {
+    if (ID3D12GraphicsCommandList* l = natived3d::OpenList(dev, L"d2rvr effects and dome atlas")) {
         g_fx->Render(l, bb);
         DomeAtlas(dev, q, l, true);   // (after the effect's passes: their gain measured this present)
         natived3d::Submit(q);
@@ -3361,6 +3380,7 @@ template <class RT> void EffectsBegin(RT* rt, reshade::api::command_list* cl) {
             if (worldcontact::DrawWanted())   // [debug] world_contact_draw: the walls near the hands, the controllers against the hands and the weapon as drawn
                 nh += worldcontact::Marks(boxesNow, eyeAt, std::max(1.0f, ViewHeight()) / UserEyeHeightM(), ha + nh, hb + nh, meleeboxes::kShaderCapsules - nh);
             if (!g_paFxHas) nh += PointCastMarks(eyeAt, ha + nh, hb + nh, meleeboxes::kShaderCapsules - nh);   // [gameplay] teleport_circle: an older effect - the arc and circle as capsules
+            nh += FlatPotionBottleMarks(eyeAt, ha + nh, hb + nh, meleeboxes::kShaderCapsules - nh);   // [input] flat_potion_bottle: the thrown potions on their arcs
             if (GripDrawWanted() && f.valid)   // [debug] grip_draw: the attach bones, the hands, the shaft and the second hand's take zone
                 nh += GripDrawMarks(f, std::max(1.0f, ViewHeight()) / UserEyeHeightM(), ha + nh, hb + nh, meleeboxes::kShaderCapsules - nh);
             if (nh > 0 || boxesWere) SetBool(rt, "HitboxOn", nh > 0);
@@ -3392,15 +3412,24 @@ template <class RT> void EffectsBegin(RT* rt, reshade::api::command_list* cl) {
             static ULONGLONG paShookAt = 0;
             g_paFxHas = rt->find_uniform_variable("D2R_DepthFog.fx", "PaOn").handle != 0;   // (an older effect without it: the capsules above stand in)
             pointcast::Arc arc;
-            const bool shown = pointwire::Shown(&arc);
+            const bool point = pointwire::Shown(&arc);
+            // [input] flat_potion_arc (vr/flat_lob.h): a throwing potion's arc and circle in flat F2 / F3 - the same beam and ring, the circle where it lands
+            // (under the monster it runs into), the potion's colour, no crackle
+            float lobRing[3] = {}, lobRgb[3] = {};
+            const bool lob = !point && FlatLobShown(&arc, lobRing, lobRgb);
+            const bool shown = point || lob;
             const bool on = g_paFxHas && shown;
-            if (shown) pointwire::NoteDrawn(g_paFxHas);   // (the release's log line counts the presents that drew it)
+            if (point) pointwire::NoteDrawn(g_paFxHas);   // (the release's log line counts the presents that drew it)
+            if (lob && !g_paFxHas) {
+                static bool told = false;
+                if (!told) { told = true; Log("vrcam: flat potion arc - D2R_DepthFog.fx has no PaOn: an older one, copy the new one in (the throw still goes to the circle, unseen)"); }
+            }
             if (on || paWas) SetBool(rt, "PaOn", on);
             if (on) {
                 const float eyeAt[3] = {g_eyeWorld[0].load(), g_eyeWorld[1].load(), g_eyeWorld[2].load()};
                 const float upm = std::max(1.0f, ViewHeight()) / UserEyeHeightM();
                 if (const ULONGLONG now = GetTickCount64(); now - paShookAt >= pointcast::kJitterMs) { paShookAt = now; ++paSeed; }
-                pointcast::Jitter(&arc, paSeed, pointcast::kJitterM * upm);
+                if (!lob) pointcast::Jitter(&arc, paSeed, pointcast::kJitterM * upm);
                 float pts[pointcast::kArcPoints][4];
                 for (int i = 0; i < pointcast::kArcPoints; ++i) {
                     const pointcast::V3& q = arc.pts[i < arc.n ? i : arc.n - 1];
@@ -3408,7 +3437,8 @@ template <class RT> void EffectsBegin(RT* rt, reshade::api::command_list* cl) {
                 }
                 SetFloats(rt, "PaPts", &pts[0][0], (size_t)pointcast::kArcPoints * 4);
                 const float L[3] = {g_gazeLook[0].load(), g_gazeLook[1].load(), g_gazeLook[2].load()};
-                const float ring[4] = {L[0] + arc.land.x - eyeAt[0], L[1] + 0.02f * upm - eyeAt[1], L[2] + arc.land.z - eyeAt[2], pointcast::kRingRadiusM * upm};
+                const float ring[4] = {lob ? lobRing[0] - eyeAt[0] : L[0] + arc.land.x - eyeAt[0], (lob ? lobRing[1] : L[1]) + 0.02f * upm - eyeAt[1],
+                                       lob ? lobRing[2] - eyeAt[2] : L[2] + arc.land.z - eyeAt[2], pointcast::kRingRadiusM * upm};
                 SetFloats(rt, "PaRing", ring, 4);
                 // the skill's colour: its own, else its element's ([gameplay] point_arc_by_skill), or the one for all
                 const int sk = arc.skill;
@@ -3417,6 +3447,7 @@ template <class RT> void EffectsBegin(RT* rt, reshade::api::command_list* cl) {
                 const float all[3] = {g_set.pointArcRgb[0].load(), g_set.pointArcRgb[1].load(), g_set.pointArcRgb[2].load()};
                 float rgb[3];
                 pointcast::SkillRgb(g_set.pointArcBySkill.load(), sk, ownBits != 0, own, g_set.pointArcAllSet.load(), all, rgb);
+                if (lob) for (int c = 0; c < 3; ++c) rgb[c] = lobRgb[c];
                 const float look[4] = {rgb[0], rgb[1], rgb[2], g_set.pointArcOpacity.load()};
                 SetFloats(rt, "PaLook", look, 4);
                 const float size[4] = {pointcast::kBeamCoreM * upm, pointcast::kRingLineM * upm, (float)fmod((double)QpcUs() * 1e-6, 1000.0), pointcast::kMinLineRad};

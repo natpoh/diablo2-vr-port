@@ -35,6 +35,7 @@ struct Cap {
     uint32_t cls = 0;
     uint32_t id = 0;            // [input] vr_body_pick_hand (vr/vr_body_pick.h): the unit's id, looked up again when the game asks
     bool npc = false;           // ... a body whose MonStats row says NPC (one to talk to, never to attack)
+    bool owned = false;         // ... a body with an owner: a hireling or a summon, a player's (vr/flat_lob.h: a thrown potion flies past it)
 };
 
 // A body's size from its MonStats row (footprint bytes 8 / 9, pixel height byte 13); known false: no row.

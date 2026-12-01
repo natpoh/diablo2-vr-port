@@ -805,7 +805,7 @@ void OnPresent(ID3D12Device* dev, ID3D12CommandQueue* q, ID3D12Resource* bb) {
         g_fence = nullptr;
         return;
     }
-    ID3D12GraphicsCommandList* cl = natived3d::OpenList(dev);
+    ID3D12GraphicsCommandList* cl = natived3d::OpenList(dev, L"d2rvr capture copy");
     if (!cl) {
         Note("no list of ours for the back buffer's copy (no allocator free)");
         g_fence->Release();

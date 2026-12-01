@@ -30,6 +30,7 @@ static std::vector<std::string> g_outdoor;
 char g_biome[96] = "";                  // last name the game set, bare (no folder, no extension), lower case
 std::atomic<uint32_t> g_biomeGen{0};    // bumped by every SetCurrentBiome
 std::atomic<uint32_t> g_areaSetGen{0};  // bumped only by the game's SetCurrentBiome (an area loads): [input] portal_look_horizon / portal_auto
+std::atomic<uint32_t> g_areaNewGen{0};  // bumped when SetCurrentBiome sets another biome than the last (not the same one set again): [weight] death_ragdoll's hung parts forgotten
 std::atomic<bool> g_keysReset{false};   // [input] portal_auto: an area was set - HookKeyMove clears the game's move bytes once
 std::atomic<uint32_t> g_sameBiomeSets{0};   // the same biome set again (no new area for the replay), since the replay last came on
 
@@ -87,6 +88,7 @@ uintptr_t HookSetBiome(const char* name) {
     if ((g_set.portalAuto.load() || g_set.flatWalkEnter.load()) && FlatRules()) g_keysReset.store(true);   // the new area starts from no move key; one still held sets it again
     // the replay pauses for another area, its last pair finished on the GPU first; the same biome set again (every few seconds in one
     // area) is no new area - it kept the replay off most of the time (vr/replay_pause.h)
+    if (isNew) g_areaNewGen.fetch_add(1);
     if (isNew) replay::AreaChanged();
     else g_sameBiomeSets.fetch_add(1);
     return OrigSetBiome(name);

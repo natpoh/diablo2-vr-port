@@ -314,6 +314,7 @@ namespace gamestate { int HeadSide(); }   // [shield] heads_hang: the hand slot 
 #include "potion_hide.h"
 #include "knock_props.h"   // [weight] knock_props: the level's small props knocked about (drawn only)
 #include "wall_contact_mode.h"   // [weight] wall_contact_mode: Off / Ours (world_contact) / Bear's (wall_collide)
+#include "flat_lob_cells.h"  // [input] flat_potion_walls: the game's collision cells under a flat potion's arc
 #include "wall_collide.h"    // [weight] wall_contact_mode 2 (Bear's): the weapon stops at the game's own wall cells (drawn and felt only)
 #include "world_contact.h"   // [weight] world_contact: the weapon and the bare hands meet the level's walls (drawn only)
 #include "own_models.h"      // [weight] world_contact: the entities of our item models (the belt's bottles), never walls

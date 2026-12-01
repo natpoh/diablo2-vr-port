@@ -40,6 +40,7 @@
 #include "props_lib.h"
 #include "props_scene.h"
 #include "sigscan.h"
+#include "sparse_lookup.h"   // [weight] death_ragdoll: an entity's slot found as the renderer finds it (Storage::Dense)
 #include "unleashed_prop_heft.h"   // [weight] prop_heft: a prop's mass by its kind and size, the knock's tick or thud (MPL 2.0)
 #include "view_gate.h"
 
@@ -126,15 +127,9 @@ struct Storage {
         uint32_t back = 0;
         return index < count && Read(packed + uintptr_t(index) * 4, back) && back == entity;
     }
-    bool Dense(uint32_t entity, uint32_t& index) const {   // the dense index of an entity, as the renderer's views find it
-        const size_t page = (entity >> 8) & 0xFFF;
-        uintptr_t pagePtr = 0;
-        uint32_t v = 0;
-        if (sparseEnd < sparse || page >= (sparseEnd - sparse) / 8 || !Read(sparse + page * 8, pagePtr) || !pagePtr || !Read(pagePtr + (entity & 255) * 4, v)) return false;
-        v &= 0xFFFFF;
-        if (v == 0xFFFFF || !At(v, entity)) return false;
-        index = v;
-        return true;
+    bool Dense(uint32_t entity, uint32_t& index) const {   // the dense index of an entity, as the renderer's views find it (vr/sparse_lookup.h)
+        return sparselookup::DenseIndex(sparse, sparseEnd, packed, count, entity, index,
+                                        [](uintptr_t at, void* out, size_t n) { return ReadBytes(at, out, n); });
     }
     template <class T> bool Copy(std::vector<uint32_t>& ids, std::vector<T>& items) const {
         ids.resize(count);
@@ -1591,6 +1586,33 @@ bool PutEntityWorld(uint32_t entity, const float m[16]) {
     if (!ReadBytes(component + 0x40, out + 16, 64)) return false;
     std::memcpy(out, m, 64);
     return WriteBytes(component + 0x40, out, sizeof out);
+}
+
+namespace {
+std::atomic<uintptr_t> g_ownTransforms{0};      // the transform storage found by TransformComponentNow itself (the props' scan had not found one)
+std::atomic<uint64_t> g_ownTransformsLookAt{0};  // ... when it was last looked for (ms)
+}  // namespace
+
+int TransformComponentNow(uint32_t entity, uintptr_t* component) {
+    if (!component) return -1;
+    *component = 0;
+    Storage s;
+    if (!s.Load(g_transformsObject.load()) || s.elem != kTransformSize) {
+        if (!s.Load(g_ownTransforms.load()) || s.elem != kTransformSize) {
+            // not found yet (the props' scan runs only in F4 with knock_props): looked for by the scan's own rule, at most once a second
+            const uint64_t now = GetTickCount64();
+            uint64_t was = g_ownTransformsLookAt.load();
+            if (now - was < 1000 || !g_ownTransformsLookAt.compare_exchange_strong(was, now)) return -1;
+            Storage found;
+            if (!Transforms(Pools(), found)) return -1;
+            if (!g_ownTransforms.exchange(found.object)) LogF("knock props: the transform storage found for what hangs on the dead bodies ([weight] death_ragdoll; the props' scan had not found it)");
+            s = found;
+        }
+    }
+    uint32_t i = 0;
+    if (!s.Dense(entity, i)) return 0;
+    *component = s.payload + uintptr_t(i) * kTransformSize;
+    return 1;
 }
 
 }  // namespace knockprops

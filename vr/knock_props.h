@@ -101,6 +101,11 @@ bool EntityWorld(uint32_t entity, float m[16]);
 // ... and written ([weight] death_ragdoll: what hangs on a dead body's bones, which the game no longer moves once its death animation is over): m into its
 // transform +0x40, the matrix drawn until now into +0x80 (the last frame's). False: the storage not found, the entity not in it. Any thread; guarded writes.
 bool PutEntityWorld(uint32_t entity, const float m[16]);
+// ... the transform component the storage holds for an entity now ([weight] death_ragdoll: what hangs on the dead bodies is written only there, found anew
+// for every write - never through a pointer kept from before, which the storage may have moved or freed: crash group H, rows 379 / 435). The storage the
+// props found, else looked for here by the same rule (at most once a second while missing; kept apart: the props and the skinning's anchor still read only
+// theirs). 1 found (*component), 0 the storage does not know the entity now (freed, another area's), -1 no transform storage. Any thread; guarded reads.
+int TransformComponentNow(uint32_t entity, uintptr_t* component);
 // ... and its parent as the renderer has it (its transform +0xC0; 0xFFFFF in the low 20 bits: none) - [weight] death_ragdoll: the skinning's anchor, the root
 // of the entity drawn (vr/skin_anchor.h). False: the storage not found, the entity not in it. Any thread; a guarded read.
 bool EntityParent(uint32_t entity, uint32_t* parent);

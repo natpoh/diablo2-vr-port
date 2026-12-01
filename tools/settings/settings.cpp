@@ -2456,6 +2456,28 @@ std::vector<Item> g_items = {
            L"counted in whole frames). 0: as fast as you touch. A TCP/IP game: the host's value. Live."))),
     // [hud] swing_timer (vr/swing_timer.h, Serg 2026-11-05: "держать игрока в курсе движка, чтобы он не махал впустую"; "всё это ставится по галочке
     // в настройках, кому не надо - отключит"): only shown, so a group of its own, not under the warning's mechanics
+    // [input] flat_potion_arc / flat_potion_max_cells / flat_potion_aim_enemy / flat_potion_walls / flat_potion_bottle (vr/flat_lob.h; Serg 2026-12-01: a thrown
+    // potion flew off the edge of the picture; on Mechanics, not Controls - "it changes the game's mechanic to ours")
+    Only(kFlat | kF5, Group(L"Throwing potions in first and third person", L"Gas and oil potions on the monitor's F2 and F3: thrown along an arc you see, "
+           L"stopped by monsters, walls and objects on the way.")),
+    Only(kFlat | kF5, Toggle(L"input", L"flat_potion_arc", L"Flat: aim throwing potions with an arc and a circle (new)", 0,
+           L"NEW, CHANGES HOW THE GAME PLAYS. With a gas or oil potion in hand, in first and third person: an arc shows where the potion flies and a circle where it lands, as the point "
+           L"skills in VR. First person: it is thrown along your look - up throws farther, down nearer. Third person: it lands on the ground under the "
+           L"crosshair. A monster the arc runs into stops it, and the potion goes to that monster. The throw goes to the circle. Unticked: as a "
+           L"javelin - the potion goes where the bow's shot would.")),
+    Only(kFlat | kF5, Needs(L"input", L"flat_potion_arc", 1, Slider(L"input", L"flat_potion_max_cells", L"Flat: farthest potion throw, cells",
+           5.0f, 48.0f, 1.0f, 25.0f,
+           L"How far from the hero the circle can go. First person: a look 30 degrees up throws this far, a level look about 40 % of it."))),
+    Only(kFlat | kF5, Needs(L"input", L"flat_potion_arc", 1, Toggle(L"input", L"flat_potion_aim_enemy", L"Flat: a potion goes to the monster under the crosshair", 1,
+           L"The crosshair on a monster within the farthest throw: the arc goes to that monster (one in front of it still stops the potion first). "
+           L"Unticked: only the arc decides where the potion lands."))),
+    Only(kFlat | kF5, Needs(L"input", L"flat_potion_arc", 1, Toggle(L"input", L"flat_potion_walls", L"Flat: walls and objects stop a thrown potion", 1,
+           L"A wall, a closed door, or a barrel or chest the arc passes low over stops the potion, and it lands just before it - from the game's own map of "
+           L"what blocks a missile. Single player and when you host; a player who joined someone else's game has no such map, and the arc passes walls. "
+           L"Unticked: only monsters stop it."))),
+    Only(kFlat | kF5, Needs(L"input", L"flat_potion_arc", 1, Toggle(L"input", L"flat_potion_bottle", L"Flat: the thrown potion flies the arc", 1,
+           L"A glass bottle in the potion's colour flies the arc and lands on the circle as the game's explosion goes off. The game's own potion flies "
+           L"straight, under the arc, so it is hidden meanwhile. Unticked: the game's potion as ever."))),
     Group(L"Swing timer", L"After each attack, how long until the game takes the next one, and what the blow did. Only shown: the game's attack speed and roll stay as they are."),
     Toggle(L"hud", L"swing_timer", L"Swing timer: when the next attack counts", 0,
            L"VR first person (F4) and the monitor's F2 / F3. Nothing is shown until you attack: no ring means go. Once the game starts an attack, "
@@ -4897,7 +4919,7 @@ std::vector<Item> g_items = {
     Toggle(L"render", L"game_depth_fog", L"The game's own depth fog", 1,
            L"Every outdoor area has it, from its camera's distance out: a grey haze in the four corners of the picture "
            L"(from above too), over the near ground from our camera. Off: vrcam sets it to 0."),
-    Toggle(L"render", L"game_fog_scan_safe", L"Find the game's fog safely", 0,
+    Toggle(L"render", L"game_fog_scan_safe", L"Find the game's fog safely", 1,
            L"How D2R VR finds the game's height and depth fog to turn them off: by reading copies of the game's memory, so a block the game "
            L"frees meanwhile is skipped without an error (D2RLoader wrote those up as crash reports), only definitions where the game's areas "
            L"have them, and a value is changed only while it still is what was just read. Off: direct reads, as before. Live."),
@@ -5810,6 +5832,12 @@ std::vector<Item> g_items = {
            L"whirls 10 cells the way that push would walk, not at the monster near your aim. A whirl cannot turn once it has started, so hold the "
            L"button and steer the next whirl with the stick. Nothing is pressed for you: the cast, its mana and its hits are the game's own, only its "
            L"spot is chosen. Stick at rest, or a Whirlwind armed for a touch: aimed as before. Off: aimed as before. Live."),
+    Group(L"Paladin Charge", L"Where the Paladin's Charge goes, in VR first person (F4) only. Ticked, it goes where you look instead of where the hero faces."),
+    Toggle(L"gameplay", L"charge_by_gaze", L"Paladin: Charge goes where you look", 0,
+           L"VR first person (F4) only. Cast Charge with its own key or slot as ever: the hero charges the monster the headset's gaze is on, if there is one, "
+           L"else toward where the gaze meets the ground - not where the hero happens to face. A gaze that meets no ground within the skill's range (looking "
+           L"ahead or up) charges the full range that way. A Charge armed for a touch keeps the touched monster. Only the cast's point (or monster) is ours: "
+           L"its range, mana and the charge itself are the game's. Off: the game's own aim, as before. Live."),
     Group(L"Point skills (arc and circle)", L"Aim skills cast on a spot (Teleport, Fire Wall, Meteor, Blizzard, curses...) with an arc in F4: a tap casts where you look, hold to see an arc and a circle, let go to cast into it. The sliders set how far the circle goes, how high the arc rises, its colour and how strongly it is drawn."),
     Toggle(L"gameplay", L"teleport_circle", L"Point skills (Teleport, Fire Wall, Meteor...): hold for an arc and a circle", 1,
            L"VR first person (F4) only, the skill on one of the pad's skill buttons (B, X, Y, RB, A or RT, with or without the left trigger). A tap casts where you look. "
@@ -7260,6 +7288,13 @@ std::vector<Item> g_items = {
            L"mode 4) goes the same way. A bow, crossbow, javelin or throwing weapon keeps its own line. The game's own cast - skill, mana, missile - "
            L"is not changed, only where it is aimed. Off, or no fresh pose: the controller's line and the aim correction sliders (Weapon Adjust), as before. "
            L"After d2r-pcvr (bearstonem, MIT). Debug > Aim rays: \"Spell's ray\" shows it."),
+    Needs(L"hands", L"spell_aim_model", 1, Toggle(L"hands", L"spell_aim_weapons", L"Aim spells along a melee weapon too", 0,
+           L"VR first person (F4), with \"Aim spells by the drawn hand or staff\" above. On: a sword, axe, mace, club, scepter, dagger or claw in "
+           L"hand - and a two-handed sword, axe, maul, spear or pole-arm - aims spells the way a wand does: from the grip along the blade toward its "
+           L"point, as the weapon is drawn (with the weapon's weight on: as your grip holds it). Its spell's point goes as far out as a wand's (\"Wand "
+           L"or orb aim point\"). A shield never aims; a bow, crossbow, javelin or throwing weapon keeps its own line. It only chooses where the game's "
+           L"own spell is aimed, as a click would - hits by touch and every blow are not changed. Off: the hand holding the weapon aims by its fingers, "
+           L"as before. Debug > Aim rays: \"Spell's ray\" shows it. Live.")),
     Needs(L"hands", L"spell_aim_model", 1, Toggle(L"hands", L"staff_upright_arm", L"A staff held upright aims along the arm", 0,
            L"VR first person (F4), with \"Aim spells by the drawn hand or staff\" above. A spell lands on a point on the ground, so only the line's heading "
            L"counts - and a staff held upright has almost none: its heading is a few degrees of tilt and the hand's wobble. On: near upright the ARM aims, "
@@ -7705,7 +7740,15 @@ std::vector<Item> g_items = {
     Toggle(L"debug", L"dred_events", L"... and name the game's events where the GPU stopped", 1,
            L"With DRED: the report also names the game's events open where each unfinished command list stopped (Windows keeps the text of each "
            L"of the game's event marks - Windows 10 2004 and later), so a hang says which of the game's draws it was in, not only "
-           L"\"DrawIndexedInstanced\". Costs a little. Takes effect at the next game start."),
+           L"\"DrawIndexedInstanced\". D2R VR's own passes are named too (\"d2rvr depth copy\", \"d2rvr fx pass ...\", \"d2rvr dome bake\"). Costs a "
+           L"little. Takes effect at the next game start."),
+    // [debug] first_exceptions (vr/diag/first_exceptions.cpp): each thread's first exceptions to d2r_vr_first_exceptions.txt (crash batches 11-29 / 12-01)
+    Toggle(L"debug", L"first_exceptions", L"Write each thread's first exceptions to a file", 1,
+           L"Some games end with no report anyone could write (0xC00000FF \"bad function table\" after the Act 5 end screen or a death): the exception "
+           L"the game dies of is raised while an earlier one is being handled. On: the first exceptions of each thread (a few places each, 16 a game, "
+           L"and up to 8 of the kinds a game dies of), with their stack and the exception before, go to d2rloader\\logs\\d2r_vr_first_exceptions.txt - "
+           L"not D2R VR's own reads it catches on purpose. Nothing is changed or handled; it only writes. Send that file in with a crash. Takes effect "
+           L"at the next game start."),
     Toggle(L"debug", L"stats_leak_trace", L"Name the stat lists the game leaks when a game is left", 0,
            L"For the game's own end as it goes back to the menu: \"We have leaked Stats when the unit stats have all been deleted\". On: every stat list the "
            L"game makes (an item's, a state's) is noted with the code that made it and forgotten when the game frees it - the game's functions run as they "

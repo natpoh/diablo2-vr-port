@@ -19,6 +19,7 @@ extern SRWLOCK g_biomeLock;                 // g_biome, [sky] outdoor and vrcam.
 extern char g_biome[96];                    // last name the game set, bare (no folder, no extension), lower case
 extern std::atomic<uint32_t> g_biomeGen;    // bumped by every SetCurrentBiome
 extern std::atomic<uint32_t> g_areaSetGen;  // bumped only by the game's SetCurrentBiome (an area loads)
+extern std::atomic<uint32_t> g_areaNewGen;  // bumped when it sets another biome than the last (the same one set again every few seconds: not)
 extern std::atomic<bool> g_keysReset;       // [input] portal_auto: an area was set - HookKeyMove clears the game's move bytes once
 extern std::atomic<uint32_t> g_sameBiomeSets;   // the same biome set again (no new area for the replay), since the replay last came on
 

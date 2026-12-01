@@ -10,7 +10,9 @@
 // Nothing of the leap is decided here: the cast is the game's own (its key, its slot), its range, cooldown, mana and arc are the game's. Only the
 // point the game's aim gives the cast (or, for Leap Attack, the monster the game's own target lookups give it) is the gaze's.
 //
-// The same rule could serve the other movement skills (Charge, Whirlwind's path, Teleport): IsLeap() is the one place that says which skills.
+// [gameplay] charge_by_gaze: the Paladin's Charge by the same rule - a hostile monster the gaze goes through is charged at (as a click on it would), none: the
+// charge goes along the gaze's heading to its point on the ground, held to the skill's range as a leap's (RangeCells). IsLeap() and IsCharge() say which skills,
+// PicksMonster() which of them look for a monster under the gaze.
 #pragma once
 
 #include <algorithm>
@@ -21,6 +23,12 @@ namespace leapgaze {
 
 constexpr int kLeap = 132, kLeapAttack = 143;   // skills.txt rows (Barbarian)
 inline bool IsLeap(int skill) { return skill == kLeap || skill == kLeapAttack; }
+constexpr int kCharge = 107;   // skills.txt row (Paladin): [gameplay] charge_by_gaze
+inline bool IsCharge(int skill) { return skill == kCharge; }
+// A skill that moves the hero by the gaze's rule (its range is the game's own pad point's distance, RangeCells): Leap, Leap Attack, Charge.
+inline bool IsMover(int skill) { return IsLeap(skill) || IsCharge(skill); }
+// ... and the ones that go AT the hostile monster the gaze is on, when there is one: Leap Attack, Charge.
+inline bool PicksMonster(int skill) { return skill == kLeapAttack || skill == kCharge; }
 
 constexpr float kMinCells = 1.0f;        // nearer than this the point is held out to it (a look at the feet: a short leap, not none)
 constexpr float kMaxCells = 40.0f;       // = aimpoint::kMaxCells: never farther (the game refuses a point 50 cells off on either axis)

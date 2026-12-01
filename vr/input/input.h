@@ -15,6 +15,7 @@
 
 namespace skel { struct Input; }
 namespace throwborn { struct AimAsk; }
+namespace pointcast { struct Arc; enum class Element : uint8_t; }
 
 namespace vrc {
 
@@ -48,6 +49,12 @@ void InstallStickHook();
 // vr/input/flat_click.cpp: [body] flat_aim_tilt_target - where the crosshair's ray last went into a monster's body ([input] flat_body_pick; the render world,
 // the point on the ray), when that was at most maxAgeMs ago; *ageMs (may be null): how long ago it was, -1 never
 bool FlatAimBody(float world[3], ULONGLONG maxAgeMs, int* ageMs);
+// vr/input/flat_click.cpp: [input] flat_potion_arc (vr/flat_lob.h) - a throwing potion's arc and circle to draw now, world units (the render thread):
+// the circle's middle and the colour of the potion's element; false when none is up
+bool FlatLobShown(pointcast::Arc* arc, float ring[3], float rgb[3]);
+// ... [input] flat_potion_bottle: the potions in flight now, two capsules each (world units: a, b, radius - the body, then the neck) and the potion's element;
+// how many bottles were written (up to maxBottles: a, b, radius hold twice as many)
+int FlatLobBottles(float (*a)[3], float (*b)[3], float* radius, pointcast::Element* element, int maxBottles);
 
 // vr/input/pad.cpp: the stick turned onto the game's screen, BodyWalk's pad mirror, the flat raw controls, XInput's detours, the input log
 void InputLogF(const char* fmt, ...);

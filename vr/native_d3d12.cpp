@@ -21,6 +21,7 @@
 
 #include "MinHook.h"
 #include "native_d3d12.h"
+#include "gpu_marks.h"   // [debug] dred_events: the ring list's passes named for DRED
 #include "render/stereo/replay_list_gen.h"   // [stereo] native_replay: each list's resets, for the replay's check before it submits a list again
 #include "render/stereo/replay_alloc_guard.h"   // [stereo] replay_alloc_guard: each list's allocator, each allocator's resets
 #include "swapchain_pick.h"   // which swap chain is the game's (not an overlay's probe), its queue held (crash report 396)
@@ -1332,6 +1333,7 @@ struct Ring {
     HANDLE ev = nullptr;
     int at = 0, open = -1;
     bool failed = false;
+    bool marked = false;   // the open list's pass event begun (vr/gpu_marks.h): Submit ends it
 };
 Ring g_ring;
 
@@ -1440,7 +1442,7 @@ Stats TakeStats() {
     return s;
 }
 
-ID3D12GraphicsCommandList* OpenList(ID3D12Device* dev) {
+ID3D12GraphicsCommandList* OpenList(ID3D12Device* dev, const wchar_t* pass) {
     Ring& r = g_ring;
     if (!dev || r.failed) return nullptr;
     if (!r.dev) {
@@ -1475,6 +1477,7 @@ ID3D12GraphicsCommandList* OpenList(ID3D12Device* dev) {
     }
     if (FAILED(r.a[i]->Reset()) || FAILED(r.list->Reset(r.a[i], nullptr))) return nullptr;
     r.open = i;
+    r.marked = gpumark::Begin(r.list, pass);   // ([debug] dred_events: the pass named for a hang's report; nothing otherwise)
     t_ours = true;
     return r.list;
 }
@@ -1484,6 +1487,8 @@ void Submit(ID3D12CommandQueue* q) {
     if (r.open < 0) { t_ours = false; return; }
     const int i = r.open;
     r.open = -1;
+    gpumark::End(r.list, r.marked);
+    r.marked = false;
     if (FAILED(r.list->Close()) || !q) { t_ours = false; return; }
     ID3D12CommandList* l = r.list;
     q->ExecuteCommandLists(1, &l);   // (Ours() still true: [stereo] native_replay's look at the queue leaves this out)

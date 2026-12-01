@@ -34,10 +34,13 @@
 #include "parry.h"
 #include "skeletons.h"
 #include "view_gate.h"
+#include "world/area.h"   // [weight] death_ragdoll: the area the hung parts were met in (vrc::g_areaNewGen)
 
 static_assert(dollpose::kKnockJoints == D2RF_JOINTS, "dollpose::Knock holds the knock-down's joints");
 static_assert(grabshare::kJoints == D2RF_JOINTS && grabshare::kRWrist == D2RF_R_WRIST && grabshare::kLHip == D2RF_L_HIP && grabshare::kRToe == D2RF_R_TOE,
               "grabshare's joints are the knock-down's");
+
+namespace gamestate { uint64_t LocalPlayer(); }   // [weight] death_ragdoll: the game the hung parts were met in (vr/gamestate.cpp)
 
 namespace knockdown {
 
@@ -229,7 +232,8 @@ void LoadSkel(const CorpseSkel& sk, skel::MonsterRig& out) {
     out.joints = true;
 }
 std::atomic<unsigned> g_frozenDrawn{0}, g_corpseUnread{0};
-std::atomic<unsigned> g_hangByComponent{0}, g_hangChildren{0}, g_hangMoved{0};          // ... written through its own component; parts on parts; components no longer its
+std::atomic<unsigned> g_hangChildren{0}, g_hangMoved{0};          // ... parts on parts; components no longer its
+std::atomic<unsigned> g_hangNoStorage{0}, g_hangNotKnown{0}, g_hangForgot{0};   // ... not written: no transform storage, the storage knows the entity no more; forgotten with the area / game
 std::atomic<unsigned> g_carried{0}, g_carryMissed{0};
 std::atomic<int> g_downPhase[D2RF_MAX_DOWN];
 // Each model's facing for the library, from the game's own walking (knockpose::FacesGoing: the game walks a unit toward its front): the ticks the game moved
@@ -2018,12 +2022,13 @@ int Tick(const skel::MonsterRig* rigs, size_t nr, const Unit* units, int nUnits,
             if (g_corpses.Count() || byTouch + byGrab + byDead + carried)
                 LogF("death ragdoll - kept corpses, their one source (the kept table), the last 5 s: %d in it now; refreshed %u times by the touch's tick, %u by the "
                      "grab's, %u by the dead's tick, %u corpse-ticks not refreshed (their last entry handed on)", g_nKeptNow.load(), byTouch, byGrab, byDead, carried);
-            const unsigned hangByComponent = g_hangByComponent.exchange(0), hangChildren = g_hangChildren.exchange(0), hangMoved = g_hangMoved.exchange(0);
-            if (hangPut + hangBack + hangNoStore + hangNoPose || g_nHangs.load())
+            const unsigned hangChildren = g_hangChildren.exchange(0), hangMoved = g_hangMoved.exchange(0), hangNoStorage = g_hangNoStorage.exchange(0),
+                           hangNotKnown = g_hangNotKnown.exchange(0), hangForgot = g_hangForgot.exchange(0);
+            if (hangPut + hangBack + hangNoStore + hangNoPose + hangForgot || g_nHangs.load())
                 LogF("death ragdoll - the last 5 s: what hangs on the bodies (%d parts known, the dead's and those drawn away) put on the dead as drawn %u times "
-                     "(%u of them through the part's own component - the storage refused it; %u parts hung on parts), the game's matrix put back %u; not put - "
-                     "not written %u (%u components no longer the part's), no pose %u", g_nHangs.load(), hangPut, hangByComponent, hangChildren, hangBack, hangNoStore,
-                     hangMoved, hangNoPose);
+                     "(%u parts hung on parts), the game's matrix put back %u; not put - not written %u (no transform storage %u, entities the storage no "
+                     "longer knows %u, components no longer the part's %u), no pose %u; %u forgotten with the area or the game left (nothing written back)",
+                     g_nHangs.load(), hangPut, hangChildren, hangBack, hangNoStore, hangNoStorage, hangNotKnown, hangMoved, hangNoPose, hangForgot);
         }
     }
     // the bodies the library no longer has: free their slots (and a hand that held one)
@@ -2501,17 +2506,23 @@ int ReadU32(uintptr_t at, uint32_t* v) noexcept {
     }
 }
 
-// A part's world matrix written: through the props' transform storage (its entity's own slot), else through its component as the hook handed it - if
-// that still holds this part (its parent and its local matrix as noted: a storage that moved its components would hold another one there). 1 the storage,
-// 2 its component, 0 not written.
-int WriteHang(const deathragdoll::Hang& h, const float w[16]) {
-    if (knockprops::PutEntityWorld(h.entity, w)) return 1;
+// [weight] death_ragdoll: where the parts are met now - the area the game set and its hero (deathragdoll::HangPlace)
+deathragdoll::HangPlace PlaceNow() { return {vrc::g_areaNewGen.load(std::memory_order_relaxed), gamestate::LocalPlayer()}; }
+
+// A part's world matrix written - only into the transform component the game's storage holds for its entity now, found anew for this write (never
+// through a pointer kept from before: the storage moves and frees its components, and freed memory passes a check of its bytes - crash group H), and
+// only while that component still holds this part (its parent and its local matrix as noted). True: written.
+bool WriteHang(const deathragdoll::Hang& h, const float w[16]) {
+    uintptr_t component = 0;
+    const int found = knockprops::TransformComponentNow(h.entity, &component);
+    if (found < 0) { g_hangNoStorage.fetch_add(1, std::memory_order_relaxed); return false; }
+    if (found == 0) { g_hangNotKnown.fetch_add(1, std::memory_order_relaxed); return false; }
     float local[16], old[16];
     uint32_t parentField = 0;
-    if (!h.component || ReadM(h.component, local) <= 0 || ReadU32(h.component + 0xC0, &parentField) <= 0) return 0;
-    if (!deathragdoll::SameComponent(h, local, parentField)) { g_hangMoved.fetch_add(1, std::memory_order_relaxed); return 0; }
-    if (ReadM(h.component + 0x40, old) > 0) WriteM(h.component + 0x80, old);   // (the one drawn until now: the last frame's slot - no motion vector left behind)
-    return WriteM(h.component + 0x40, w) > 0 ? 2 : 0;
+    if (ReadM(component, local) <= 0 || ReadU32(component + 0xC0, &parentField) <= 0) return false;
+    if (!deathragdoll::SameComponent(h, local, parentField)) { g_hangMoved.fetch_add(1, std::memory_order_relaxed); return false; }
+    if (ReadM(component + 0x40, old) > 0) WriteM(component + 0x80, old);   // (the one drawn until now: the last frame's slot - no motion vector left behind)
+    return WriteM(component + 0x40, w) > 0;
 }
 
 // [weight] death_ragdoll, once a frame from the world-matrix hook (any entity's): each part hung on a dead body put on its bone as drawn now - the game makes
@@ -2533,10 +2544,10 @@ void PutHangs() {
     uintptr_t posed = 0;   // the body `drawn` holds now (0: none read)
     int n = 0;
     AcquireSRWLockExclusive(&g_hangLock);
+    // another area or game (a town portal, a game left): every part met before forgotten at once - nothing written back (crash group H)
+    if (const int forgot = g_hangs.ForgetElsewhere(PlaceNow())) g_hangForgot.fetch_add(static_cast<unsigned>(forgot), std::memory_order_relaxed);
     const auto put = [&](deathragdoll::Hang& h, const float w[16]) {
-        const int how = WriteHang(h, w);
-        if (!how) { g_hangNoStore.fetch_add(1, std::memory_order_relaxed); return; }
-        if (how == 2) g_hangByComponent.fetch_add(1, std::memory_order_relaxed);
+        if (!WriteHang(h, w)) { g_hangNoStore.fetch_add(1, std::memory_order_relaxed); return; }
         h.ours = true;
         h.pass = passNo;
         std::memcpy(h.now, w, sizeof h.now);
@@ -2612,7 +2623,7 @@ void OnXform(uint32_t entity, uintptr_t component, uintptr_t out) {
             const uintptr_t onSelf = on->self;
             const uint32_t onEntity = on->entity;
             const float none[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-            g_hangs.Note(entity, onSelf, -1, onEntity, m, none, local, parentField, component);   // (the game just made it: its own matrix is in it)
+            g_hangs.Note(entity, onSelf, -1, onEntity, m, none, local, parentField, PlaceNow());   // (the game just made it: its own matrix is in it)
             g_nHangs.store(g_hangs.Count(), std::memory_order_relaxed);
         }
         ReleaseSRWLockExclusive(&g_hangLock);
@@ -2633,7 +2644,7 @@ void OnXform(uint32_t entity, uintptr_t component, uintptr_t out) {
     const auto note = [&](bool carried) {
         if (ReadM(component, local) <= 0 || ReadU32(component + 0xC0, &parentField) <= 0) return;
         AcquireSRWLockExclusive(&g_hangLock);
-        if (deathragdoll::Hang* h = g_hangs.Note(entity, self, bone, 0, m, game[bone], local, parentField, component)) h->ours = carried;
+        if (deathragdoll::Hang* h = g_hangs.Note(entity, self, bone, 0, m, game[bone], local, parentField, PlaceNow())) h->ours = carried;
         g_nHangs.store(g_hangs.Count(), std::memory_order_relaxed);
         ReleaseSRWLockExclusive(&g_hangLock);
     };

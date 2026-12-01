@@ -58,6 +58,11 @@ void SetWallsWanted(bool on);
 void SetCoopWanted(bool on);
 bool CoopWanted();
 void SetCoopHero(uint32_t id);
+// [input] flat_potion_walls (vr/flat_lob_cells.cpp): the lookup hook is put in for it too, and learns the server's game by the flat hero's id (SetLobHero, 0 none) - a
+// flat hero is scanned by nobody here. LobWanted: vrcam's install asks.
+void SetLobWanted(bool on);
+bool LobWanted();
+void SetLobHero(uint32_t id);
 // The hero's unit id as the scan last read it (0: none) - the server's unit of the hero is looked up by it (grab_move: the hero in a knockback's way).
 uint32_t HeroId();
 // The server's game learned is dropped: leaving a game frees it, and the next game is another one. Called when the client's own player read

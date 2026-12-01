@@ -4,6 +4,7 @@
 //   pairtime    where a pair's time goes; drawprof [debug] profile_draw; cbcmp [debug] cb_compare; rtrace [debug] replay_trace
 //               (vr/diag/pair_probes.cpp)
 //   crash       the start's steps and the log's first minutes to a file, an exception the game dies of to d2r_vr_crash.txt (vr/diag/crash.cpp)
+//   firstexc_run [debug] first_exceptions: each thread's first exceptions (not ours caught) to d2r_vr_first_exceptions.txt (vr/diag/first_exceptions.cpp)
 //   sessionlogs [support] session_logs: each game's logs in logs\sessions\<its start>, kept session_logs_days (vr/diag/session_logs.cpp)
 //   rtsswatch   [support] rtss_warning: RivaTuner Statistics Server found with the game - one log line, the reports too (vr/diag/rtss_watch.cpp)
 //   moddatawatch [mods] restore_mod_data: D2R VR's files in mods\D2R-VR\D2R-VR.mpq gone (D2RMM's wipe) - one line; on: made again (vr/diag/mod_data_watch.cpp)
@@ -85,6 +86,13 @@ uint32_t AvTotal();
 // none of their code catches is reported here, whoever holds the top-level filter, and the search goes on (the game's handler as before).
 long OwnThreadFilter(struct _EXCEPTION_POINTERS* ep, const char* thread);
 }  // namespace crash
+
+namespace firstexc_run {
+// [debug] first_exceptions (vr/diag/first_exceptions.cpp, rules in first_exceptions_rule.h): a vectored handler, first in the chain, writes each
+// thread's first exceptions - not ours caught on purpose - to d2rloader\logs\d2r_vr_first_exceptions.txt. Never handles one. Off: nothing installed.
+void Install(const char* version, bool on);
+void Uninstall();
+}  // namespace firstexc_run
 
 namespace crashwatch {
 void Start(const char* version);   // [support] crash_reports (vr/diag/crash_watch.cpp): D2R VR Crash Reporter watches this game, if it is there

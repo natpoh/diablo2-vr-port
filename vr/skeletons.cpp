@@ -1715,7 +1715,7 @@ std::atomic<ArmPosedFn> g_armPosed{nullptr};   // [hud] wrist_game_models: told 
 ForearmOut g_forearm[2] = {};
 // [hands] spell_aim_model (CastPoseNow): each hand and the weapon's attach bone as the finished pose draws them, head frame, metres from the eye
 struct CastHandOut { float palm[3], fingers[3], face[3]; ULONGLONG at; };
-struct CastWeaponOut { int side; float origin[3], tip[3]; ULONGLONG at; };
+struct CastWeaponOut { int side; float origin[3], tip[3], z[3]; int zSign; ULONGLONG at; };   // z, zSign: [hands] spell_aim_weapons (a claw's blade: the bone's Z)
 SRWLOCK g_castLock = SRWLOCK_INIT;
 CastHandOut g_castHand[2] = {};
 CastWeaponOut g_castWeapon = {};
@@ -5719,7 +5719,20 @@ void PoseBody(uintptr_t self, const Hero& h, const Input& given, const weight::O
             cw.side = axesSide;
             memcpy(cw.origin, g.o, sizeof cw.origin);
             memcpy(cw.tip, g.ax[1], sizeof cw.tip);
-            cw.at = Len(V3{w.m[4], w.m[5], w.m[6]}) > 0.001f && std::isfinite(o.x + o.y + o.z) ? g.at : 0;
+            // [hands] spell_aim_weapons: the bone's Z too, and its sign against the forearm in the game's own pose (elbow -> wrist) - a claw's or katar's
+            // blade runs along it (vr/blade_shape.h LineOf), as PosedBlade::zSign has it for the touch
+            memcpy(cw.z, g.ax[2], sizeof cw.z);
+            cw.zSign = 0;
+            if (h.hand[axesSide] >= 0 && h.lwr[axesSide] >= 0) {
+                const Mat& gw = oldW[h.weapon[axesSide]];
+                const V3 zOld = {gw.m[8], gw.m[9], gw.m[10]}, fore = Sub(Pos(oldW[h.hand[axesSide]]), Pos(oldW[h.lwr[axesSide]]));
+                const float lz = Len(zOld), lf = Len(fore);
+                if (lz > 0.001f && lf > 0.001f) {
+                    const float zd = Dot(zOld, fore) / (lz * lf);
+                    if (std::isfinite(zd)) cw.zSign = zd > 0.25f ? 1 : zd < -0.25f ? -1 : 0;
+                }
+            }
+            cw.at =Len(V3{w.m[4], w.m[5], w.m[6]}) > 0.001f && std::isfinite(o.x + o.y + o.z) ? g.at : 0;
             AcquireSRWLockExclusive(&g_castLock); g_castWeapon = cw; ReleaseSRWLockExclusive(&g_castLock);
         }
         // ([weight] the weight model's shaft is measured in the weight block above, from W - the bone this one is for a weapon it holds, either wrist.)
@@ -10170,6 +10183,8 @@ bool CastPoseNow(CastPose* out, unsigned maxAgeMs) {
     out->weaponSide = weapon.side;
     memcpy(out->weaponOrigin, weapon.origin, sizeof out->weaponOrigin);
     memcpy(out->weaponTip, weapon.tip, sizeof out->weaponTip);
+    memcpy(out->weaponZ, weapon.z, sizeof out->weaponZ);
+    out->weaponZSign = weapon.zSign;
     return out->hand[0] || out->hand[1] || out->weapon;
 }
 bool GunBone(float origin[3], float axes[3][3]) {

@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <initializer_list>
 #include <limits>
+#include <string_view>
 
 using namespace spellmodel;
 
@@ -251,6 +252,85 @@ int main() {
     }
     {   // names for the log
         Expect(*Name(Src::Weapon) && *Name(Src::Grip) && *Name(Src::Hands) && *Name(Src::Fingers) && *Name(Src::Palm) && *Name(Src::None), "every source has a name");
+    }
+    // ---- [hands] spell_aim_weapons: a melee weapon aims along its own blade, as a wand does ----
+    {   // which kinds aim along their own axis
+        for (uint32_t t : {D2RVR_TYPE_STAFF, D2RVR_TYPE_WAND, D2RVR_TYPE_ORB}) {
+            Expect(AxisKind(t, false) == Axis::Caster && AxisKind(t, true) == Axis::Caster, "a staff, wand or orb: a caster, whatever spell_aim_weapons says");
+        }
+        for (uint32_t t : {D2RVR_TYPE_SWORD, D2RVR_TYPE_AXE, D2RVR_TYPE_MACE, D2RVR_TYPE_SCEPTER, D2RVR_TYPE_DAGGER, D2RVR_TYPE_CLAW, D2RVR_TYPE_SPEAR,
+                           D2RVR_TYPE_POLEARM}) {
+            Expect(AxisKind(t, true) == Axis::Melee, "a melee weapon, spell_aim_weapons on: along its blade");
+            Expect(AxisKind(t, false) == Axis::None, "  off: not along the weapon (its hand, as before)");
+        }
+        for (uint32_t t : {D2RVR_TYPE_UNKNOWN, D2RVR_TYPE_UNARMED, D2RVR_TYPE_BOW, D2RVR_TYPE_CROSSBOW, D2RVR_TYPE_THROWING, D2RVR_TYPE_JAVELIN,
+                           D2RVR_TYPE_OTHER}) {
+            Expect(AxisKind(t, true) == Axis::None, "bare hands, a bow, crossbow, javelin, throwing weapon or an unknown item: never along a weapon");
+        }
+    }
+    {   // how far out: a melee weapon aimed as a wand goes as far as a wand; off, bare hands' range as before
+        Expect(HoldFor(D2RVR_TYPE_SWORD, true) == Hold::OneHandCaster && HoldFor(D2RVR_TYPE_SWORD, false) == Hold::Hand, "a sword: caster_range on, hand_range off");
+        Expect(HoldFor(D2RVR_TYPE_POLEARM, true) == Hold::OneHandCaster, "a pole-arm on: caster_range");
+        Expect(HoldFor(D2RVR_TYPE_STAFF, true) == Hold::Staff && HoldFor(D2RVR_TYPE_STAFF, false) == Hold::Staff, "a staff: its own, either way");
+        Expect(HoldFor(D2RVR_TYPE_WAND, false) == Hold::OneHandCaster && HoldFor(D2RVR_TYPE_ORB, true) == Hold::OneHandCaster, "a wand or orb: caster_range, either way");
+        Expect(HoldFor(D2RVR_TYPE_UNARMED, true) == Hold::Hand && HoldFor(D2RVR_TYPE_BOW, true) == Hold::Hand, "bare hands (and a bow, never asked): hand_range");
+    }
+    {   // the point's side and the axis: the touch's capsule's (vr/blade_shape.h), the weapon model's own where it has a row
+        const bladeshape::Shape sword = PointSide(bladeshape::Code('l', 's', 'd', ' '), D2RVR_TYPE_SWORD, false);
+        Expect(sword.tipSign == 1 && sword.axis == 1, "a long sword: its point along the bone's +Y");
+        const bladeshape::Shape dagger = PointSide(bladeshape::Code('d', 'g', 'r', ' '), D2RVR_TYPE_DAGGER, false);
+        Expect(dagger.tipSign == -1 && dagger.axis == 1, "a dagger: along -Y (the model's 1ht point)");
+        const bladeshape::Shape daggerKind = PointSide(0, D2RVR_TYPE_DAGGER, false);
+        Expect(daggerKind.tipSign == -1 && daggerKind.axis == 1, "a dagger of no known code: the kind's -Y");
+        const bladeshape::Shape katar = PointSide(bladeshape::Code('k', 't', 'r', ' '), D2RVR_TYPE_CLAW, false);
+        Expect(katar.tipSign == 1 && katar.axis == 2, "a katar: along the bone's Z");
+        const bladeshape::Shape twoHand = PointSide(bladeshape::Code('2', 'h', 's', ' '), D2RVR_TYPE_SWORD, true);
+        Expect(twoHand.tipSign == 1 && twoHand.axis == 1, "a two-handed sword in both hands: +Y");
+        const bladeshape::Shape spear = PointSide(bladeshape::Code('s', 'p', 'r', ' '), D2RVR_TYPE_SPEAR, true);
+        Expect(spear.tipSign == 1 && spear.axis == 1, "a spear: +Y, as the staff");
+
+        const float y[3] = {0.0f, 0.6f, -0.8f}, z[3] = {0.8f, 0.0f, 0.6f};
+        float d[3];
+        BladeDir(sword, y, z, 0, d);
+        Expect(Near(d[0], 0.0f) && Near(d[1], 0.6f) && Near(d[2], -0.8f), "the sword's line: the bone's +Y");
+        BladeDir(dagger, y, z, 0, d);
+        Expect(Near(d[1], -0.6f) && Near(d[2], 0.8f), "the dagger's line: the bone's -Y");
+        BladeDir(katar, y, z, 1, d);
+        Expect(Near(d[0], 0.8f) && Near(d[2], 0.6f), "the katar's line: the bone's Z, toward the fist (zSign +1)");
+        BladeDir(katar, y, z, -1, d);
+        Expect(Near(d[0], -0.8f) && Near(d[2], -0.6f), "  the mirrored hand's bone (zSign -1): the other way along Z");
+        BladeDir(katar, y, z, 0, d);
+        Expect(Near(d[0], 0.8f), "  zSign unknown: taken as +1 (the capsule's rule)");
+    }
+    {   // a sword drawn by the hook aims along its blade, as a wand would - from the grip; its hand does not count while the blade gives a line
+        In in = WithStaff();
+        in.melee = true;
+        Set(in.weaponTip, 0.0f, 0.5f, -0.866f);   // the blade raised 30 degrees, forward
+        Set(in.fingers, 1.0f, 0.0f, 0.0f);         // the fingers across, to the right
+        const Out o = Choose(in);
+        Expect(o.src == Src::Weapon, "a melee weapon on: the blade as drawn aims");
+        Expect(Near(o.origin[0], 0.2f) && Near(o.origin[2], -0.3f), "  from the weapon bone (the grip)");
+        Expect(Near(std::atan2(o.dir[2], o.dir[0]), std::atan2(-0.866f, 0.0f)), "  its heading is the blade's, not the fingers'");
+        Expect(*o.why && std::string_view(o.why).find("blade") != std::string_view::npos, "  the log says the blade");
+        In upright = in;
+        Set(upright.weaponTip, 0.0f, 1.0f, 0.0f);  // a sword held straight up: no heading
+        Set(upright.fingers, 0.5f, 0.0f, -0.866f);
+        Expect(Choose(upright).src == Src::Fingers, "a sword straight up: its hand's fingers, as a wand held so");
+        In off = in;
+        off.caster = off.melee = false;            // spell_aim_weapons off: AxisKind None - the caller sets no caster
+        Expect(Choose(off).src == Src::Fingers, "off: the hand's fingers, as before");
+        In grip = in;                              // [weight] carries the sword: the shaft as the grip holds it
+        grip.weightCarries = true;
+        Set(grip.gripDir, 0.6f, 0.0f, -0.8f);
+        Set(grip.gripFrom, 0.25f, -0.45f, -0.2f);
+        const Out g = Choose(grip);
+        Expect(g.src == Src::Grip && Near(g.dir[0], 0.6f) && Near(g.origin[0], 0.25f), "[weight] carries it: the grip's shaft");
+        In both = grip;                            // a two-handed sword in both hands: the weapon between the grips, butt to tip
+        both.bothHands = both.shaftOk = true;
+        Set(both.shaftButt, 0.0f, -0.6f, -0.1f);
+        Set(both.shaftTip, 0.0f, -0.3f, -1.1f);
+        const Out b = Choose(both);
+        Expect(b.src == Src::Hands && Near(b.origin[2], -1.1f) && b.dir[2] < -0.9f, "both hands on it: butt to tip, from the tip");
     }
 
     if (g_failures) {

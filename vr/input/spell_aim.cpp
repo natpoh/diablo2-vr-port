@@ -102,7 +102,9 @@ SpellCast SpellCastFor(int skill, bool drawn) {
 // and the game's Leap Attack leaps AT it as a click on it would. None, or Leap: the lookups answer none, the aim assist is off, and the resolver's point
 // is the gaze's - held to the skill's range (the distance the game's own pad cast asks of its point); a gaze that meets no ground within it is the full
 // range along its heading. No server call. Unticked, F1, F2, F3, the flat game, a skill pressed by a touch or the shield: the game's aim, as before.
-// The same answers could serve the other movement skills (Charge, Whirlwind): GazeSkill says which skills.
+// [gameplay] charge_by_gaze: the Paladin's Charge gets the same answers - the hostile monster the gaze goes through (the lookups answer it: the game's Charge
+// charges it, as a click on it would), else none and the gaze's point on the ground, held to the skill's range as a leap's. A Charge armed for a touch
+// ([melee_armed]: TargetPending) or cast by the shield keeps the game's (touched) target, as a leap does. GazeSkill says which skills.
 // [gameplay] teleport_circle (vr/point_cast_wire.h) shares them for the skills cast onto a point (Teleport, Fire Wall, Meteor ... the ini's list): their cast is
 // the same game's own cast with the same answers, the point the gaze's (a tap, or a cast made any other way) or the arc's circle (a hold let go a moment
 // ago: pointwire::CastPoint); with [gameplay] leap_arc, Leap and Leap Attack too (Leap Attack: the monster under the circle).
@@ -114,28 +116,29 @@ struct LeapAim {
     ULONGLONG at = 0;
     float gx = 0.0f, gy = 0.0f;       // the gaze's heading on the grid
     float eyeH = 0.0f, down = 0.0f;   // the eyes over the hero's ground (cells), the gaze's drop a cell across (+ down)
-    uint32_t monster = 0;             // Leap Attack: the monster the gaze is on (0: none)
+    uint32_t monster = 0;             // Leap Attack, Charge: the monster the gaze is on (0: none)
     float monsterCells = 0.0f;
     size_t seen = 0;                  // ... the hostile monsters read round the hero
     bool polled = false;
 };
 SRWLOCK g_leapLock = SRWLOCK_INIT;
 LeapAim g_leapAim;   // the cast's decision (the game's thread asks; the lock for the log's reads)
-std::atomic<float> g_leapRange[3] = {};   // the skill's range as the game's last pad cast of it asked its point (cells; 0: not seen yet) - Leap, Leap Attack, Teleport
-int RangeIndex(int skill) { return skill == leapgaze::kLeap ? 0 : skill == leapgaze::kLeapAttack ? 1 : 2; }
+std::atomic<float> g_leapRange[4] = {};   // the skill's range as the game's last pad cast of it asked its point (cells; 0: not seen yet) - Leap, Leap Attack, Teleport, Charge
+int RangeIndex(int skill) { return skill == leapgaze::kLeap ? 0 : skill == leapgaze::kLeapAttack ? 1 : skill == leapgaze::kCharge ? 3 : 2; }
 
 bool LeapGazeOn() {
-    return (g_set.leapByGaze.load() || g_set.teleportCircle.load()) && viewgate::F4() && g_enabled.load() && !gamestate::MenuOpen() && !shieldsmite::Casting() &&
-           !meleetouch::TargetPending();
+    return (g_set.leapByGaze.load() || g_set.chargeByGaze.load() || g_set.teleportCircle.load()) && viewgate::F4() && g_enabled.load() && !gamestate::MenuOpen() &&
+           !shieldsmite::Casting() && !meleetouch::TargetPending();
 }
-// A skill whose cast goes where the head looks: Leap and Leap Attack ([gameplay] leap_by_gaze), the point skills ([gameplay] teleport_circle's list).
+// A skill whose cast goes where the head looks: Leap and Leap Attack ([gameplay] leap_by_gaze), Charge ([gameplay] charge_by_gaze), the point skills
+// ([gameplay] teleport_circle's list).
 bool GazeSkill(int skill) {
-    return (leapgaze::IsLeap(skill) && g_set.leapByGaze.load()) || pointwire::IsPoint(skill);
+    return (leapgaze::IsLeap(skill) && g_set.leapByGaze.load()) || (leapgaze::IsCharge(skill) && g_set.chargeByGaze.load()) || pointwire::IsPoint(skill);
 }
-// How far the point of a skill may go from the hero (cells): Leap's and Leap Attack's own range (the distance the game's last pad cast of it asked its point at, else
-// 40 cells - the game's leap holds it); every other point skill [gameplay] point_max_cells (Skills.txt gives them no cast distance of their own; at most 48).
+// How far the point of a skill may go from the hero (cells): Leap's, Leap Attack's and Charge's own range (the distance the game's last pad cast of it asked its point
+// at, else 40 cells - the game's own skill holds it); every other point skill [gameplay] point_max_cells (Skills.txt gives them no cast distance of their own; at most 48).
 float PointCapCells(int skill) {
-    if (leapgaze::IsLeap(skill)) {
+    if (leapgaze::IsMover(skill)) {
         const float seen = g_leapRange[RangeIndex(skill)].load();
         return seen > 0.0f ? leapgaze::RangeCells(seen) : leapgaze::kMaxCells;
     }
@@ -173,7 +176,7 @@ LeapAim LeapAimNow(int skill) {
         a.down = down;
         a.ok = std::isfinite(a.eyeH) && a.eyeH > 0.0f;
     }
-    if (a.ok && skill == leapgaze::kLeapAttack) {
+    if (a.ok && leapgaze::PicksMonster(skill)) {   // Leap Attack, Charge: the hostile monster the gaze (or the arc's circle) is on
         meleetouch::ThrowMonster mons[48];
         leapgaze::Monster lm[48];
         a.seen = meleetouch::ThrowTargets(mons, 48, &a.polled);
@@ -194,10 +197,13 @@ LeapAim LeapAimNow(int skill) {
     AcquireSRWLockExclusive(&g_leapLock);
     g_leapAim = a;
     ReleaseSRWLockExclusive(&g_leapLock);
-    if (a.ok && skill == leapgaze::kLeapAttack) {
-        if (a.monster) LogF("leap by gaze: Leap Attack at monster %u, %.1f cells out %s (%u hostile read) - the game's lookups answer it", a.monster, a.monsterCells,
+    if (a.ok && leapgaze::PicksMonster(skill)) {
+        const char* name = skill == leapgaze::kCharge ? "Charge" : "Leap Attack";
+        const char* by = skill == leapgaze::kCharge ? "charge by gaze" : "leap by gaze";
+        if (a.monster) LogF("%s: %s at monster %u, %.1f cells out %s (%u hostile read) - the game's lookups answer it", by, name, a.monster, a.monsterCells,
                             a.fixed ? "by the arc's circle" : "under the gaze", (unsigned)a.seen);
-        else if (!a.polled) Log("leap by gaze: Leap Attack - no monster poll lately (not a Barbarian in F4?): the gaze's point on the ground");
+        else if (!a.polled) LogF("%s: %s - no monster poll lately (not a %s in F4?): the gaze's point on the ground", by, name,
+                                 skill == leapgaze::kCharge ? "Paladin" : "Barbarian");
     }
     return a;
 }
@@ -320,7 +326,7 @@ bool LeapPointFor(const float from[2], const float game[2], float* px, float* py
     if (!a.ok || !GazeSkill(a.skill)) return false;
     const float gameCells = std::hypot(game[0] - from[0], game[1] - from[1]);
     if (std::isfinite(gameCells) && gameCells > 0.0f) g_leapRange[RangeIndex(a.skill)].store(gameCells);
-    const bool leap = leapgaze::IsLeap(a.skill);
+    const bool leap = leapgaze::IsMover(a.skill);   // Leap, Leap Attack, Charge ([gameplay] charge_by_gaze): the game's own point's distance is the range
     const float range = leap ? leapgaze::RangeCells(gameCells) : PointCapCells(a.skill);   // (a point skill: its cap - the game's own pad point is no range of its)
     leapgaze::Ground g = leapgaze::GroundCells(a.eyeH, a.down, range, leap ? leapgaze::kMaxCells : pointcast::kHardCapCells);
     if (a.fixed) g = {true, std::min(a.cells, range)};   // [gameplay] teleport_circle: the circle's distance, held to the range
@@ -334,7 +340,8 @@ bool LeapPointFor(const float from[2], const float game[2], float* px, float* py
                  g.cells, a.gx, a.gy, ok ? *px : game[0], ok ? *py : game[1], ok ? "" : " - REFUSED (the map's edge): the game's own point stays", gameCells,
                  !leap ? "a point skill: held to [gameplay] point_max_cells" : range == gameCells ? "the range" : "not a leap's range: held to 40 cells, the game's leap holds it to its own");
         else LogF("leap by gaze: %s - %s -> %.1f cells out along it (%.2f %.2f), the point (%.1f, %.1f)%s; the game's own point was %.1f cells out (%s), eyes %.1f cells up, the gaze %.0f deg down",
-             a.skill == leapgaze::kLeap ? "Leap" : a.skill == leapgaze::kLeapAttack ? "Leap Attack, no monster at the point" : SkillWord(a.skill),
+             a.skill == leapgaze::kLeap ? "Leap" : a.skill == leapgaze::kLeapAttack ? "Leap Attack, no monster at the point" :
+             a.skill == leapgaze::kCharge ? "Charge ([gameplay] charge_by_gaze), no monster under the gaze" : SkillWord(a.skill),
              a.fixed ? "the arc's circle (teleport_circle)" : g.met ? "the gaze meets the ground" : "the gaze meets no ground within the range", g.cells, a.gx, a.gy, ok ? *px : game[0], ok ? *py : game[1],
              ok ? "" : " - REFUSED (the map's edge): the game's own point stays", gameCells,
              !leap ? "a point skill: held to [gameplay] point_max_cells" : range == gameCells ? "the range" : "not a leap's range: held to 40 cells, the game's leap holds it to its own",

@@ -31,6 +31,7 @@
 #include "effect_preprocessor.hpp"
 #include "fx_native.h"
 #include "fx_build_order.h"   // the size in use built first, the sizes built before after it
+#include "gpu_marks.h"        // each technique and pass named for DRED ([debug] dred_events; nothing without it)
 
 namespace fxnative {
 namespace {
@@ -190,9 +191,11 @@ struct Pass {
     std::vector<Bind> srvs, uavs;
     UINT samplerTable = 0;                // its sampler states' table in Build::samplers (in tables of maxS)
     bool copyAfter = false;               // it draws into the target and a later pass reads COLOR: COLOR copied after it
+    std::wstring mark;                    // "d2rvr fx pass <technique>/<entry point>": its name for DRED (vr/gpu_marks.h)
 };
 struct Technique {
     std::string name;
+    std::wstring mark;                    // "d2rvr fx technique <name>"
     std::vector<Pass> passes;
     bool enabled = false;
 };
@@ -1128,10 +1131,21 @@ bool Runtime::Impl::MakeObjects(Build& b, ID3D12Device* d) {
     for (const reshadefx::technique& ti : m.techniques) {
         Technique t;
         t.name = ti.name;
+        {
+            wchar_t mk[128];
+            gpumark::Widen(L"d2rvr fx technique ", ti.name.c_str(), mk, 128);
+            t.mark = mk;
+        }
         for (const reshadefx::pass& pi : ti.passes) {
             Pass p;
             p.info = pi;
             p.compute = !pi.cs_entry_point.empty();
+            {
+                const std::string what = ti.name + "/" + (p.compute ? pi.cs_entry_point : pi.ps_entry_point);
+                wchar_t mk[160];
+                gpumark::Widen(L"d2rvr fx pass ", what.c_str(), mk, 160);
+                p.mark = mk;
+            }
             p.samplerTable = samplerTables++;
             makeSamplers(pi, p.samplerTable);
             for (const std::string& n : pi.render_target_names) {
@@ -1465,6 +1479,7 @@ UINT Runtime::Impl::RunTechnique(Build& b, Technique& t, ID3D12GraphicsCommandLi
         for (const Pass& p : t.passes) any = any || o.keepPass(p.compute ? p.info.cs_entry_point.c_str() : p.info.ps_entry_point.c_str());
         if (!any) { stats.skipped += (uint32_t)t.passes.size(); return 0; }
     }
+    const gpumark::Scope techMark(l, t.mark.c_str());   // (DRED's texts: which of ours the GPU stopped in - vr/gpu_marks.h; the picture's copies in it too)
     auto to = [&](ID3D12Resource* r, D3D12_RESOURCE_STATES& s, D3D12_RESOURCE_STATES want) {
         if (s == want) return;
         D3D12_RESOURCE_BARRIER br = Tr(r, s, want);
@@ -1494,6 +1509,7 @@ UINT Runtime::Impl::RunTechnique(Build& b, Technique& t, ID3D12GraphicsCommandLi
     UINT drawn = 0;
     for (Pass& p : t.passes) {
         if (o.passLimit > 0 && drawn >= (UINT)o.passLimit) break;
+        const gpumark::Scope passMark(l, p.mark.c_str());
         const bool timed = tsList && tsAt + 3 <= kTsPer;   // its time: the stamps before and after it (room left for the Render's last)
         if (timed) {
             tsSlots[tsFrame % kTsSlots].names.push_back(p.compute ? p.info.cs_entry_point : p.info.ps_entry_point);
@@ -1781,6 +1797,7 @@ bool Runtime::Render(ID3D12GraphicsCommandList* list, ID3D12Resource* bb) {
     bool any = false;
     for (const Technique& t : b.techniques) any = any || t.enabled;
     if (!any && b.uploaded) return false;
+    const gpumark::Scope mark(list, L"d2rvr fx effect");   // (its uploads, techniques and timestamps' resolve inside - vr/gpu_marks.h)
     m_->WriteSemantics(b);
     if (!b.uploaded) m_->Uploads(b, list);
     m_->PictureUploads(list);

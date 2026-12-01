@@ -317,6 +317,14 @@ target_compile_options(melee_direct_client_test PRIVATE /utf-8 /W4 /EHsc /permis
 add_executable(hang_watch_test cleanroom/tests/hang_watch_test.cpp)
 target_include_directories(hang_watch_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/vr)
 target_compile_options(hang_watch_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
+# [debug] first_exceptions (vr/diag/first_exceptions_rule.h): the codes left out, the places a thread / a run, a __try of ours from unwind data, a C++ type
+add_executable(first_exceptions_test cleanroom/tests/first_exceptions_test.cpp)
+target_include_directories(first_exceptions_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/vr)
+target_compile_options(first_exceptions_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
+# ... and its handler for real (vr/diag/first_exceptions.cpp in this process): ours caught left out, a game function's fault, a C++ type, the caps, the file
+add_executable(first_exceptions_live_test tools/first_exceptions_live_test.cpp vr/diag/first_exceptions.cpp)
+target_include_directories(first_exceptions_live_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/vr)
+target_compile_options(first_exceptions_live_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
 # [support] save_backups' rules (vr/diag/save_backups_rule.h): which save files, a good save (not zeroed), when to back up, which old folders go.
 add_executable(save_backups_test tools/save_backups_test.cpp)
 target_include_directories(save_backups_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/vr)
@@ -380,6 +388,7 @@ add_executable(xbow_grip_test cleanroom/tests/xbow_grip_test.cpp)
 target_compile_options(xbow_grip_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
 # [hands] spell_aim_model (vr/spell_aim_model.h): which part of the hero as drawn aims a spell - the staff, wand or orb, the weight model's grip, the fingers, the palm.
 add_executable(spell_aim_model_test cleanroom/tests/spell_aim_model_test.cpp)
+target_include_directories(spell_aim_model_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/shared ${CMAKE_CURRENT_SOURCE_DIR}/vr)   # (blade_shape.h: [hands] spell_aim_weapons)
 target_compile_options(spell_aim_model_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
 # [hands] staff_upright_arm (vr/staff_upright.h): a staff held upright aims along the arm, blended with its own axis as it tilts, pure.
 add_executable(staff_upright_test cleanroom/tests/staff_upright_test.cpp)
@@ -620,14 +629,14 @@ target_include_directories(d2rl-vrcam PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_
 target_sources(d2rl-vrcam PRIVATE vr/grab_move.cpp)   # [weight] grab_moves_unit: a carried or thrown body put by the game's own knockback on the cell under it (vr/grab_move.h)
 target_sources(d2rl-vrcam PRIVATE vr/fall_lib.cpp vr/knock_down.cpp)   # [weight] knock_down: a struck humanoid drawn falling, lying and getting up - the weight library's knock-down (D2rf* exports, shared/d2r_vr_fall.h)
 target_sources(d2rl-vrcam PRIVATE vr/grab_wire.cpp vr/grab_lib.cpp)   # [weight] grab_bodies: an empty hand's grip holds a body - the weight library's grab (d2r_vr_weight.dll 1.4, shared/d2r_vr_grab.h)
-target_sources(d2rl-vrcam PRIVATE vr/props_lib.cpp vr/knock_props.cpp vr/world_contact.cpp vr/wall_collide.cpp vr/unleashed_wall_cells.cpp)   # [weight] knock_props: the weight library's props world (shared/d2r_vr_props.h), the level's props near the hero, the physics thread
+target_sources(d2rl-vrcam PRIVATE vr/props_lib.cpp vr/knock_props.cpp vr/world_contact.cpp vr/wall_collide.cpp vr/unleashed_wall_cells.cpp vr/flat_lob_cells.cpp)   # [weight] knock_props: the weight library's props world (shared/d2r_vr_props.h), the level's props near the hero, the physics thread
 target_sources(d2rl-vrcam PRIVATE vr/api_layers_lib.cpp)   # [openxr] block_foreign_layers: other programs' implicit OpenXR layers off in this process (shared/api_layers.h)
 target_sources(d2rl-vrcam PRIVATE vr/frame_gen_lib.cpp)   # [openxr] frame_generation: OFXR Bridge for this process only (shared/frame_gen.h)
 target_sources(d2rl-vrcam PRIVATE vr/grip_lib.cpp)      # [weight] grip_model 1: the grip library d2r_vr_grip.dll, when it is beside the plugin (shared/d2r_vr_grip.h)
 target_sources(d2rl-vrcam PRIVATE vr/app_thread.cpp)   # the network SDK's client calls on the game's app thread (vr/app_thread_pump.h; app_thread_pump_test)
 target_sources(d2rl-vrcam PRIVATE vr/pose_share_wire.cpp)
 # vr/vrcam.cpp in modules (docs/plan_modules.md): M1 the observers
-target_sources(d2rl-vrcam PRIVATE vr/diag/flog.cpp vr/diag/budget_asks.cpp vr/diag/pair_probes.cpp vr/diag/crash.cpp vr/diag/session_logs.cpp vr/diag/crash_watch.cpp vr/diag/rtss_watch.cpp vr/diag/mod_data_watch.cpp)
+target_sources(d2rl-vrcam PRIVATE vr/diag/flog.cpp vr/diag/budget_asks.cpp vr/diag/pair_probes.cpp vr/diag/crash.cpp vr/diag/first_exceptions.cpp vr/diag/session_logs.cpp vr/diag/crash_watch.cpp vr/diag/rtss_watch.cpp vr/diag/mod_data_watch.cpp)
 target_sources(d2rl-vrcam PRIVATE vr/config/settings.cpp vr/config/load_settings.cpp vr/config/reconcile.cpp)   # M2 the settings, the game's Settings.json
 target_sources(d2rl-vrcam PRIVATE vr/plugin/reshade_load.cpp)   # M3 ReShade's loading
 target_sources(d2rl-vrcam PRIVATE vr/strike_stats_wire.cpp)   # [stats] strike_stats: the touch's blows per hero and weapon, Saved Games\...\D2R VR Stats\strike_stats.txt
@@ -2786,6 +2795,9 @@ target_compile_options(bow_hand_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
 # [bow] arrow_flight_flat (vr/flat_arrow.h): the shot's line a flat click notes for the drawn arrow: flat_arrow_test
 add_executable(flat_arrow_test cleanroom/tests/flat_arrow_test.cpp)
 target_compile_options(flat_arrow_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
+# [input] flat_potion_arc (vr/flat_lob.h): a throwing potion in flat F2 / F3 aimed with VR's arc and circle, stopped by a monster on the way: flat_lob_test
+add_executable(flat_lob_test cleanroom/tests/flat_lob_test.cpp)
+target_compile_options(flat_lob_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
 # [input] flat_shot_at_crosshair (vr/flat_shot.h): which flat clicks lose the hovered unit and go to the crosshair: flat_shot_test
 add_executable(flat_shot_test cleanroom/tests/flat_shot_test.cpp)
 target_compile_options(flat_shot_test PRIVATE /utf-8 /W4 /EHsc /permissive-)

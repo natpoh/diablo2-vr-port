@@ -14,6 +14,7 @@
 #include <cstring>
 
 #include "gpu_fault.h"
+#include "gpu_marks.h"
 
 // The numbers below are D3D12's own; if the SDK's header disagrees, this stops here instead of naming things wrongly in a report.
 static_assert(D3D12_AUTO_BREADCRUMB_OP_PRESENT == 17, "D3D12_AUTO_BREADCRUMB_OP numbering");
@@ -441,7 +442,8 @@ void EnableDredEvents(bool on) {
         s->SetBreadcrumbContextEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
         s->Release();
         g_eventsAsked.store(true);
-        if (g_log) g_log("vrcam: gpu fault - DRED's event names on ([debug] dred_events): a lost device's report names the events open where each list stopped");
+        gpumark::g_on.store(true);   // our own passes named too (vr/gpu_marks.h): the depth copy, the effect's passes, the dome bake, the fog step, the replay's copies
+        if (g_log) g_log("vrcam: gpu fault - DRED's event names on ([debug] dred_events): a lost device's report names the events open where each list stopped (our own passes too: \"d2rvr ...\")");
     } else if (g_log) {
         char b[200];
         snprintf(b, sizeof b, "vrcam: gpu fault - DRED's event names not available (0x%08lX - a Windows older than 10 2004?): the report names the commands only",

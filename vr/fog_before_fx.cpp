@@ -25,6 +25,7 @@
 #include "render_bench.h"   // the hair / foliage pipelines by their pixel shader (the bench's stages)
 #include "fog_in_frame_math.h"    // IsResolve: the game's ps_transparent_resolve by its size and hash
 #include "native_d3d12.h"
+#include "gpu_marks.h"            // [debug] dred_events: our step in the game's list named for DRED
 #include "pso_stream.h"           // the effects' pipelines made from a stream
 #include "../shared/unleashed_fog.h"   // [fog] ease_in: UnleashedFogEase (MPL 2.0, D2R VR Unleashed), put in front of our shader
 
@@ -1648,6 +1649,7 @@ void Insert(ID3D12GraphicsCommandList* cl, List& l) {
     p = g_params;
     ReleaseSRWLockShared(&g_paramLock);
     if (!p.on) return;
+    const gpumark::Scope mark(cl, L"d2rvr fog before fx step");   // (in the game's own list, before its resolve: a hang in ours named so - vr/gpu_marks.h)
     ID3D12Resource* scene = l.scene;
     ID3D12Resource* depth = l.ds;
     if (!depth) { Why(1, "the resolve's draw has no depth-stencil bound: its draw goes on alone"); return; }

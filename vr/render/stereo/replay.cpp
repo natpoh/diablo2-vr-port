@@ -8,6 +8,7 @@
 #include "replay_list_gen.h"   // [stereo] replay_reset_guard: no replay of a list the game reset since it submitted it
 #include "replay_alloc_guard.h"   // [stereo] replay_alloc_guard: no reset of the game's allocators under our replay of their lists
 #include "../../replay_hang_fallback.h"   // [stereo] replay_hang_fallback: two passes the session after a hang in one pass
+#include "../../gpu_marks.h"   // [debug] dred_events: the replay's own lists named for DRED
 #include "../../fence_gate.h"   // [stereo] replay_fence_gate: the game sees a frame's fences pass only once our replay of it is done
 
 using namespace D2RL;
@@ -88,6 +89,7 @@ constexpr int kAllocs = 64;   // (64 since [stereo] replay_fresh_slots: a refres
 ID3D12CommandAllocator* g_alloc[kAllocs] = {};
 Pt g_allocDone[kAllocs] = {};
 int g_allocAt = 0, g_openAlloc = 0;
+bool g_openMarked = false;   // Open() began its pass event (vr/gpu_marks.h): Submit ends it
 ID3D12GraphicsCommandList* g_list = nullptr;
 ID3D12Resource* g_leftImg = nullptr;   // the left eye's picture, out of the back buffer
 // One present a pair ([stereo] replay_fx, on): at the hold the left eye's effects run on its
@@ -838,7 +840,7 @@ bool DrawOverlaysNative(ID3D12Device* dev, ID3D12CommandQueue* q, ID3D12Resource
     if (g_benchBare.load(std::memory_order_relaxed)) return false;   // ([render] bench_bare: no overlays of ours)
     const reshade::api::effect_technique tech = g_ovTech[backBuffer ? 0 : 1][eye & 1];
     if (!g_nativeFx || !dev || !q || !target || !tech.handle) return false;
-    ID3D12GraphicsCommandList* l = natived3d::OpenList(dev);
+    ID3D12GraphicsCommandList* l = natived3d::OpenList(dev, backBuffer ? L"d2rvr overlays (picture)" : L"d2rvr overlays (apart)");
     if (!l) return false;
     const bool drew = g_nativeFx->RenderTechnique(tech, l, target, backBuffer);
     natived3d::Submit(q);
@@ -1022,9 +1024,14 @@ ID3D12GraphicsCommandList* Open() {
     g_alloc[a]->Reset();
     g_list->Reset(g_alloc[a], nullptr);
     g_openAlloc = a;
+    wchar_t mk[96];   // ([debug] dred_events: named by what opened it - "d2rvr replay slots: refreshed"...; vr/gpu_marks.h)
+    gpumark::Widen(L"d2rvr replay ", g_why ? g_why : "list", mk, 96);
+    g_openMarked = gpumark::Begin(g_list, mk);
     return g_list;
 }
 void Submit(ID3D12CommandQueue* q) {
+    gpumark::End(g_list, g_openMarked);
+    g_openMarked = false;
     g_list->Close();
     ID3D12CommandList* l = g_list;
     const bool was = t_ours;
@@ -1090,11 +1097,13 @@ void Copy(ID3D12Resource* dst, D3D12_RESOURCE_STATES dstState, ID3D12Resource* s
     WaitForAlloc(g_allocDone[a]);
     g_alloc[a]->Reset();
     g_list->Reset(g_alloc[a], nullptr);
+    const bool marked = gpumark::Begin(g_list, L"d2rvr replay picture copy");   // ([debug] dred_events - vr/gpu_marks.h)
     D3D12_RESOURCE_BARRIER b[2] = {Tr(src, srcState, D3D12_RESOURCE_STATE_COPY_SOURCE), Tr(dst, dstState, D3D12_RESOURCE_STATE_COPY_DEST)};
     g_list->ResourceBarrier(2, b);
     g_list->CopyResource(dst, src);
     D3D12_RESOURCE_BARRIER c[2] = {Tr(src, D3D12_RESOURCE_STATE_COPY_SOURCE, srcState), Tr(dst, D3D12_RESOURCE_STATE_COPY_DEST, dstState)};
     g_list->ResourceBarrier(2, c);
+    gpumark::End(g_list, marked);
     g_list->Close();
     ID3D12CommandList* l = g_list;
     const bool was = t_ours;

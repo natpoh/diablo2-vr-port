@@ -165,7 +165,9 @@ Stats TakeStats();
 // Our own list on the game's queue: an open list (nullptr: no allocator free within 100 ms, or none could be made), then Submit closes it and
 // runs it on q. One thread at a time (the present's). What it records does not reach the sinks. Ours() stays true through Submit's
 // ExecuteCommandLists, so a look at the queue's submissions ([stereo] native_replay's capture) can leave ours out.
-ID3D12GraphicsCommandList* OpenList(ID3D12Device* dev);
+// `pass`: what this opening records ("d2rvr depth copy"...) - with DRED's texts on ([debug] dred_events, vr/gpu_marks.h) the list's commands sit
+// inside an event of that name (Submit ends it), so a GPU hang's report names which of ours it was; nullptr / DRED's texts off: no event.
+ID3D12GraphicsCommandList* OpenList(ID3D12Device* dev, const wchar_t* pass = nullptr);
 void Submit(ID3D12CommandQueue* q);
 
 // The game's queue (its swap chain's), nullptr before it: no reference of ours, used while the game holds it

@@ -1314,6 +1314,16 @@ or orb *Wand or orb aim point* (20 cells), bare hands *Bare hands aim point* (5)
 (Weapon Adjust > Staff: aim point and correction; below 3 = the game's own point).
 Debug > Aim rays > *Spell's ray* shows where it goes, live: green from the model,
 orange the old line, to the floor (a full ball) or 8 m out (a ring).
+*Aim spells along a melee weapon too* (Auto-target, under the tick above,
+`[hands] spell_aim_weapons`; off; VR first person F4): a sword, axe, mace, club,
+scepter, dagger or claw - and a two-handed sword, axe, maul, spear or pole-arm -
+aims spells the way a wand does: from the grip along the drawn blade toward its
+point (the line hit by touch's capsule lies on; a dagger's point is the model's
+own side; with the weapon's weight on, as your grip holds it, and with both hands
+on it, between them). Its spell's point goes as far out as a wand's (*Wand or orb
+aim point*). A shield never aims; a bow, crossbow, javelin or throwing weapon keeps
+its own line. Only where the game's own spell is aimed - the touch, Direct hit and
+every blow are unchanged. Off: the weapon's hand aims by its fingers, as before.
 *A staff held upright aims along the arm* (Auto-target, under the tick above,
 `[hands] staff_upright_arm`; off; VR first person F4): a spell lands on a point on the
 ground, so only the line's heading counts, and a staff held upright has almost none - a

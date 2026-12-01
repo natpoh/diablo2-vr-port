@@ -549,7 +549,7 @@ void BindNative(ID3D12Device* dev, ID3D12CommandQueue* q, uint32_t w, uint32_t h
              bd.Height, (unsigned)tl, (unsigned)g_nSrv, w, h);
     }
     if (replay::SkipWhileStuck("own depth's copy (no ReShade)")) return;
-    ID3D12GraphicsCommandList* l = natived3d::OpenList(dev);
+    ID3D12GraphicsCommandList* l = natived3d::OpenList(dev, L"d2rvr depth copy");
     if (!l) return tell(3, "vrcam: own depth (no ReShade) - our list on the game's queue was not free: no copy this frame");
     const D3D12_RESOURCE_STATES from = (D3D12_RESOURCE_STATES)best.state;   // (0: as the game's depth-write - nativedepth::RecordCopy)
     nativedepth::RecordCopy(l, (ID3D12Resource*)best.res, from, g_nCopy);

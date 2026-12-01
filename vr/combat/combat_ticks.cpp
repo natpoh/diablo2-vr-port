@@ -413,7 +413,8 @@ void MeleeTouchTick() {
         // string is drawn, a shot is under way or the attack is aimed by the hand (a crossbow)
         const bool bowWant = bowpitchwire::On() && BowInHand() && inWorld && viewgate::F4();
         // [gameplay] leap_by_gaze: and for a Barbarian (F4), whose Leap Attack goes at the monster the gaze is on
-        const bool leapWant = g_set.leapByGaze.load() && skel::HeroClass() == 4 && viewgate::F4();
+        // [gameplay] charge_by_gaze: and for a Paladin (F4), whose Charge goes at the monster the gaze is on
+        const bool leapWant = ((g_set.leapByGaze.load() && skel::HeroClass() == 4) || (g_set.chargeByGaze.load() && skel::HeroClass() == 3)) && viewgate::F4();
         // [input] vr_body_pick_hand: and for the monster the aiming hand points at (F4)
         const bool pickWant = meleetouch::PickWanted() && viewgate::F4();
         const bool want = ((meleetouch::ThrowWanted() && ThrownInHand()) || bowWant || leapWant || pickWant) && inWorld;

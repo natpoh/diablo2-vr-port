@@ -4,6 +4,9 @@
 #include "../client_verdict.h"  // a monster's owner field ([input] flat_shot_at_crosshair)
 #include "../flat_arrow.h"      // [bow] arrow_flight_flat
 #include "../flat_shot.h"       // [input] flat_shot_at_crosshair
+#include "../flat_lob.h"        // [input] flat_potion_arc
+#include "../flat_lob_cells.h"  // [input] flat_potion_walls
+#include "../potion_hide.h"     // [input] flat_potion_bottle: the game's own potion hidden while ours flies
 #include "../shot_release.h"    // the shot at release: the hero's arrow turned at the server's create
 
 using namespace D2RL;
@@ -128,6 +131,11 @@ void FlatBodyScan() {
         if (!unitscan::Place(read, u, &c.x, &c.z)) return true;
         c.cls = unitscan::Field32(u, unitscan::kOffClass);
         c.id = unitscan::Field32(u, unitscan::kOffId);
+        if (g_set.flatPotionArc.load()) {   // a hireling's or a summon's owner (client_verdict.h's fields): [input] flat_potion_arc's potion flies past it
+            uint64_t data = 0;
+            uint32_t owner = clientverdict::kNoOwner;
+            if (readv(at + clientverdict::kMonsterData, data) && readv((uintptr_t)data + clientverdict::kOwnerId, owner)) c.owned = owner != clientverdict::kNoOwner;
+        }
         const uint8_t bank = u.b[unitscan::kOffBank];
         RowMemo& m = rows[(c.cls * 3u + bank) & 511u];
         const uint32_t key = (uint32_t)bank << 16 | (c.cls & 0xFFFF);
@@ -719,6 +727,193 @@ bool RangedInHand();   // (below, by the map click)
 // point goes this far out along the ray's own heading instead (the shot click puts it flatarrow::kFarCells out again)
 constexpr float kSkyCells = 20.0f;
 
+// [input] flat_potion_arc (vr/flat_lob.h): a throwing potion in the weapon hand in flat F2 / F3 with mouse look - VR's arc and circle, worked out from the
+// crosshair's ray at the game's mouse point (its thread, every frame while it is wanted), drawn by the effect (FlatLobShown) and given to the shot click
+// (FlatLobAim) as the throw's point. A hostile monster on the way, or under the crosshair, takes it.
+bool PotionInHand() { return gamestate::HandIsThrowPotion((int)gamestate::WeaponHand()); }
+bool FlatLobWanted() {
+    return g_set.flatPotionArc.load() && FlatRules() && g_enabled.load() && KeyMoveMode() && ShooterActive() && !gamestate::MenuOpen() &&
+           !g_portalForce.load() && PotionInHand();
+}
+struct LobSeen {
+    flatlob::Aim aim;
+    pointcast::Element element = pointcast::Element::None;
+    ULONGLONG at = 0;
+};
+SRWLOCK g_lobLock = SRWLOCK_INIT;
+LobSeen g_lob;
+constexpr ULONGLONG kLobFreshMs = 250;   // older than this: no arc (the mouse code stopped asking - a panel, another view), no point for the click
+
+void FlatLobTick(const float o[3], const float d[3], bool floorOk, const float floor[3]) {
+    static ULONGLONG last = 0;
+    const ULONGLONG now = GetTickCount64();
+    if (now - last < 10) return;   // (the game's mouse code asks for its point more than once a frame)
+    last = now;
+    flatlob::In in;
+    in.third = ThirdPerson();
+    for (int i = 0; i < 3; ++i) { in.o[i] = o[i]; in.d[i] = d[i]; in.floorAt[i] = floor[i]; }
+    in.floor = floorOk;
+    AcquireSRWLockShared(&g_lookLock);
+    memcpy(in.feet, g_lookAt, sizeof in.feet);
+    ReleaseSRWLockShared(&g_lookLock);
+    // world units a metre: the first-person eye's height over the player's (as FlatShotLine)
+    in.upm = std::max(1.0f, ThirdPerson() ? g_set.height.load() : ViewHeight()) / UserEyeHeightM();
+    in.maxCells = g_set.flatPotionMaxCells.load();
+    in.aimEnemy = g_set.flatPotionAimEnemy.load();
+    flatbody::Cap caps[flatbody::kBodyCap + flatbody::kObjCap];
+    AcquireSRWLockExclusive(&g_flatBodiesLock);
+    FlatBodyScan();
+    const int n = std::clamp(g_flatBodies.n, 0, (int)(sizeof caps / sizeof caps[0]));
+    memcpy(caps, g_flatBodies.c, sizeof caps[0] * (size_t)n);
+    ReleaseSRWLockExclusive(&g_flatBodiesLock);
+    in.caps = caps;
+    in.n = n;
+    // [input] flat_potion_walls: the game's collision cells under the arc, as last answered; those not known (or old) are asked for after
+    struct CellAsk {
+        lobcells::Ask ask;
+        uint64_t now = 0;
+        static lobcells::Kind Of(void* c, int x, int z) {
+            CellAsk* k = static_cast<CellAsk*>(c);
+            bool again = false;
+            const lobcells::Kind kind = lobcells::At(x, z, k->now, &again);
+            if (again) k->ask.Add(x, z);
+            return kind;
+        }
+    } cells;
+    cells.now = now;
+    uint32_t heroId = 0;
+    const bool heroKnown = GestureHeroId(&heroId);
+    if (lobcells::On()) {
+        static uint32_t told = 0;
+        if (heroKnown && heroId != told) { told = heroId; lobcells::SetHero(heroId); }
+        in.cell = &CellAsk::Of;
+        in.cellCtx = &cells;
+    }
+    if (g_set.flatPotionBottle.load()) potionhide::Install();   // [input] flat_potion_bottle: the renderer's two hooks (cheap once in)
+    LobSeen s;
+    s.aim = flatlob::Make(in);
+    if (cells.ask.n) lobcells::Want(cells.ask, now);
+    s.element = flatlob::ElementOfCode(gamestate::HandCode((int)gamestate::WeaponHand()));
+    s.at = s.aim.ok ? now : 0;
+    AcquireSRWLockExclusive(&g_lobLock);
+    g_lob = s;
+    ReleaseSRWLockExclusive(&g_lobLock);
+    static bool told = false;
+    if (!told && s.aim.ok) {
+        told = true;
+        LogF("vrcam: flat: a throwing potion in hand - aimed with the arc and circle, %s: %.1f cells out ([input] flat_potion_arc, cap %.0f cells)",
+             flatlob::HowName(s.aim.how), s.aim.cells, flatlob::ClampMaxCells(in.maxCells));
+    }
+}
+
+// The aim worked out within maxAgeMs while it is still wanted: the shot click's point.
+bool FlatLobAim(flatlob::Aim* out, ULONGLONG maxAgeMs = kLobFreshMs) {
+    AcquireSRWLockShared(&g_lobLock);
+    const LobSeen s = g_lob;
+    ReleaseSRWLockShared(&g_lobLock);
+    if (!s.at || GetTickCount64() - s.at > maxAgeMs || !s.aim.ok) return false;
+    *out = s.aim;
+    return true;
+}
+
+// [input] flat_potion_bottle: the potions thrown, each flying its arc from the moment the game made its missile (potion_hide's born observer) for as long as that
+// missile lives - a glass bottle of the effect's capsules (FlatLobBottles), the game's own potion hidden meanwhile (potionhide::ArmFlat).
+struct LobFlight {
+    flatlob::Curve curve;
+    float upTo = 0.0f;
+    double flightS = 0.0;
+    ULONGLONG pressAt = 0, bornAt = 0;
+    uint32_t unit = 0;
+    pointcast::Element element = pointcast::Element::None;
+};
+constexpr int kFlights = 6;
+constexpr ULONGLONG kBornWithinMs = 2500;   // a throw whose missile was not made in this long is no throw (the game refused it, or it is not seen)
+SRWLOCK g_flightLock = SRWLOCK_INIT;
+LobFlight g_flights[kFlights];
+
+void NoteLobThrow(const flatlob::Aim& a, pointcast::Element e, int tx, int tz) {
+    LobFlight f;
+    f.curve = a.curve;
+    f.upTo = a.upTo;
+    f.flightS = flatlob::GameFlightS(a.heroX, a.heroZ, (float)tx, (float)tz);
+    f.pressAt = GetTickCount64();
+    f.element = e;
+    AcquireSRWLockExclusive(&g_flightLock);
+    int slot = 0;
+    for (int i = 0; i < kFlights; ++i)
+        if (g_flights[i].pressAt < g_flights[slot].pressAt) slot = i;
+    g_flights[slot] = f;
+    ReleaseSRWLockExclusive(&g_flightLock);
+    potionhide::ArmFlat(f.pressAt, f.flightS);
+}
+
+// The renderer's thread (potion_hide's visual-init look): the hero's potion missile is made - the oldest throw waiting for one flies from now.
+void OnPotionBorn(uint32_t unit, uint64_t now) {
+    AcquireSRWLockExclusive(&g_flightLock);
+    int pick = -1;
+    for (int i = 0; i < kFlights; ++i) {
+        const LobFlight& f = g_flights[i];
+        if (!f.pressAt || f.bornAt || now < f.pressAt || now - f.pressAt > kBornWithinMs) continue;
+        if (pick < 0 || f.pressAt < g_flights[pick].pressAt) pick = i;
+    }
+    ULONGLONG after = 0;
+    double flightS = 0.0;
+    if (pick >= 0) {
+        g_flights[pick].bornAt = now;
+        g_flights[pick].unit = unit;
+        after = now - g_flights[pick].pressAt;
+        flightS = g_flights[pick].flightS;
+    }
+    ReleaseSRWLockExclusive(&g_flightLock);
+    static std::atomic<int> told{0};
+    if (pick >= 0 && told.fetch_add(1) < 3)
+        LogF("vrcam: flat potion: the game's potion missile #%u is made %u ms after the press - our bottle flies the arc for %.2f s ([input] flat_potion_bottle)", unit,
+             (unsigned)after, flightS);
+}
+
+bool FlatBottleGate() { return FlatRules() && g_enabled.load() && g_set.flatPotionBottle.load(); }   // potion_hide's flat views
+
+// The render thread: the bottles in flight now - two capsules each (world units: a, b, radius) and the potion's colour; how many bottles written (up to maxBottles).
+int FlatLobBottles(float (*a)[3], float (*b)[3], float* radius, pointcast::Element* element, int maxBottles) {
+    if (!g_set.flatPotionBottle.load() || maxBottles <= 0) return 0;
+    const ULONGLONG now = GetTickCount64();
+    const float upm = std::max(1.0f, ThirdPerson() ? g_set.height.load() : ViewHeight()) / UserEyeHeightM();
+    int n = 0;
+    AcquireSRWLockShared(&g_flightLock);
+    for (int i = 0; i < kFlights && n < maxBottles; ++i) {
+        const LobFlight& f = g_flights[i];
+        if (!f.bornAt || now < f.bornAt) continue;
+        const double t = (double)(now - f.bornAt) * 0.001;
+        pointcast::V3 pos, dir;
+        if (!flatlob::FlightAt(f.curve, f.upTo, t, f.flightS, &pos, &dir)) continue;
+        pointcast::V3 pa[2], pb[2];
+        float r[2];
+        flatlob::Bottle(pos, dir, t, upm, pa, pb, r);
+        for (int k = 0; k < 2; ++k) {
+            a[n * 2 + k][0] = pa[k].x; a[n * 2 + k][1] = pa[k].y; a[n * 2 + k][2] = pa[k].z;
+            b[n * 2 + k][0] = pb[k].x; b[n * 2 + k][1] = pb[k].y; b[n * 2 + k][2] = pb[k].z;
+            radius[n * 2 + k] = r[k];
+        }
+        element[n] = f.element;
+        ++n;
+    }
+    ReleaseSRWLockShared(&g_flightLock);
+    return n;
+}
+
+// The render thread: the arc and circle to draw now (world units), the circle's middle and the colour (the potion's element: gas green, oil orange).
+bool FlatLobShown(pointcast::Arc* arc, float ring[3], float rgb[3]) {
+    if (!g_set.flatPotionArc.load()) return false;
+    AcquireSRWLockShared(&g_lobLock);
+    const LobSeen s = g_lob;
+    ReleaseSRWLockShared(&g_lobLock);
+    if (!s.at || GetTickCount64() - s.at > kLobFreshMs || !s.aim.ok || !s.aim.arc.ok) return false;
+    *arc = s.aim.arc;
+    for (int i = 0; i < 3; ++i) ring[i] = s.aim.ring[i];
+    pointcast::ElementRgb(s.element, rgb);
+    return true;
+}
+
 bool HookMouseGround(void* mgr, float* x, float* y, uint64_t pixel) {
     const bool gameOk = OrigMouseGround(mgr, x, y, pixel);
     if (g_set.flatWalkEnter.load() && FlatRules()) WalkEnterGameTick();   // [input] flat_walk_enter: the game's reach / line test for the target offered (its thread)
@@ -749,7 +944,8 @@ bool HookMouseGround(void* mgr, float* x, float* y, uint64_t pixel) {
     const bool shotAim = g_set.flatShotAtCrosshair.load() && KeyMoveMode() && ShooterActive() && !gamestate::MenuOpen() && RangedInHand();
     const bool keep = arrow || shotAim;
     const bool items = FlatItemsWanted();   // [input] flat_pickup_key_on / flat_item_hitbox: the items the crosshair and the key would take
-    if (!x || !y || !mgr || !(apply || bodyPick || keep || items || g_set.flatPickLog.load()) || !FlatRules() || !g_enabled.load()) return gameOk;
+    const bool lob = FlatLobWanted();       // [input] flat_potion_arc: a throwing potion's arc and circle from the crosshair's ray
+    if (!x || !y || !mgr || !(apply || bodyPick || keep || items || lob || g_set.flatPickLog.load()) || !FlatRules() || !g_enabled.load()) return gameOk;
     uint64_t filter = 0;
     float floor[3] = {NAN, NAN, NAN};
     const bool floorOk = FloorFilter(&filter) && MouseRayHit(mgr, &filter, pixel, 0, floor);
@@ -759,12 +955,13 @@ bool HookMouseGround(void* mgr, float* x, float* y, uint64_t pixel) {
     float px[2], o[3] = {}, d[3] = {};
     memcpy(px, &pixel, sizeof px);
     CrossSeen cross;   // [bow] arrow_flight_flat
-    if ((bodyPick || keep || items) && d2rcam::PickRay(px[0], px[1], o, d)) {
+    if ((bodyPick || keep || items || lob) && d2rcam::PickRay(px[0], px[1], o, d)) {
         cross.ok = true;
         cross.floor = floorOk;
         cross.at = GetTickCount64();
         for (int i = 0; i < 3; ++i) { cross.o[i] = o[i]; cross.d[i] = d[i]; cross.floorAt[i] = floor[i]; }
     }
+    if (lob && cross.ok) FlatLobTick(o, d, floorOk, floor);   // [input] flat_potion_arc (only the arc and the click's point: the game's mouse point stays)
     if (bodyPick && cross.ok) {   // [input] flat_body_pick: a body or an object met before the ground - the cell its body stands for goes to the game
         {
             const float tFloor = floorOk ? (floor[0] - o[0]) * d[0] + (floor[1] - o[1]) * d[1] + (floor[2] - o[2]) * d[2] : INFINITY;
@@ -1156,10 +1353,14 @@ uint64_t HookMapClick(void* unit, int type, int x, int y, uint64_t flags) {
         }
         return bareKnown == 1;
     };
+    // [input] flat_potion_arc (vr/flat_lob.h): a throwing potion in hand, its arc and circle up - the throw goes to the circle's cell (below), and a hostile
+    // monster under the crosshair is no target of the game's own: the circle has already decided (that monster when it is within the cap, else the lob)
+    flatlob::Aim lobAim;
+    const bool lobOk = unit && mouseType && FlatLobWanted() && FlatLobAim(&lobAim);
     // [input] flat_shot_at_crosshair: a hostile monster hovered with a ranged weapon in hand - the click as on bare ground, Stand Still, the hover hidden from it
     bool noHover = false;
     // (not on the click of an item of ours: [input] flat_pickup_key_on / flat_item_hitbox answer its lookup with the item - it stays a pick-up)
-    if (unit && mouseType && FlatRules() && g_set.flatShotAtCrosshair.load() && g_enabled.load() &&
+    if (unit && mouseType && FlatRules() && (g_set.flatShotAtCrosshair.load() || lobOk) && g_enabled.load() &&
         !(ClickLookupHooked() && FlatItemClickAnswer(0))) {
         flatshot::ClickIn in;
         in.flat = true;
@@ -1171,6 +1372,9 @@ uint64_t HookMapClick(void* unit, int type, int x, int y, uint64_t flags) {
         if (in.shooter && in.ranged && !in.portal && !in.menu) {
             const int idx = ((ClientIndexFn)d2rsig::Addr(RVA_CLIENT_INDEX))(unit);
             void* hover = idx >= 0 && idx < 8 ? ((HoverUnitFn)d2rsig::Addr(RVA_HOVER_UNIT))(idx) : nullptr;
+            // [input] flat_potion_arc: the body the crosshair's ray meets (flat_body_target's answer to the click's lookup) counts as the hover - a hostile one
+            // takes the circle's point too, an NPC, a hireling or an object keeps the game's click
+            if (!hover && lobOk && ClickLookupHooked()) hover = reinterpret_cast<void*>(FlatClickTarget(0));
             HoverFacts(unit, hover, &in);
             bareKnown = hover ? 0 : 1;
         }
@@ -1183,7 +1387,8 @@ uint64_t HookMapClick(void* unit, int type, int x, int y, uint64_t flags) {
                 static ULONGLONG told = 0;
                 if (const ULONGLONG now = GetTickCount64(); now - told >= 2000) {
                     told = now;
-                    LogF("vrcam: flat click type %d on a hostile monster - a shot at the crosshair, not at the unit ([input] flat_shot_at_crosshair)", type);
+                    LogF("vrcam: flat click type %d on a hostile monster - a shot at the crosshair, not at the unit ([input] %s)", type,
+                         lobOk ? "flat_potion_arc: the circle's point" : "flat_shot_at_crosshair");
                 }
             } else {
                 static bool told = false;
@@ -1218,9 +1423,33 @@ uint64_t HookMapClick(void* unit, int type, int x, int y, uint64_t flags) {
     flatarrow::Line line;
     flatarrow::LineIn lineIn;
     const bool lineOk = rangedShot && FlatShotLine(&line, &lineIn);
+    // [input] flat_potion_arc: a throwing potion goes to its circle's cell - the lob's landing, the ground under the crosshair held to the cap, or the hostile
+    // monster on the way or under the crosshair - never the bow's kFarCells (it explodes AT its point: 40 cells was past the edge of the picture every time)
+    const bool lobShot = rangedShot && lobOk;
+    if (lobShot) {
+        const int nx = (int)lroundf(lobAim.cellX), ny = (int)lroundf(lobAim.cellZ);
+        static ULONGLONG told = 0;
+        if (const ULONGLONG now = GetTickCount64(); now - told >= 2000) {
+            told = now;
+            LogF("vrcam: flat potion: the point %d, %d -> %d, %d (%.1f cells out, %s%s; [input] flat_potion_arc)", x, y, nx, ny, lobAim.cells,
+                 flatlob::HowName(lobAim.how), lobAim.arc.capped ? ", held to the cap" : "");
+        }
+        x = nx;
+        y = ny;
+        // [input] flat_potion_bottle: the click that starts the throw (a held button's clicks in the middle of it start nothing) - its arc for the bottle
+        uint32_t mode = 0;
+        if (g_set.flatPotionBottle.load() && !(GestureHeroMode(&mode) && bowlatency::IsActionMode((int)mode))) {
+            potionhide::SetBornObserver(&OnPotionBorn);
+            potionhide::SetFlatGate(&FlatBottleGate);
+            AcquireSRWLockShared(&g_lobLock);
+            const pointcast::Element e = g_lob.element;
+            ReleaseSRWLockShared(&g_lobLock);
+            NoteLobThrow(lobAim, e, nx, ny);
+        }
+    }
     // [input] flat_shot_at_crosshair: the point goes flatarrow::kFarCells out along the crosshair's heading (the hero's cell to where it met a body or the
     // floor, else the ray's own) - not the middle of a body's cell (an aim at the monster), and far enough that whole cells are no staircase of headings
-    if (lineOk && g_set.flatShotAtCrosshair.load()) {
+    if (lineOk && !lobShot && g_set.flatShotAtCrosshair.load()) {
         float hx, hz, fx, fz;
         if (flatarrow::HeroCell(lineIn.feet, &hx, &hz) && aimpoint::Point(hx, hz, cosf(line.theta), sinf(line.theta), flatarrow::kFarCells, &fx, &fz)) {
             const int nx = (int)lroundf(fx), ny = (int)lroundf(fz);

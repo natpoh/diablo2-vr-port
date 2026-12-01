@@ -168,17 +168,33 @@ bool SpellModelWanted() {
     return g_set.spellAimModel.load() && viewgate::F4() && FullBody() && ArmsMode() == 2 && !BowInHand() && !ThrownInHand();
 }
 bool CasterInHand() { const uint32_t t = gamestate::WeaponType(); return t == D2RVR_TYPE_STAFF || t == D2RVR_TYPE_WAND || t == D2RVR_TYPE_ORB; }
+// What in hand aims along its own axis now: a staff, wand or orb; with [hands] spell_aim_weapons a melee weapon too (vr/spell_aim_model.h AxisKind).
+spellmodel::Axis AxisInHand() { return spellmodel::AxisKind(gamestate::WeaponType(), g_set.spellAimWeapons.load()); }
+// How far out a spell's point goes for what is in hand (spellmodel::HoldFor): a staff, a wand or orb (or a melee weapon aimed as one), bare hands.
+spellmodel::Hold SpellHold() { return spellmodel::HoldFor(gamestate::WeaponType(), g_set.spellAimWeapons.load()); }
 // The aim from the hero as drawn (vr/spell_aim_model.h), in the head's turn-only frame (origin from the eye, metres; dir unit); src None: the old aim.
 // A staff, wand or orb: the skeleton hook's weapon bone - unless [weight] has the weapon: then the shaft as the carrying hand grips it (the drawn one
 // lags and sags; lying or let go, no weapon aims), as vr/aim_source.h says. Else the aiming hand (AimHand) as drawn; with the weapon, the hand that holds it.
+// [hands] spell_aim_weapons: a melee weapon the same way - drawn, its bone along the blade toward the point as hit by touch's capsule lies (the bone's Y,
+// or a claw's Z; a dagger's point at -Y: spellmodel::PointSide / BladeDir); [weight] carrying it, its shaft as the grip holds it (the same line and point).
 spellmodel::Out SpellModelAim() {
     spellmodel::In in;
-    in.caster = CasterInHand();
+    const spellmodel::Axis axis = AxisInHand();
+    in.caster = axis != spellmodel::Axis::None;
+    in.melee = axis == spellmodel::Axis::Melee;
     skel::CastPose cp;
     skel::CastPoseNow(&cp);
     int hand = AimHand();
+    // [hands] spell_aim_weapons: the melee weapon's point side and axis (the weapon's own slot - a shield in the other hand never aims)
+    bladeshape::Shape blade;
+    if (in.melee) {
+        const int slot = cp.weapon ? (cp.weaponSide & 1) : (int)(gamestate::WeaponHand() & 1u);
+        const uint32_t kind = gamestate::HandKind(slot);
+        blade = spellmodel::PointSide(gamestate::HandCode(slot), kind != 0 ? kind : gamestate::WeaponType(), (gamestate::TwoHanded() & D2RVR_TWO_HANDS_ON) != 0);
+    }
     if (in.caster) {
-        if (weight::Placed()) {
+        // ([weight]'s shaft runs along the bone's Y: a claw's or katar's blade, along its Z, aims as drawn)
+        if (weight::Placed() && !(in.melee && blade.axis != 1)) {
             weight::AimInfo wi;
             const D2RVR_Shared* sh = Shared();
             if (weight::Aim(&wi) && (wi.hand == 0 || wi.hand == 1) && sh && sh->version == D2RVR_SHARED_VERSION && (sh->handsValid & (1u << wi.hand))) {
@@ -198,6 +214,8 @@ spellmodel::Out SpellModelAim() {
             hand = cp.weaponSide & 1;
             memcpy(in.weaponOrigin, cp.weaponOrigin, sizeof in.weaponOrigin);
             memcpy(in.weaponTip, cp.weaponTip, sizeof in.weaponTip);
+            // the blade's own line: the bone's axis it lies along, to the point's side (vr/blade_shape.h, the touch's capsule)
+            if (in.melee) spellmodel::BladeDir(blade, cp.weaponTip, cp.weaponZ, cp.weaponZSign, in.weaponTip);
         }
     }
     in.handOk = cp.hand[hand];
@@ -219,7 +237,7 @@ spellmodel::Out SpellModelAim() {
 // What the aim from the model goes along, told whenever it changes ("spell aim (model):" lines).
 void NoteSpellModel(const spellmodel::Out& m) {
     static std::atomic<int> told{-1};
-    const int key = (int)m.src | (CasterInHand() ? 16 : 0) | (m.armW > 0.0f ? 32 : 0);   // (the arm taking part in an upright staff's line: told once as it starts and stops)
+    const int key = (int)m.src | ((int)AxisInHand() << 4) | (m.armW > 0.0f ? 64 : 0);   // (the arm taking part in an upright staff's line: told once as it starts and stops)
     if (told.exchange(key) == key) return;
     if (m.src == spellmodel::Src::None) LogF("spell aim (model): the controller's own line, the old aim and its corrections - %s", m.why);
     else LogF("spell aim (model): %s - %s; no hand-set correction ([hands] spell_aim_model)", spellmodel::Name(m.src), m.why);
@@ -1000,7 +1018,7 @@ bool SpellArmCells(float* base, float* farCells) {
     const uint32_t t = gamestate::WeaponType();
     if (BowInHandNow() || t == D2RVR_TYPE_CROSSBOW || t == D2RVR_TYPE_JAVELIN || t == D2RVR_TYPE_THROWING) return false;
     if (SpellModelWanted() && !StaffAim()) {
-        const spellmodel::Hold hold = t == D2RVR_TYPE_STAFF ? spellmodel::Hold::Staff : t == D2RVR_TYPE_WAND || t == D2RVR_TYPE_ORB ? spellmodel::Hold::OneHandCaster : spellmodel::Hold::Hand;
+        const spellmodel::Hold hold = SpellHold();   // ([hands] spell_aim_weapons: a melee weapon as a wand)
         *base = *farCells = spellmodel::Cells(hold, g_set.handRange.load(), g_set.casterRange.load(), g_set.staffRangeOne.load());
         if (hold == spellmodel::Hold::Staff) *farCells = StaffFarCells(*base);
         return true;
@@ -1060,8 +1078,7 @@ float* HookAttackPoint(void* mgr, float* out, void* unit, uint64_t from, uint64_
         float cells = std::hypot(out[0] - f[0], out[1] - f[1]);
 #if D2RVR_FIRST_PERSON
         if (SpellModelWanted()) {
-            const uint32_t t = gamestate::WeaponType();
-            const spellmodel::Hold hold = t == D2RVR_TYPE_STAFF ? spellmodel::Hold::Staff : t == D2RVR_TYPE_WAND || t == D2RVR_TYPE_ORB ? spellmodel::Hold::OneHandCaster : spellmodel::Hold::Hand;
+            const spellmodel::Hold hold = SpellHold();   // ([hands] spell_aim_weapons: a melee weapon as a wand)
             cells = spellmodel::Cells(hold, g_set.handRange.load(), g_set.casterRange.load(), g_set.staffRangeOne.load());
         }
 #endif
@@ -1080,8 +1097,7 @@ float* HookAttackPoint(void* mgr, float* out, void* unit, uint64_t from, uint64_
     // what the hero holds asks (vr/spell_aim_model.h Cells): a wand or orb [bow] caster_range, bare hands [bow] hand_range - the game's ~3 cells were a
     // 20-degree staircase. A staff aimed as one (StaffAim) keeps staff_range_one / _two below; one that is not, staff_range_one. Too near or no room: the game's.
     if (out && g_spellCast.directed && !g_spellCast.point && (uintptr_t)_ReturnAddress() == g_spellPointRet && SpellModelWanted() && !StaffAim()) {
-        const uint32_t t = gamestate::WeaponType();
-        const spellmodel::Hold hold = t == D2RVR_TYPE_STAFF ? spellmodel::Hold::Staff : t == D2RVR_TYPE_WAND || t == D2RVR_TYPE_ORB ? spellmodel::Hold::OneHandCaster : spellmodel::Hold::Hand;
+        const spellmodel::Hold hold = SpellHold();   // ([hands] spell_aim_weapons: a melee weapon as a wand)
         const float asked = spellmodel::Cells(hold, g_set.handRange.load(), g_set.casterRange.load(), g_set.staffRangeOne.load());
         const float cells = ArmAimCells(asked, hold == spellmodel::Hold::Staff ? StaffFarCells(asked) : asked);   // [bow] aim_distance_by_arm: a spell's point follows the arm
         float f[2]; memcpy(f, &from, sizeof f);
@@ -1091,7 +1107,7 @@ float* HookAttackPoint(void* mgr, float* out, void* unit, uint64_t from, uint64_
         if (GetTickCount64() - told > 2000) {
             told = GetTickCount64();
             LogF("spell aim (model): the spell's point %.1f cells out along the hand (%s)", cells,
-                 hold == spellmodel::Hold::Staff ? "a staff, [bow] staff_range_one" : hold == spellmodel::Hold::OneHandCaster ? "a wand or orb, [bow] caster_range" : "bare hands, [bow] hand_range");
+                 hold == spellmodel::Hold::Staff ? "a staff, [bow] staff_range_one" : hold == spellmodel::Hold::OneHandCaster ? "a wand or orb (or a melee weapon, [hands] spell_aim_weapons), [bow] caster_range" : "bare hands, [bow] hand_range");
         }
         return r;
     }

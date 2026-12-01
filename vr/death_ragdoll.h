@@ -389,6 +389,17 @@ inline void Drawn(Corpse& c, uint64_t nowMs) {
 // to the part's own transform component, as the hook handed it, if that still holds this part (SameComponent: its parent and its local matrix as noted); and
 // a part hung on another part (Hang::onEntity - a forearm piece on the upper arm's) goes with it: its local matrix times its parent's world (the game's own
 // rule, docs/doll_binding.md "local x parentWorld").
+// 0.226.3 (crash group H, rows 379 / 435: the game's walk of its entity tree read freed memory seconds after a town portal, with such parts about): the
+// component kept from the hook is no longer written through - the storage moves and frees its component arrays, and freed memory still holds the old
+// bytes, so SameComponent passed on it (435: every write of the last 5 s went that way, the storage not found in flat F3). Now each write finds the part's
+// component in the game's transform storage first, every time (vr/sparse_lookup.h, knockprops::TransformComponentNow), and checks SameComponent on that;
+// a part the storage no longer knows is not written. And each part keeps the place it was met in (HangPlace: the area the game set, the game's hero) - in
+// another area or game every part is forgotten at once, nothing written back (Hangs::ForgetElsewhere).
+struct HangPlace {
+    uint32_t area = 0;           // vrc::g_areaNewGen: bumped when the game sets another biome
+    uint64_t game = 0;           // gamestate::LocalPlayer(): changes with the game and the hero (0: none)
+};
+inline bool SamePlace(const HangPlace& a, const HangPlace& b) { return a.area == b.area && a.game == b.game; }
 struct Hang {
     uint32_t entity = 0;
     uintptr_t self = 0;          // the SkeletonInstance its body is drawn from
@@ -398,7 +409,7 @@ struct Hang {
     float boneGame[16] = {};     // ... from its bone as the game had it then (the model's frame)
     float local[16] = {};        // its transform's local matrix (+0x00) and parent (+0xC0) as noted: its component is still its own while they hold
     uint32_t parentField = 0;
-    uintptr_t component = 0;     // its TransformComponent as the hook handed it
+    HangPlace place;             // where it was met (another area or game: forgotten, nothing written)
     bool ours = false;           // our matrix is in it now: the game's is owed back
     uint32_t pass = 0;           // (the pass that last put our matrix in it, and that matrix: the parts on it go from there)
     float now[16] = {};
@@ -414,6 +425,7 @@ inline HangStep HangNext(bool known, bool poseNow, bool ours) {
     return s;
 }
 // Is the component read now (its local matrix, its parent field) still the part noted (h)? Within a hair (the local matrix of a rigid part does not change).
+// (0.226.3: asked only of the component the storage holds for the part's entity now - a check of its bytes cannot tell freed memory from a live part.)
 inline bool SameComponent(const Hang& h, const float local[16], uint32_t parentField) {
     if (!local || parentField != h.parentField) return false;
     for (int i = 0; i < 16; ++i)
@@ -434,10 +446,11 @@ inline bool SameSlot(uint32_t a, uint32_t b) { return (a & 0xFFFFFu) == (b & 0xF
 class Hangs {
 public:
     static constexpr int kMax = 64;
-    // The game made part `entity`'s world matrix (game), hung on bone `bone` of self (boneGame) - or, bone < 0, on part onEntity; local / parentField /
-    // component: its transform as the hook handed it. A new one when full: the slot of a part not ours now, else none. Returns the slot, null when not kept.
+    // The game made part `entity`'s world matrix (game), hung on bone `bone` of self (boneGame) - or, bone < 0, on part onEntity; local / parentField:
+    // its transform as the hook handed it; place: where (the area, the game). A new one when full: the slot of a part not ours now, else none. Returns the
+    // slot, null when not kept.
     Hang* Note(uint32_t entity, uintptr_t self, int bone, uint32_t onEntity, const float game[16], const float boneGame[16], const float local[16],
-               uint32_t parentField, uintptr_t component) {
+               uint32_t parentField, const HangPlace& place) {
         if (!entity || !self || (bone < 0 && !onEntity) || !game || !boneGame || !local) return nullptr;
         Hang* slot = Of(entity);
         if (!slot)
@@ -455,7 +468,7 @@ public:
         std::memcpy(slot->boneGame, boneGame, sizeof slot->boneGame);
         std::memcpy(slot->local, local, sizeof slot->local);
         slot->parentField = parentField;
-        slot->component = component;
+        slot->place = place;
         slot->ours = false;   // (the game just made it: its own matrix is in it)
         return slot;
     }
@@ -472,6 +485,14 @@ public:
     }
     Hang* At(int i) { return i >= 0 && i < kMax && h_[i].entity ? &h_[i] : nullptr; }
     void Drop(Hang& h) { h = Hang{}; }
+    // Every part met anywhere but `here` (another area, another game, none) forgotten - nothing written back: the old area's entities are the game's to
+    // free, and a write there is what crash group H looked like. How many.
+    int ForgetElsewhere(const HangPlace& here) {
+        int n = 0;
+        for (Hang& h : h_)
+            if (h.entity && !SamePlace(h.place, here)) { h = Hang{}; ++n; }
+        return n;
+    }
     int Count() const {
         int n = 0;
         for (const Hang& h : h_) n += h.entity ? 1 : 0;

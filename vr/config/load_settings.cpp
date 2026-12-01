@@ -8,6 +8,8 @@
 #include "../hset_defs.h"   // ... a missing key's default (the headset window's table: the plugin's own defaults)
 #include "../bone_cap.h"
 #include "../flat_weapon.h"   // [body] flat_weapon_adjust: the defaults and the range of [weapon_<kind>] flat_*
+#include "../flat_lob.h"      // [input] flat_potion_arc: flat_potion_max_cells's range
+#include "../flat_lob_cells.h" // [input] flat_potion_walls
 #include "../aim_tilt.h"      // [body] flat_aim_tilt: the defaults and the range of its share and its cap
 #include "../view_keys.h"
 #include "../billboards.h"   // [stereo] portal_once / particles_head_centre
@@ -576,7 +578,7 @@ void LoadSettings() {
     g_set.bgFullSpeed.store(IniB(L"render", L"background_full_speed", true));
     g_set.gameHeightFog.store(IniB(L"render", L"game_height_fog", false));
     g_set.gameDepthFog.store(IniB(L"render", L"game_depth_fog", true));
-    g_set.gameFogScanSafe.store(IniB(L"render", L"game_fog_scan_safe", false));
+    g_set.gameFogScanSafe.store(IniB(L"render", L"game_fog_scan_safe", true));   // (settings.h and the shipped ini: on - crash batch 2026-11-29: the direct reads filled D2RLoader's two last-resort report slots)
     g_ownDepth.store(IniB(L"render", L"own_depth", true));
     g_squareWin.store(IniB(L"openxr", L"square_window", false));
     {   // the game's light culling at non-16:10 sizes: made whenever the key is on (read at the game's start), bound in VR, and in flat mode with light_bounds_flat
@@ -1210,6 +1212,14 @@ void LoadSettings() {
     g_set.flatPickupReach.store(std::clamp(IniF(L"input", L"flat_pickup_reach_cells", flatpickup::kDefaultReachCells), 0.0f, flatpickup::kMaxReachCells));
     g_set.flatItemHitbox.store(IniB(L"input", L"flat_item_hitbox", false));
     g_set.flatShotAtCrosshair.store(IniB(L"input", L"flat_shot_at_crosshair", false));   // no auto-aim for a flat shot (vr/flat_shot.h)
+    // [input] flat_potion_arc / flat_potion_max_cells / flat_potion_aim_enemy (vr/flat_lob.h; Serg 2026-12-01: a thrown potion flew off the edge of the picture)
+    g_set.flatPotionArc.store(IniB(L"input", L"flat_potion_arc", false));   // new, off until tested in the game (Serg 2026-12-01: "on by default in the next build if it is fine")
+    g_set.flatPotionMaxCells.store(flatlob::ClampMaxCells(IniF(L"input", L"flat_potion_max_cells", flatlob::kDefaultMaxCells)));
+    g_set.flatPotionAimEnemy.store(IniB(L"input", L"flat_potion_aim_enemy", true));
+    g_set.flatPotionWalls.store(IniB(L"input", L"flat_potion_walls", true));
+    g_set.flatPotionBottle.store(IniB(L"input", L"flat_potion_bottle", true));
+    lobcells::Configure(g_set.flatPotionArc.load() && g_set.flatPotionWalls.load());   // the game's collision cells under the arc (single player, the host)
+    potionhide::WantHooksForFlat(g_set.flatPotionArc.load() && g_set.flatPotionBottle.load());   // the renderer's two hooks: the game's potion hidden, ours drawn
     g_set.shotAtRelease.store(IniB(L"gameplay", L"shot_at_release", false));             // the arrow goes where its shooter aims as it leaves the bow (vr/shot_release.h)
     g_set.vrBodyPick.store(IniB(L"input", L"vr_body_pick", true));
     g_set.vrBodyPickHand.store(IniB(L"input", L"vr_body_pick_hand", false));
@@ -1435,6 +1445,7 @@ void LoadSettings() {
     g_set.staffFreeLeft.store(IniB(L"hands", L"staff_free_left", true));
     g_set.spellAim.store(IniB(L"hands", L"spell_aim", true));
     g_set.spellAimModel.store(IniB(L"hands", L"spell_aim_model", false));
+    g_set.spellAimWeapons.store(IniB(L"hands", L"spell_aim_weapons", false));
     g_set.spellAimWalking.store(IniB(L"hands", L"spell_aim_walking", true));
     g_set.spellAimBy.store(std::clamp((int)GetPrivateProfileIntW(L"hands", L"spell_aim_by", 0, g_iniPath), 0, 1));
     g_set.staffUprightArm.store(IniB(L"hands", L"staff_upright_arm", false));
@@ -1443,7 +1454,8 @@ void LoadSettings() {
     g_set.spellAimRay.store(IniB(L"debug", L"spell_aim_ray", false));
     g_set.aimNoChase.store(IniB(L"gameplay", L"aim_no_chase", true));
     g_set.leapByGaze.store(IniB(L"gameplay", L"leap_by_gaze", true));
-    meleetouch::SetLeapWanted(g_set.leapByGaze.load());   // Leap Attack's monster under the gaze: the monsters near the hero are read (a Barbarian in F4)
+    g_set.chargeByGaze.store(IniB(L"gameplay", L"charge_by_gaze", false));   // (unticked: Charge aims as before)
+    meleetouch::SetLeapWanted(g_set.leapByGaze.load() || g_set.chargeByGaze.load());   // Leap Attack's / Charge's monster under the gaze: the monsters near the hero are read (F4)
     g_set.whirlStickSteer.store(IniB(L"gameplay", L"whirlwind_stick_steer", false));   // (unticked: Whirlwind aims as before)
     g_set.teleportCircle.store(IniB(L"gameplay", L"teleport_circle", true));
     g_set.leapArc.store(IniB(L"gameplay", L"leap_arc", false));

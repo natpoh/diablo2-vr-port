@@ -218,6 +218,14 @@ bool HooksIn();
 // when the option is not ready.
 bool Arm(uint64_t nowMs, double flightS);
 void Disarm();
+// [input] flat_potion_bottle (vr/flat_lob.h, vr/input/flat_click.cpp): the same in flat F2 / F3, armed by the flat throw's click - its own wish for the hooks
+// (WantHooksForFlat, whatever [hands] potion_hide_game says), the views beside F4 (SetFlatGate: vrcam's "a flat 3D view with the potion's arc up"), and the
+// moment the hero's potion missile is made (SetBornObserver: its unit id and GetTickCount64, the renderer's thread - cheap) for the bottle drawn in its place.
+bool ArmFlat(uint64_t nowMs, double flightS);
+void WantHooksForFlat(bool want);
+void SetFlatGate(bool (*fn)());
+void SetBornObserver(void (*fn)(uint32_t unitId, uint64_t nowMs));
+bool FlatReady();
 // Another reader of the world-matrix function's results ([hands] xbow_support_model: the crossbow as the renderer places it, skel::XbowRendered):
 // called after the original for every entity, on the renderer's thread - it must be cheap and only read. WantHooks(true) puts the two hooks in
 // (as Configure(true) does) even with the potion hide off; the hooks still do nothing to any entity of their own then.

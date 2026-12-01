@@ -430,6 +430,21 @@ begin
   end;
 end;
 
+// The safe fog scan back on (crash batches 2026-11-29 / 12-01): [render] game_fog_scan_safe shipped 1 in 0.201 - 0.215 and 0 in 0.216 - 0.226
+// (the author's own 0 went to every kept ini with MoveToSergSettings0216); with 0 the scan's caught reads of the game's memory took D2RLoader's two
+// last-resort crash report slots in nearly every report. Once, at the first update that has the mark [support] fog_scan_safe_0227 (one of the
+// shipped defaults, in with the new keys right after this): a kept 0 becomes 1. Set back to 0 after that, it stays.
+procedure MoveToFogScanSafe0227(Ini: String);
+begin
+  if not IniWasThere then Exit;   // a first install: the shipped default is 1 already
+  if GetIniString('support', 'fog_scan_safe_0227', '<none>', Ini) <> '<none>' then Exit;
+  if IniValue(GetIniString('render', 'game_fog_scan_safe', '<none>', Ini)) = '0' then
+  begin
+    SetIniString('render', 'game_fog_scan_safe', '1', Ini);
+    Log('d2r_vr.ini: [render] game_fog_scan_safe=0 -> 1 (0.227: the game''s fog found through copies of its memory - no caught reads in crash reports; once)');
+  end;
+end;
+
 procedure ApplyIni(Dir: String);
 var
   Ini, Def: String;
@@ -461,6 +476,7 @@ begin
     MoveToMapLaser0217(Ini);      // (the same: its mark [support] map_laser_0217 is one of them)
     MoveToSkyDome1500(Ini);       // (the same: its mark [support] sky_dome_1500_0218 is one of them)
     MoveToPortalOval0226(Ini);    // (the same: its mark [support] portal_oval_0226 is one of them)
+    MoveToFogScanSafe0227(Ini);   // (the same: its mark [support] fog_scan_safe_0227 is one of them)
     Secs := TStringList.Create;
     Keys := TStringList.Create;
     Vals := TStringList.Create;

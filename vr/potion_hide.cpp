@@ -61,6 +61,16 @@ XformFn g_origXform = nullptr;
 Window g_window;
 EntitySet g_set;
 bool (*g_heroId)(uint32_t*) = nullptr;
+// [input] flat_potion_bottle (vr/flat_lob.h): flat F2 / F3 arms it too - its own wish (the hooks, whatever [hands] potion_hide_game says), the views it hides in
+// (vrcam's flat gate besides F4), and who is told when the hero's potion missile is made (its unit id, GetTickCount64)
+std::atomic<bool> g_flatWant{false};
+std::atomic<bool (*)()> g_flatGate{nullptr};
+std::atomic<void (*)(uint32_t, uint64_t)> g_bornObserver{nullptr};
+bool ViewOk() {
+    if (viewgate::F4()) return true;
+    const auto gate = g_flatGate.load(std::memory_order_relaxed);
+    return gate && g_flatWant.load(std::memory_order_relaxed) && gate();
+}
 
 // What one armed throw's window saw (the summary line after it).
 std::atomic<unsigned> g_entities{0}, g_units{0}, g_writes{0}, g_removed{0}, g_effects{0}, g_effectsNone{0};
@@ -171,11 +181,14 @@ void NoteEntity(uint32_t entity, uintptr_t unit) noexcept {
     if (!ReadHead(unit, &u)) return;
     uint32_t hero = 0;
     if (g_heroId) { uint32_t id = 0; if (g_heroId(&id)) hero = id; }
-    const Verdict v = Decide(u, armed && viewgate::F4(), hero);
+    const Verdict v = Decide(u, armed && ViewOk(), hero);
     if (v == Verdict::Hide) {
         if (g_set.Add(entity, now)) {
             const unsigned n = ++g_entities;
-            if (u.id != g_lastUnit.load()) { g_lastUnit.store(u.id); g_lastClass.store(u.cls); ++g_units; }
+            if (u.id != g_lastUnit.load()) {
+                g_lastUnit.store(u.id); g_lastClass.store(u.cls); ++g_units;
+                if (const auto born = g_bornObserver.load(std::memory_order_relaxed)) born(u.id, now);   // [input] flat_potion_bottle: its bottle starts now
+            }
             if (n == 1) g_firstEntity.store(entity);
             // the effect of the entity, by the game's own switch (the matrix below is the second, weaker layer: an emitter that ignores it would still be drawn)
             bool made = false;
@@ -220,7 +233,7 @@ void NoteEntity(uint32_t entity, uintptr_t unit) noexcept {
 std::atomic<VisualObserver> g_visualObserver{nullptr};   // [bow] arrow_flight: the hero's arrows' entities (it guards itself)
 
 __declspec(noinline) void HookVisualInit(uintptr_t assets, uintptr_t definition, uint32_t entity, uintptr_t unit) {
-    if (unit && !g_faulted.load(std::memory_order_relaxed) && (g_wanted.load(std::memory_order_relaxed) || g_set.Live() != 0)) {
+    if (unit && !g_faulted.load(std::memory_order_relaxed) && (g_wanted.load(std::memory_order_relaxed) || g_flatWant.load(std::memory_order_relaxed) || g_set.Live() != 0)) {
         __try { NoteEntity(entity, unit); } __except (EXCEPTION_EXECUTE_HANDLER) { Fault("the visual-init look"); }
     }
     if (unit)
@@ -245,7 +258,7 @@ __declspec(noinline) uintptr_t HookXform(uintptr_t out, uint32_t entity, uintptr
     if (const XformObserver fn = g_effectsWriter.load(std::memory_order_relaxed)) fn(entity, component, out);   // [render] lower_own_effects: the hero's own solid overlays
     if (const XformObserver fn = g_knockWriter.load(std::memory_order_relaxed)) fn(entity, component, out);   // [weight] knock_down: a knocked-down body's weapon in its hand
     if (g_set.Live() == 0 || g_faulted.load(std::memory_order_relaxed)) return r;
-    if (g_set.Has(entity, GetTickCount64()) && viewgate::F4()) {
+    if (g_set.Has(entity, GetTickCount64()) && ViewOk()) {
         const int w = PutHidden(out, component);
         if (w > 0) ++g_writes;
         else if (w < 0) Fault("the hidden matrix write");
@@ -292,7 +305,7 @@ void InstallOnce() {
                 "this throw, or draws it some way the visual-init callback does not see); the game's potion was drawn as ever");
     }
     if (g_set.Live() != 0) g_set.Prune(now);
-    if (!(g_wanted.load() || g_otherWants.load() || g_propsWant.load() || g_arrowsWant.load() || g_effectsWant.load() || g_headWant.load() || g_knockWant.load()) || g_state.load() != 0 || !g_ctx || now < retryAt) return;
+    if (!(g_wanted.load() || g_flatWant.load() || g_otherWants.load() || g_propsWant.load() || g_arrowsWant.load() || g_effectsWant.load() || g_headWant.load() || g_knockWant.load()) || g_state.load() != 0 || !g_ctx || now < retryAt) return;
     retryAt = now + (tries < 30 ? 2000 : 30000);   // the renderer's code is plain from the start, but the signature search may still be waiting
     if (!d2rsig::Addr(RVA_VISUAL_INIT) || !d2rsig::Addr(RVA_WORLD_XFORM)) return;   // not found (yet)
     if (!d2rsig::Check(RVA_VISUAL_INIT, kSigVisualInit, sizeof kSigVisualInit) || !d2rsig::Check(RVA_WORLD_XFORM, kSigXform, sizeof kSigXform)) {
@@ -351,6 +364,23 @@ bool Arm(uint64_t nowMs, double flightS) {
 }
 
 void Disarm() { g_window.Cancel(); }
+
+bool ArmFlat(uint64_t nowMs, double flightS) {
+    if (!g_flatWant.load() || g_state.load() != 1 || g_faulted.load() || !ViewOk()) return false;
+    g_entities.store(0); g_units.store(0); g_writes.store(0); g_removed.store(0); g_effects.store(0); g_effectsNone.store(0); g_lastUnit.store(0); g_lastClass.store(0); g_firstEntity.store(0);
+    g_window.Arm(nowMs, flightS);
+    g_toldNotHero.store(false);
+    g_otherTold.store(0);
+    g_summaryDue.store(true);
+    return true;
+}
+void WantHooksForFlat(bool want) {
+    if (g_flatWant.exchange(want) != want && want && !g_wanted.load())
+        Log("potion hide: its hooks are wanted by the flat potion's bottle ([input] flat_potion_bottle) - the game's own thrown potion is not drawn while ours flies the arc (flat F2 / F3)");
+}
+void SetFlatGate(bool (*fn)()) { g_flatGate.store(fn); }
+void SetBornObserver(void (*fn)(uint32_t unitId, uint64_t nowMs)) { g_bornObserver.store(fn); }
+bool FlatReady() { return g_flatWant.load() && g_state.load() == 1 && !g_faulted.load(); }
 
 void SetXformObserver(XformObserver fn) { g_observer.store(fn); }
 void SetXformPass(XformPass fn) { g_pass.store(fn); }

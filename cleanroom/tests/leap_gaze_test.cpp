@@ -1,5 +1,5 @@
 // [gameplay] leap_by_gaze (vr/leap_gaze.h) without the game and without a headset: the gaze's ray to the ground, the range clamp, the point on the
-// grid (and the map's edge), and Leap Attack's monster under the gaze.
+// grid (and the map's edge), and Leap Attack's monster under the gaze; [gameplay] charge_by_gaze: the Paladin's Charge by the same rule.
 //
 //   leap_gaze_test        every check below
 
@@ -28,7 +28,11 @@ float DownOf(float deg) { return std::tan(deg * 3.14159265f / 180.0f); }
 
 void Skills() {
     EXPECT(IsLeap(132) && IsLeap(143), "Leap and Leap Attack");
-    EXPECT(!IsLeap(0) && !IsLeap(107) && !IsLeap(151) && !IsLeap(54), "Attack, Charge, Whirlwind, Teleport are not (yet)");
+    EXPECT(!IsLeap(0) && !IsLeap(107) && !IsLeap(151) && !IsLeap(54), "Attack, Charge, Whirlwind, Teleport are no leap");
+    // [gameplay] charge_by_gaze
+    EXPECT(IsCharge(107) && !IsCharge(132) && !IsCharge(143) && !IsCharge(24) && !IsCharge(0), "Charge (107) alone - not Charged Strike (24), not the leaps");
+    EXPECT(IsMover(132) && IsMover(143) && IsMover(107) && !IsMover(151) && !IsMover(54) && !IsMover(0), "the movers by the gaze: Leap, Leap Attack, Charge");
+    EXPECT(PicksMonster(143) && PicksMonster(107) && !PicksMonster(132) && !PicksMonster(54) && !PicksMonster(151), "a monster under the gaze: Leap Attack and Charge, not Leap");
 }
 
 void Range() {
@@ -152,6 +156,33 @@ void NearPick() {
     EXPECT(!PickNear(10.0f, 0.0f, 1.0f, nullptr, 0).found && !PickNear(10.0f, 0.0f, 0.0f, m, 3).found && !PickNear(NAN, 0.0f, 1.0f, m, 3).found, "nothing to pick");
 }
 
+// [gameplay] charge_by_gaze: one Charge cast as spell_aim.cpp decides it - the monster the gaze goes through, else the gaze's ground point along its heading, held to
+// the skill's range (the distance of the game's own pad point for the cast, as a leap's).
+void ChargeCast() {
+    const Body body{0.6f, 1.9f};
+    const float eye = 3.0f;
+    // a monster 7 cells ahead and a little left, looked at its chest: charged at
+    Monster m[2] = {{41, 7.0f, 0.3f}, {42, 15.0f, -2.0f}};
+    Pick p = PickMonster(1.0f, 0.0f, eye, (eye - 1.0f) / 7.0f, RangeCells(20.0f), m, 2, body);
+    EXPECT(p.found && p.id == 41, "Charge at the monster under the gaze: %d %u", p.found, p.id);
+    // past the skill's range: no monster - the charge goes along the gaze instead
+    p = PickMonster(1.0f, 0.0f, eye, (eye - 1.0f) / 7.0f, RangeCells(5.0f), m, 2, body);
+    EXPECT(!p.found, "a monster beyond the charge's range is not charged at (%u)", p.id);
+    // looked away from both (the gaze along -y): none, the point is the gaze's - 30 deg down meets the ground 5.2 cells out
+    p = PickMonster(0.0f, -1.0f, eye, DownOf(30.0f), RangeCells(20.0f), m, 2, body);
+    EXPECT(!p.found, "no monster that way");
+    Ground g = GroundCells(eye, DownOf(30.0f), RangeCells(20.0f));
+    float px = 0.0f, py = 0.0f;
+    EXPECT(g.met && Point(500.0f, 500.0f, 0.0f, -1.0f, g.cells, RangeCells(20.0f), &px, &py) && Near(px, 500.0f) && Near(py, 500.0f - eye / DownOf(30.0f), 1e-2f),
+           "the charge's point where the gaze meets the ground: %f %f", px, py);
+    // looking level (ahead, the rivas_10 case: the hero faces elsewhere): the full range along the gaze's heading, never where the hero faces
+    g = GroundCells(eye, 0.0f, RangeCells(20.0f));
+    EXPECT(!g.met && Point(500.0f, 500.0f, 0.6f, 0.8f, g.cells, RangeCells(20.0f), &px, &py) && Near(px, 512.0f) && Near(py, 516.0f), "level: 20 cells along the gaze: %f %f", px, py);
+    // the game's pad point is no charge's range (the ~3-cell default): held to 40 cells, the game's own Charge holds it to its own
+    g = GroundCells(eye, 0.0f, RangeCells(3.0f));
+    EXPECT(!g.met && Near(g.cells, kMaxCells), "no range seen: 40 cells: %f", g.cells);
+}
+
 }  // namespace
 
 int main() {
@@ -163,6 +194,7 @@ int main() {
     MonsterTests();
     Wider();
     NearPick();
+    ChargeCast();
     if (g_fails) {
         std::printf("leap_gaze_test: %d FAILED\n", g_fails);
         return 1;

@@ -6,6 +6,7 @@
 #include "dome_atlas.h"
 #include "dome_backing.h"   // [sky] dome_atlas_tiled: committed (whole) or reserved (tiled)
 #include "sky_atlas.h"   // the pictures' layout (the zenith's square)
+#include "../gpu_marks.h"   // [debug] dred_events: the bake named for DRED
 
 #include <windows.h>
 #include <d3dcompiler.h>
@@ -435,6 +436,7 @@ D3D12_CPU_DESCRIPTOR_HANDLE Rtv(uint32_t i) {
 }
 
 void Bake(ID3D12Device* dev, ID3D12GraphicsCommandList* l, const BakeIn& in) {
+    const gpumark::Scope mark(l, L"d2rvr dome bake");   // (crash batch 2026-11-29 A: the hangs came ~1 s after a bake - a report names it now)
     // the views: the game's picture (every mip), the night pictures, the gain
     const UINT set = g_set++ % kSets;
     D3D12_CPU_DESCRIPTOR_HANDLE c = g_srvs->GetCPUDescriptorHandleForHeapStart();
