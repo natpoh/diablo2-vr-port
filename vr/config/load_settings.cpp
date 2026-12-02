@@ -1212,6 +1212,12 @@ void LoadSettings() {
     g_set.flatPickupReach.store(std::clamp(IniF(L"input", L"flat_pickup_reach_cells", flatpickup::kDefaultReachCells), 0.0f, flatpickup::kMaxReachCells));
     g_set.flatItemHitbox.store(IniB(L"input", L"flat_item_hitbox", false));
     g_set.flatShotAtCrosshair.store(IniB(L"input", L"flat_shot_at_crosshair", false));   // no auto-aim for a flat shot (vr/flat_shot.h)
+    // [hud] loot_beams (vr/loot_beams.h; Serg 2026-12-02: loot dropped in a fight is hard to find from inside - "как в Дивижен"): off until tested
+    g_set.lootBeams.store(IniB(L"hud", L"loot_beams", false));
+    g_set.lootBeamsShow.store(std::clamp((int)IniF(L"hud", L"loot_beams_show", 1.0f), 0, 1));
+    g_set.lootBeamsWhich.store(std::clamp((int)IniF(L"hud", L"loot_beams_which", 0.0f), 0, 1));
+    g_set.lootBeamsRuneMin.store(std::clamp((int)IniF(L"hud", L"loot_beams_rune_min", 1.0f), 1, 33));
+    g_set.lootBeamsBrightness.store(std::clamp(IniF(L"hud", L"loot_beams_brightness", 100.0f), 10.0f, 100.0f));
     // [input] flat_potion_arc / flat_potion_max_cells / flat_potion_aim_enemy (vr/flat_lob.h; Serg 2026-12-01: a thrown potion flew off the edge of the picture)
     g_set.flatPotionArc.store(IniB(L"input", L"flat_potion_arc", false));   // new, off until tested in the game (Serg 2026-12-01: "on by default in the next build if it is fine")
     g_set.flatPotionMaxCells.store(flatlob::ClampMaxCells(IniF(L"input", L"flat_potion_max_cells", flatlob::kDefaultMaxCells)));

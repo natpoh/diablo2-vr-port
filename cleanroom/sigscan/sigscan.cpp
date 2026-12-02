@@ -9,6 +9,7 @@
 
 #include "sigscan.h"
 
+#include "foreign_hook.h"
 #include "game_sigs.h"
 
 #include <D2RLPlugin/context.h>
@@ -141,6 +142,18 @@ Live MatchLive(uint64_t rva, const Pattern& p) {
 	return MatchAt(buf.data(), p) ? Live::Match : Live::Differs;
 }
 
+// The same at a function's entry: a jump out of the image there (another's hook put in before we
+// looked - D2RLoader 1.4 does that to the UI dispatch, so far after us) with the rest of the
+// pattern as it should be is the function.
+Live MatchEntryLive(uint64_t rva, const Pattern& p) {
+	std::vector<uint8_t> buf(p.b.size());
+	if (p.b.empty() || !ReadLive(buf.data(), rva, buf.size())) return Live::Unreadable;
+	if (MatchAt(buf.data(), p)) return Live::Match;
+	const foreign::Entry e = foreign::Classify(buf.data(), p.b.data(), p.any.data(), static_cast<uint32_t>(buf.size()), g_base + rva, g_base,
+	                                           g_base + g_img.size);
+	return e == foreign::Entry::JumpsOut ? Live::Match : Live::Differs;
+}
+
 bool ReadImage(Image* img) {
 	IMAGE_DOS_HEADER dos {};
 	IMAGE_NT_HEADERS64 nt {};
@@ -266,7 +279,7 @@ State Try(size_t i, const Text* text) {
 		const Pattern p = Parse(s.pattern);
 		const uint64_t site = s.site + g_shift;
 		uint64_t start = 0;
-		const Live here = MatchLive(site, p);
+		const Live here = s.offset == 0 && s.kind == Kind::Code ? MatchEntryLive(site, p) : MatchLive(site, p);
 		e.differs = here == Live::Differs;
 		if (here == Live::Match) {
 			start = site;
@@ -288,7 +301,7 @@ State Try(size_t i, const Text* text) {
 		got = s.kind == Kind::Code ? at : ReadRef(at, s);
 		// A function found through a call must still start as it did - once its page reads (a call into a page not decrypted yet waits).
 		if (got && s.kind == Kind::Ref && s.body != nullptr) {
-			const Live body = MatchLive(got, Parse(s.body));
+			const Live body = MatchEntryLive(got, Parse(s.body));
 			if (body == Live::Unreadable) return Waiting;
 			if (body != Live::Match) {
 				Logf(true, "game code: %s - the call found leads to 0x%llX, which does not look like it", s.name, static_cast<unsigned long long>(got));
@@ -494,62 +507,156 @@ bool WasHookedWith(uint64_t rva, const void* expected, uint32_t size) {
 // Not where 3.3.93787 has it: the loader's own checks would compare the old bytes.
 bool Moved(int i) { return g_e[i].searched.load() || g_e[i].rva.load() != kSigs[i].rva; }
 
-// The expected bytes against the bytes there, the ones that move with the code
-// (the body's ??) left out.
-bool CheckMoved(int i, const void* expected, uint32_t size) {
-	const Pattern body = Parse(kSigs[i].body);
-	std::vector<uint8_t> live(size);
-	if (!ReadLive(live.data(), g_e[i].rva.load(), size)) return false;
-	const auto* e = static_cast<const uint8_t*>(expected);
-	for (uint32_t k = 0; k < size; ++k) {
-		if (k < body.any.size() && body.any[k]) continue;
-		if (live[k] != e[k]) return false;
+// What is at an address, against the bytes expected there - read here, before the loader is asked
+// anything: its check logs an error for every mismatch, and a feature that looks again each tick
+// filled the log with them (2026-12-02, D2RLoader 1.4.0-beta: two a second for the UI dispatch).
+struct Seen {
+	uint64_t             at = 0;   // the RVA in this build
+	foreign::Entry       entry = foreign::Entry::Other;
+	std::vector<uint8_t> bytes;   // what is there
+	bool                 moved = false;
+};
+
+// rva: the key the caller used. The table's entries: where this build has it, the bytes that move
+// with the code (the body's ??) not compared when it moved. Others: at the RVA itself.
+bool Look(uint64_t rva, const void* expected, uint32_t size, Seen* out) {
+	const int i = Index(rva);
+	out->at = rva;
+	std::vector<uint8_t> mask;
+	if (i >= 0) {
+		out->at = Rva(rva);
+		if (!out->at) return false;
+		out->moved = Moved(i);
+		if (out->moved) {
+			const Pattern body = Parse(kSigs[i].body);
+			mask.assign(size, 0);
+			for (uint32_t k = 0; k < size && k < body.any.size(); ++k) mask[k] = body.any[k];
+		}
 	}
+	out->bytes.assign(size, 0);
+	if (size == 0 || !ReadLive(out->bytes.data(), out->at, size)) return false;
+	out->entry = foreign::Classify(out->bytes.data(), static_cast<const uint8_t*>(expected), mask.empty() ? nullptr : mask.data(), size,
+	                               g_base + out->at, g_base, g_base + g_img.size);
 	return true;
+}
+
+const char* NameOf(uint64_t rva) {
+	const int i = Index(rva);
+	return i >= 0 ? kSigs[i].name : "";
+}
+
+// Told once per address: another's hook found where we expected a function.
+std::mutex            g_foreignLock;
+std::vector<uint64_t> g_foreignTold;
+
+void TellForeign(uint64_t rva, const Seen& l) {
+	{
+		std::lock_guard<std::mutex> lock(g_foreignLock);
+		if (std::find(g_foreignTold.begin(), g_foreignTold.end(), rva) != g_foreignTold.end()) return;
+		g_foreignTold.push_back(rva);
+	}
+	Logf(false, "game code: 0x%llX %s - hooked by another before us (D2RLoader or a plugin: a jump out of the game where the function starts), "
+	            "the function's own bytes after the jump as expected",
+	     static_cast<unsigned long long>(l.at), NameOf(rva));
 }
 }   // namespace
 
 bool Check(uint64_t rva, const void* expected, uint32_t size) {
 	if (g_ctx == nullptr) return false;
 	if (WasHookedWith(rva, expected, size)) return true;   // our own hook is what is there: the bytes it replaced were these
-	const int i = Index(rva);
-	if (i < 0 || !g_resolved.load()) return g_ctx->CheckExpectedBytes(rva, expected, size);
-	if (!Rva(rva)) return false;
-	return Moved(i) ? CheckMoved(i, expected, size) : g_ctx->CheckExpectedBytes(rva, expected, size);
+	if (!g_resolved.load()) return g_ctx->CheckExpectedBytes(rva, expected, size);
+	Seen l;
+	if (!Look(rva, expected, size, &l)) return false;
+	switch (l.entry) {
+	case foreign::Entry::Expected:
+		return l.moved || g_ctx->CheckExpectedBytes(rva, expected, size);
+	case foreign::Entry::JumpsOut:
+		TellForeign(rva, l);
+		return true;
+	default:
+		return false;   // other code: the loader is not asked (its error line would come with every look)
+	}
 }
 
 namespace {
-bool HookAt(uint64_t rva, const void* expected, uint32_t size, void* detour, void** original) {
+// Hooks the loader refused, by the caller's key: a few tries, then given up with one line.
+std::mutex                                      g_triesLock;
+std::vector<std::pair<uint64_t, foreign::Tries>> g_tries;
+
+foreign::Tries& TriesOf(uint64_t rva) {   // (under g_triesLock)
+	for (auto& t : g_tries)
+		if (t.first == rva) return t.second;
+	g_tries.push_back({ rva, foreign::Tries {} });
+	return g_tries.back().second;
+}
+
+bool HookAt(uint64_t rva, const void* expected, uint32_t size, void* detour, void** original, bool* asked, bool* overForeign) {
+	*asked = false;
+	*overForeign = false;
 	if (g_ctx == nullptr) return false;
-	const int i = Index(rva);
-	if (i < 0 || !g_resolved.load()) return g_ctx->InstallInlineHook(rva, expected, size, detour, original);
-	const uint64_t at = Rva(rva);
-	if (!at) return false;
-	if (!Moved(i)) return g_ctx->InstallInlineHook(rva, expected, size, detour, original);
-	std::vector<uint8_t> live(size);
-	if (!CheckMoved(i, expected, size) || !ReadLive(live.data(), at, size)) return false;
-	return g_ctx->InstallInlineHook(at, live.data(), size, detour, original);
+	if (!g_resolved.load()) {
+		*asked = true;
+		return g_ctx->InstallInlineHook(rva, expected, size, detour, original);
+	}
+	Seen l;
+	if (!Look(rva, expected, size, &l)) return false;   // not found (yet), or its page does not read: not a refusal
+	*asked = true;   // from here a no counts, the loader's or ours (other code stays other code)
+	switch (l.entry) {
+	case foreign::Entry::Expected:
+		return l.moved ? g_ctx->InstallInlineHook(l.at, l.bytes.data(), size, detour, original)
+		               : g_ctx->InstallInlineHook(rva, expected, size, detour, original);
+	case foreign::Entry::JumpsOut:
+		// on top of the other's hook: the loader is given the bytes that are there (its jump goes into our trampoline). D2RLoader
+		// 1.4's own hook is made by the hook engine plugins share - that answers MH_ERROR_ALREADY_CREATED (2026-12-02), every time:
+		// asked once only (one error line in its log); a plugin's hook of its own engine may take ours on top
+		TellForeign(rva, l);
+		*overForeign = true;
+		return g_ctx->InstallInlineHook(l.at, l.bytes.data(), size, detour, original);
+	default:
+		return false;
+	}
 }
 }   // namespace
 
 bool Hook(uint64_t rva, const void* expected, uint32_t size, void* detour, void** original) {
 	if (g_ctx == nullptr) return false;
 	if (WasHookedWith(rva, expected, size)) return false;   // already hooked here by us: a second inline hook on the same bytes is never asked for (it would chain a patch on a patch)
-	const bool ok = HookAt(rva, expected, size, detour, original);
-	if (ok) NoteHooked(rva, expected, size);
+	{
+		std::lock_guard<std::mutex> lock(g_triesLock);
+		if (!foreign::MayTry(TriesOf(rva))) return false;
+	}
+	bool asked = false, overForeign = false;
+	const bool ok = HookAt(rva, expected, size, detour, original, &asked, &overForeign);
+	if (ok) {
+		NoteHooked(rva, expected, size);
+	} else if (asked) {
+		bool gaveUp = false;
+		{
+			std::lock_guard<std::mutex> lock(g_triesLock);
+			gaveUp = foreign::Failed(TriesOf(rva), overForeign ? foreign::kHookTriesOverForeign : foreign::kHookTries);
+		}
+		if (gaveUp) {
+			Logf(true, overForeign ? "game code: the hook at 0x%llX %s would not go in on top of the other's - given up for this game; what needs it goes without it"
+			                       : "game code: the hook at 0x%llX %s would not go in (3 tries) - given up for this game; what needs it goes without it",
+			     static_cast<unsigned long long>(Rva(rva) ? Rva(rva) : rva), NameOf(rva));
+		}
+	}
 	return ok;
+}
+
+bool HookGivenUp(uint64_t rva) {
+	std::lock_guard<std::mutex> lock(g_triesLock);
+	for (const auto& t : g_tries)
+		if (t.first == rva) return t.second.givenUp;
+	return false;
 }
 
 bool Patch(uint64_t rva, const void* expected, uint32_t expectedSize, const void* bytes, uint32_t size) {
 	if (g_ctx == nullptr) return false;
-	const int i = Index(rva);
-	if (i < 0 || !g_resolved.load()) return g_ctx->PatchBytes(rva, expected, expectedSize, bytes, size);
-	const uint64_t at = Rva(rva);
-	if (!at) return false;
-	if (!Moved(i)) return g_ctx->PatchBytes(rva, expected, expectedSize, bytes, size);
-	std::vector<uint8_t> live(expectedSize);
-	if (!CheckMoved(i, expected, expectedSize) || !ReadLive(live.data(), at, expectedSize)) return false;
-	return g_ctx->PatchBytes(at, live.data(), expectedSize, bytes, size);
+	if (!g_resolved.load()) return g_ctx->PatchBytes(rva, expected, expectedSize, bytes, size);
+	Seen l;
+	if (!Look(rva, expected, expectedSize, &l) || l.entry != foreign::Entry::Expected) return false;   // never over another's jump
+	return l.moved ? g_ctx->PatchBytes(l.at, l.bytes.data(), expectedSize, bytes, size) : g_ctx->PatchBytes(rva, expected, expectedSize, bytes, size);
 }
 
 uint32_t Generation() { return g_gen.load(); }

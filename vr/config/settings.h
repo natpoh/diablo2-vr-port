@@ -370,6 +370,11 @@ struct Settings {
     std::atomic<bool>  flatClickShoot{true}; // [input] flat_click_shoot: flat mouse look, a click with no target under the crosshair = a shot there, never a walk
     std::atomic<bool>  flatAimGround{true};  // [input] flat_aim_ground: flat with our camera, the mouse's point is the cell of the ground drawn under it (raised floors)
     std::atomic<bool>  flatShotAtCrosshair{true};   // [input] flat_shot_at_crosshair: flat mouse look, a ranged weapon's click on a hostile monster is a shot at the crosshair (vr/flat_shot.h)
+    std::atomic<bool>  lootBeams{false};             // [hud] loot_beams: a pillar of light over the items on the floor, in their names' colour (vr/loot_beams.h)
+    std::atomic<int>   lootBeamsShow{1};             // [hud] loot_beams_show: 0 always, 1 while the game shows the items' names (Alt)
+    std::atomic<int>   lootBeamsWhich{0};            // [hud] loot_beams_which: 0 the valuable ones, 1 every item but the consumables
+    std::atomic<int>   lootBeamsRuneMin{1};          // [hud] loot_beams_rune_min: the least rune that counts as valuable, 1 (El) .. 33 (Zod)
+    std::atomic<float> lootBeamsBrightness{100.0f};  // [hud] loot_beams_brightness: 10 .. 100 %
     std::atomic<bool>  flatPotionArc{false};         // [input] flat_potion_arc: flat F2 / F3, a throwing potion aimed with an arc and a circle, stopped by a monster on the way (vr/flat_lob.h)
     std::atomic<float> flatPotionMaxCells{25.0f};   // [input] flat_potion_max_cells: ... the circle's farthest from the hero (flatlob::ClampMaxCells)
     std::atomic<bool>  flatPotionAimEnemy{true};    // [input] flat_potion_aim_enemy: ... the crosshair on a hostile monster within the cap throws at it

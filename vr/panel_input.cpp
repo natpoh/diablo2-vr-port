@@ -359,7 +359,19 @@ void Install() {
     if (!g_in.dispatch) g_in.dispatch = d2rsig::Hook(RVA_UI_DISPATCH, kSigUiDispatch, sizeof kSigUiDispatch, (void*)&HookDispatch, (void**)&g_origDispatch);
     if (!g_in.focus) g_in.focus = d2rsig::Hook(RVA_FOCUS_UPDATE, kSigFocusUpdate, sizeof kSigFocusUpdate, (void*)&HookFocus, (void**)&g_origFocus);
     if (!g_in.snap) g_in.snap = d2rsig::Hook(RVA_CURSOR_SNAP, kSigCursorSnap, sizeof kSigCursorSnap, (void*)&HookCursorSnap, (void**)&g_origCursorSnap);
-    bool all = g_in.controller && g_in.request && g_in.activity && g_in.dispatch && g_in.focus && g_in.snap;
+    // D2RLoader 1.4 hooks the UI dispatch itself (its UI message listeners). Ours goes on top of it; where the loader will not
+    // have that, the laser goes in without it rather than not at all (without any of them every menu is in the mouse layout):
+    // the dispatch's own Context is then missing - a panel a laser click opens may see the mouse layout for that message.
+    const bool dispatchGone = !g_in.dispatch && d2rsig::HookGivenUp(RVA_UI_DISPATCH);
+    if (dispatchGone) {
+        static bool told = false;
+        if (!told) {
+            told = true;
+            Log("vrcam: laser - the UI dispatch's hook would not go in on top of D2RLoader's own: the laser goes in without it "
+                "(a panel a laser click opens may flip to the mouse layout for that click)");
+        }
+    }
+    bool all = g_in.controller && g_in.request && g_in.activity && (g_in.dispatch || dispatchGone) && g_in.focus && g_in.snap;
     for (int i = 0; i < 6; ++i) {
         if (!g_in.pointer[i])
             g_in.pointer[i] = d2rsig::Hook(RVA_POINTER[i], PointerSig(i), PointerSigSize(i), (void*)kHookPointer[i], (void**)&g_origPointer[i]);
@@ -371,8 +383,10 @@ void Install() {
         return;
     }
     g_ready.store(true, std::memory_order_release);
-    Log("vrcam: laser - the controller layout is kept while the laser is the mouse: preflight, layout request, layout query, "
-        "UI dispatch, focus and its snap, and the six pointer callbacks hooked");
+    Log(g_in.dispatch ? "vrcam: laser - the controller layout is kept while the laser is the mouse: preflight, layout request, layout query, "
+                        "UI dispatch, focus and its snap, and the six pointer callbacks hooked"
+                      : "vrcam: laser - the controller layout is kept while the laser is the mouse: preflight, layout request, layout query, "
+                        "focus and its snap, and the six pointer callbacks hooked (not the UI dispatch)");
     InstallTooltips();
 }
 

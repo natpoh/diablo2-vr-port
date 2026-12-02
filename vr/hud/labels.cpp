@@ -242,6 +242,10 @@ bool HookLabelLayout(void* unit, char* name, int32_t* box, int32_t minX, int32_t
     const bool resized = shown && box && name && item && (std::abs(k - 1.0f) < 0.005f || ResizeLabelBox(name, box, k));
     if (shown && name) NoteLaidOut(name, box, item ? k : -1.0f, (uintptr_t)unit);   // (after the box is made again: its size is part of the key)
     if (shown && box && item) NoteLabelDepth(unit, box, name, lit && (uintptr_t)unit == lit, k, resized);
+    if (shown && item && LootBeamsWantNames()) {   // [hud] loot_beams_show Alt: the game shows this item's name (two or more: Show items is on)
+        uint32_t id = 0;
+        if (SafeRead(&id, (const uint8_t*)unit + 8, sizeof id)) LootBeamsNoteName(id);
+    }
     return shown;
 }
 // The box made again round the name at k times its scale, about the same bottom middle. False: left as it was (the old graphics, a
@@ -776,7 +780,8 @@ void InstallLabelHooks() {
     LabelLookNow(&alpha, &size);   // the view now: the hooks go in the first time any view wants them
     const bool wantBox = alpha < 0.995f;
     const bool wantSize = std::abs(size - 1.0f) > 0.005f || LabelsByDistance() || LabelDepthWanted() || PointHighlightWanted() || OwnLabelsNow() ||
-                          MonsterNamesOwnNow() || NpcNamesOwnNow();   // (point_pickup: whose label; monster_names_own, npc_names_own: the text hook)
+                          MonsterNamesOwnNow() || NpcNamesOwnNow() ||
+                          LootBeamsWantNames();   // (point_pickup: whose label; monster_names_own, npc_names_own: the text hook; loot_beams_show Alt: whose names are shown)
     if (!wantBox && !wantSize) return;
     if (!g_labelPaintIn.load()) {
         if (paintFailed) return;

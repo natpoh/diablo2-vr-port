@@ -1106,7 +1106,7 @@ int D2rvrWristUnitsState() { return engitem::WristUnitsState(); }   // (xr.cpp: 
 
 // The start without ReShade (LoadReShade: no ReShade loaded or joined since 0.203): vr/plugin/reshade_load.cpp
 
-static const char g_info_version[] = "0.227.0";
+static const char g_info_version[] = "0.228.0";
 
 // Who this is. D2RLoader prints "<name> <version> by <author>" for every plugin, and d2r-pcvr (a fork of our 0.152) carries the
 // same id, name and author as we did - "vrcam ... by BodyWalkVR" told a support log nothing. The id stays (the log file
@@ -1213,6 +1213,15 @@ void CheckGameVersion() {
     DWORD got = 0;
     const BOOL ok = ReadFile(f, head, sizeof head, &got, nullptr);
     CloseHandle(f);
+    // the loader's own version, for the support log (1.4.0-beta hooks code 1.3.1 left alone: the UI dispatch, the background wait)
+    if (ok) {
+        const std::string_view text(head, got), key = "D2RLoader v";
+        if (const size_t at = text.find(key); at != std::string_view::npos && at < 512) {
+            size_t end = at + key.size();
+            while (end < text.size() && end - at < 40 && text[end] > ' ') ++end;
+            LogF("vrcam: D2RLoader %.*s (its log; D2R VR made under 1.3.1)", (int)(end - at - key.size() + 1), text.data() + at + key.size() - 1);
+        }
+    }
     const gamever::Version v = ok ? gamever::FindInLog(head, got) : gamever::Version{};
     switch (gamever::Judge(v)) {
         case gamever::Support::Unknown:

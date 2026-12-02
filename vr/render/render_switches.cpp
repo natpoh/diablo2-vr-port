@@ -499,11 +499,21 @@ void ApplyBackgroundSleep() {
         if (Matches(rva, want ? kZero : kTen, 5)) { ++done; continue; }
         if (Matches(rva, want ? kTen : kZero, 5) && d2rsig::Patch(rva, want ? kTen : kZero, 5, want ? kZero : kTen, 5)) ++done;
     }
-    const int state = done == 2 ? (want ? 1 : 0) : 2;
+    // D2RLoader 1.4.0-beta rewrites this wait itself (seen 2026-12-02 in its image): the second site jumps over its
+    // mov ecx, 10 / call Sleep (EB 0A), the window-state reads around both are gone - nothing of ours to patch there.
+    static const uint8_t kLoaderSkips[7] = {0xEB, 0x0A, 0xB9, 0x0A, 0x00, 0x00, 0x00};
+    static int loaderSkips = -1;   // read once (the main loop's code, readable from the first frame)
+    if (loaderSkips < 0 && done == 0 && g_base) {
+        uint8_t at[7] = {};
+        if (env::SafeRead((void*)(g_base + 0xB6C90), at, sizeof at)) loaderSkips = memcmp(at, kLoaderSkips, sizeof at) == 0 ? 1 : 0;
+    }
+    const bool loaders = done == 0 && loaderSkips == 1;
+    const int state = loaders ? 3 : done == 2 ? (want ? 1 : 0) : 2;
     if (state != told) {
         told = state;
         Log(state == 1 ? "vrcam: background sleep removed - full frame rate with the game window behind BodyWalk"
             : state == 0 ? "vrcam: background sleep back (10 ms a frame while the window is behind)"
+            : state == 3 ? "vrcam: background sleep - D2RLoader rewrote the game's background wait itself (1.4: the sleep jumped over): left to it"
                          : "vrcam: background sleep NOT patched (code not decrypted yet, or another build)");
     }
 }
@@ -557,8 +567,15 @@ void Find() {
             return;
         }
     }
+    // (its table is loaded some 10 s after the start, with the game's data: "NOT found" is said only when it is still not there 2 minutes in -
+    // said at the first look it was a false alarm in every log, D2RLoader 1.3.1 and 1.4 alike)
+    static ULONGLONG firstLook = 0;
+    if (!firstLook) firstLook = GetTickCount64();
     static bool told = false;
-    if (!told) { told = true; Log("vrcam: the game's see-through wall alpha NOT found (another build?) - walls fade as the game has them"); }
+    if (!told && GetTickCount64() - firstLook > 120000) {
+        told = true;
+        Log("vrcam: the game's see-through wall alpha NOT found 2 minutes in (another build?) - walls fade as the game has them");
+    }
 }
 
 // On the update thread: the alpha the view wants, written when it changes.

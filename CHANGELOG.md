@@ -1,5 +1,22 @@
 # What's new in D2R VR
 
+## 0.228.0
+
+D2R VR moves to D2RLoader 1.4.0-beta: the laser works in the menus under it again.
+
+- **D2RLoader 1.4.0-beta**: the new D2RLoader puts its own hook on the game's menu function the laser hands its clicks to, and refused
+  ours on top of it, so under 1.4 a laser click made the game switch to its mouse layout - the menu fell apart with the toolbar in the
+  middle, in VR and in flat alike - and the log filled with the loader's refused patches. D2R VR now sees a function the loader hooked first,
+  asks for it once and works without that one hook: the menus stay as they are under the laser. Background speed (BgSleep) and the see-through
+  walls are found under 1.4 too. Still runs under 1.3.1 as before. From your reports (urzhya) - thank you.
+- **Setup installs D2RLoader 1.4.0-beta**: in a game folder with no D2RLoader, Setup (and D2R VR Settings, Run, "Download and install
+  D2RLoader 1.4.0-beta") downloads D2RLoader's own 1.4.0-beta ZIP from its GitHub releases, checks its SHA-256 and unpacks it beside D2R.exe;
+  your D2RLoader settings stay. Over 1.3.1 both offer the update and never force it - D2R VR runs under 1.3.1 too. Before you update: once
+  you play under 1.4, it saves your characters in its own format, which 1.3.1 cannot read. When 1.4 asks whether to load D2R VR's plugins,
+  click "Always allow this mod".
+- **To try: a pillar of light over the loot** (`[hud] loot_beams`, off; Mechanics, "Loot beams: a pillar of light over the loot"): items on the floor near you get a
+  beam in the colour of their name - unique gold, set green, rare yellow, magic blue. Not yet tried in the game by us.
+
 ## 0.227.0
 
 The Paladin's Charge goes where you look, spells aimed along a sword like a wand, and fixes for crashes from your reports.

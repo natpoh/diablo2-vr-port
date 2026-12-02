@@ -16,6 +16,7 @@
 namespace skel { struct Input; }
 namespace throwborn { struct AimAsk; }
 namespace pointcast { struct Arc; enum class Element : uint8_t; }
+namespace lootbeams { struct Drawn; }   // [hud] loot_beams (vr/loot_beams.h)
 
 namespace vrc {
 
@@ -55,6 +56,13 @@ bool FlatLobShown(pointcast::Arc* arc, float ring[3], float rgb[3]);
 // ... [input] flat_potion_bottle: the potions in flight now, two capsules each (world units: a, b, radius - the body, then the neck) and the potion's element;
 // how many bottles were written (up to maxBottles: a, b, radius hold twice as many)
 int FlatLobBottles(float (*a)[3], float (*b)[3], float* radius, pointcast::Element* element, int maxBottles);
+
+// vr/input/flat_click.cpp: [hud] loot_beams (vr/loot_beams.h) - the floor's items read on the game's UI thread (gamestate's read of the hands), an
+// item's name the game laid out (labels.cpp: Show items on), whether the label hooks are wanted for that, and the beams to draw now (the render thread)
+void LootBeamsUiRead();
+void LootBeamsNoteName(uint32_t unitId);
+bool LootBeamsWantNames();
+int LootBeamsNow(::lootbeams::Drawn* out);
 
 // vr/input/pad.cpp: the stick turned onto the game's screen, BodyWalk's pad mirror, the flat raw controls, XInput's detours, the input log
 void InputLogF(const char* fmt, ...);

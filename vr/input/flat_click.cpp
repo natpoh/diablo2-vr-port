@@ -5,6 +5,7 @@
 #include "../flat_arrow.h"      // [bow] arrow_flight_flat
 #include "../flat_shot.h"       // [input] flat_shot_at_crosshair
 #include "../flat_lob.h"        // [input] flat_potion_arc
+#include "../loot_beams.h"      // [hud] loot_beams
 #include "../flat_lob_cells.h"  // [input] flat_potion_walls
 #include "../potion_hide.h"     // [input] flat_potion_bottle: the game's own potion hidden while ours flies
 #include "../shot_release.h"    // the shot at release: the hero's arrow turned at the server's create
@@ -373,6 +374,104 @@ void FlatItemScan() {
         it.heroCells = heroCells;
         return s.n < la::MaxItems;
     });
+}
+
+// [hud] loot_beams (vr/loot_beams.h): a pillar of light over the items on the floor. The floor is read on the game's UI thread (gamestate's read of
+// the hands, every 200 ms): the client's units, type 4, on the ground or dropping, within lootbeams::kRangeCells of the hero, each with its quality
+// and flags (item data +0x10: +0x00, +0x18), its class's code and base tier (gamestate's Items table) - the client's own, so a player who joined
+// another's game sees the beams of that game too. The render thread (effects.cpp) takes this read's beams, fades them in and out (lootbeams::Fader)
+// and hands them to D2R_DepthFog.fx (Beams). The game's item labels laid out (labels.cpp HookLabelLayout) say whether Show items is on.
+namespace {
+SRWLOCK g_lbLock = SRWLOCK_INIT;
+lootbeams::Lying g_lbShown[lootbeams::kMaxBeams];   // this read's beams (Select), under g_lbLock
+int g_lbCount = 0;
+std::atomic<ULONGLONG> g_lbNamesMany{0};            // when the game last laid out two items' names within lootbeams::kNamesMs
+lootbeams::NamesSeen g_lbNames;                     // the game's UI thread (HookLabelLayout)
+}
+void LootBeamsNoteName(uint32_t unitId) {
+    const ULONGLONG now = GetTickCount64();
+    g_lbNames.Note(unitId, now);
+    if (g_lbNames.Many(now)) g_lbNamesMany.store(now, std::memory_order_relaxed);
+}
+// The label hooks (labels.cpp InstallLabelHooks) go in while the beams wait for Show items.
+bool LootBeamsWantNames() { return g_set.lootBeams.load() && g_set.lootBeamsShow.load() == lootbeams::kShowAlt; }
+void LootBeamsUiRead() {
+    namespace lb = lootbeams;
+    static int toldCount = -1;
+    static ULONGLONG at = 0;
+    const ULONGLONG now = GetTickCount64();
+    if (!g_set.lootBeams.load() || !g_enabled.load()) {
+        AcquireSRWLockExclusive(&g_lbLock); g_lbCount = 0; ReleaseSRWLockExclusive(&g_lbLock);
+        toldCount = -1;
+        return;
+    }
+    if (now - at < (ULONGLONG)lb::kScanMs) return;
+    at = now;
+    float look[3];
+    const uintptr_t table = d2rsig::Addr(RVA_FLAT_UNITS);
+    lb::Lying lying[96];
+    int n = 0;
+    if (table && LookAtNow(look)) {
+        const float floorY = look[1], gx = look[0] - floorY * flatground::kShear, gz = look[2] - floorY * flatground::kShear;
+        const lb::Which which = g_set.lootBeamsWhich.load() == lb::kAll ? lb::kAll : lb::kValuable;
+        const int runeMin = g_set.lootBeamsRuneMin.load();
+        auto read = [](void* d, uintptr_t src, size_t len) { return src >= 0x10000 && SafeRead(d, (const void*)src, len); };
+        unitscan::EachUnit(read, table, 4, [&](uintptr_t addr, const unitscan::Unit& u) {
+            if (!unleashed::lootaim::OnFloor(unitscan::Field32(u, unitscan::kOffType), unitscan::Field32(u, unitscan::kOffMode))) return true;
+            uint32_t cell[2] = {};
+            if (!read(cell, unitscan::Field64(u, unitscan::kOffPath) + 0x10, sizeof cell) || !cell[0] || !cell[1] || cell[0] > 200000u || cell[1] > 200000u) return true;
+            const float x = 2.0f * cell[0] + 1.0f, z = 2.0f * cell[1] + 1.0f;
+            const float cells = std::hypot(x - gx, z - gz) / 2.0f;
+            if (!(cells <= lb::kRangeCells)) return true;
+            lb::Facts f;
+            uintptr_t data = 0;
+            if (!read(&data, addr + 0x10, sizeof data) || !read(&f.quality, data, sizeof f.quality) || !read(&f.flags, data + 0x18, sizeof f.flags)) return true;
+            const uint32_t cls = unitscan::Field32(u, unitscan::kOffClass);
+            f.code = gamestate::CodeOfItemClass(cls);
+            f.tier = gamestate::TierOfItemClass(cls);
+            const int pr = lb::Priority(f, which, runeMin);
+            if (pr <= 0) return true;
+            lb::Lying& it = lying[n++];
+            it.id = unitscan::Field32(u, unitscan::kOffId);
+            it.at[0] = x + floorY * flatground::kShear; it.at[1] = floorY; it.at[2] = z + floorY * flatground::kShear;
+            it.cells = cells;
+            it.priority = pr;
+            it.rgb = lb::Colour(f);
+            return n < (int)(sizeof lying / sizeof lying[0]);
+        });
+    }
+    lb::Lying shown[lb::kMaxBeams];
+    const int k = lb::Select(lying, n, lb::kMaxBeams, shown);
+    AcquireSRWLockExclusive(&g_lbLock);
+    std::copy(shown, shown + k, g_lbShown);
+    g_lbCount = k;
+    ReleaseSRWLockExclusive(&g_lbLock);
+    if (k != toldCount) {
+        toldCount = k;
+        LogF("vrcam: loot beams - %d over the floor's items (%d worth one within %.0f cells; [hud] loot_beams_which %s)", k, n, lb::kRangeCells,
+             g_set.lootBeamsWhich.load() == lb::kAll ? "all" : "valuable");
+    }
+}
+// The render thread: the beams to draw now (faded), at most lootbeams::kMaxBeams; 0 when none. Hidden (faded out) while a menu is open, in VR F1
+// (seen from above a pillar is a glare on the hero's floor), and with [hud] loot_beams_show Alt while Show items is off.
+int LootBeamsNow(lootbeams::Drawn* out) {
+    namespace lb = lootbeams;
+    static lb::Fader fader;
+    const ULONGLONG now = GetTickCount64();
+    if (!g_set.lootBeams.load()) { fader.Clear(); return 0; }
+    const bool held = lb::ShowItemsHeld((GetAsyncKeyState(VK_MENU) & 0x8000) != 0, gamecmd::Pressed(0x25),
+                                        now - g_lbNamesMany.load(std::memory_order_relaxed) <= (ULONGLONG)lb::kNamesMs);
+    const lb::Show show = g_set.lootBeamsShow.load() == lb::kShowAlways ? lb::kShowAlways : lb::kShowAlt;
+    const bool visible = g_enabled.load() && !gamestate::MenuOpen() && viewgate::Number() != 1 && lb::Visible(show, held);
+    lb::Lying shown[lb::kMaxBeams];
+    int n = 0;
+    if (visible) {
+        AcquireSRWLockShared(&g_lbLock);
+        n = g_lbCount;
+        std::copy(g_lbShown, g_lbShown + n, shown);
+        ReleaseSRWLockShared(&g_lbLock);
+    }
+    return fader.Step(now, shown, n, out);
 }
 
 // [debug] point_pickup_ray (vr/render/effects/effects.cpp): the ray the pick used last, world units - the game's UI thread writes, the render thread reads

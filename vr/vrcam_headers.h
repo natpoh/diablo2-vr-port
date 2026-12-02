@@ -192,6 +192,7 @@ namespace gamestate { bool QueueHandWalk(void (*fn)()); }   // ... and the stick
 namespace gamestate { bool NpcDialogOnly(); bool NpcTalkOnly(); }   // an NPC's dialogue box (Talk / Trade / Cancel) is the only menu open (gamestate.cpp)
 namespace hud { void SetPanelNoBar(bool on); }   // [hud] npc_dialog_no_bar: that box's panel without the toolbar (hud.cpp)
 namespace gamestate { uint32_t CodeOfItemClass(uint32_t classId); }   // [weight] grab_items: an item class's code, 0 not known (gamestate.cpp)
+namespace gamestate { int TierOfItemClass(uint32_t classId); }   // [hud] loot_beams: an item class's base tier, 1 normal .. 3 elite, 0 none (gamestate.cpp)
 namespace gamestate { int HeadSide(); }   // [shield] heads_hang: the hand slot a Necromancer's head (ItemTypes head) is in: 1 left, 0 right, -1 none (gamestate.cpp)
 #include "d2r_vr_state.h"
 

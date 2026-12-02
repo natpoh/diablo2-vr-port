@@ -2895,6 +2895,76 @@ float3 PointArc(float3 c, float2 p, int eye)
     return 1.0 - (1.0 - c) * (1.0 - saturate(light));   // screen: adds light, never overbrights
 }
 
+// vrcam [hud] loot_beams (vr/loot_beams.h; the idea The Division's, and bearstonem/d2r-pcvr's loot beams): a pillar of light over each item on the
+// floor worth one, in the colour the game writes its name in, and a soft glow on the floor round its foot - so loot dropped in a fight is found
+// again from inside. Each pixel's ray is tested against each beam's vertical axis (where the ray passes nearest it across the ground); the beam
+// counts only where that point lies in front of what the game drew there, so walls, monsters and hills in front hide it and the sky behind does
+// not. The core narrows to 30 % at the top and fades out above a quarter of the height; a slow shimmer climbs it. Added light (screen), never
+// overbright. BeamOn = false (the default, and all vrcam sends while no beam shows) leaves the picture exactly as it was.
+//   BeamPos[i]  xyz the item's spot on the floor (world units, relative to where the hands hang), w its strength 0 .. 1 (fade, brightness)
+//   BeamCol[i]  rgb the colour, w a phase for its shimmer
+//   BeamShape   x the core's radius at the foot, y the height, z the floor glow's radius (world units), w how many beams
+//   BeamMore    x how near the ground must be to the foot's height for the glow (world units), y seconds (wrapped)
+// Hard edges (vr/phantom_rect.h draws the pass only in their boxes - lootbeams::Box): nothing past 6 core radii from the axis, below the foot or
+// above the top; the floor glow nothing past 2 of its radii or off the foot's height by BeamMore.x.
+uniform bool BeamOn < hidden = true; > = false;
+uniform float4 BeamPos[16] < hidden = true; >;
+uniform float4 BeamCol[16] < hidden = true; >;
+uniform float4 BeamShape < hidden = true; > = float4(0.5, 30.0, 2.0, 0.0);
+uniform float4 BeamMore < hidden = true; > = float4(0.7, 0.0, 0.0, 0.0);
+
+// BEAMS-BEGIN (cleanroom/tests/loot_beams_fx_test.cpp compiles the text between these marks and runs it on WARP)
+// The light the beams give this eye's ray ro + t rd (rd unit); back: the eye's CamBack, sceneZ: the view depth the game drew here (1e9 none).
+float3 BeamsLight(float3 ro, float3 rd, float3 back, float sceneZ)
+{
+    const float rdv = max(dot(rd, -back), 1e-4);
+    const float tScene = sceneZ / rdv;                 // along this ray, where the game's picture has its surface
+    const bool surf = sceneZ < 1e8;
+    const float3 p = ro + rd * tScene;                 // that surface (for the floor glow)
+    const float R = max(BeamShape.x, 1e-4), H = max(BeamShape.y, 1e-3), G = max(BeamShape.z, 1e-3);
+    const float time = BeamMore.y;
+    const float2 dxz = rd.xz;
+    const float dd = max(dot(dxz, dxz), 1e-8);
+    float3 light = 0.0;
+    [loop] for (int i = 0; i < 16; ++i)
+    {
+        if (i >= (int)BeamShape.w) break;
+        const float4 b = BeamPos[i];
+        if (b.w <= 0.0) continue;
+        const float4 col = BeamCol[i];
+        const float t = dot(b.xz - ro.xz, dxz) / dd;   // nearest the axis, across the ground
+        [branch] if (t > 0.0)
+        {
+            const float h = (ro.y + t * rd.y - b.y) / H;   // 0 the floor, 1 the top
+            [branch] if (h > 0.0 && h < 1.0)
+            {
+                const float r = R * lerp(1.0, 0.3, h);
+                const float d = length(ro.xz + t * dxz - b.xz) / r;
+                [branch] if (d < 6.0)
+                {
+                    const float front = smoothstep(-R, 0.5 * R, tScene - t);   // in front of what the game drew there
+                    const float along = smoothstep(0.0, 0.015, h) * (1.0 - smoothstep(0.25, 1.0, h));
+                    const float shimmer = 0.82 + 0.18 * sin(h * 40.0 - time * 2.5 + col.w);
+                    const float core = exp(-d * d), halo = exp(-d * d / 9.0) * (1.0 - smoothstep(4.0, 6.0, d));
+                    const float a = along * front * shimmer * b.w;
+                    light += col.rgb * (0.75 * core + 0.25 * halo) * a + core * core * core * a * 0.1;   // a little white at the very heart
+                }
+            }
+        }
+        [branch] if (surf && abs(p.y - b.y) < BeamMore.x)   // the glow on the floor round its foot
+        {
+            const float g = length(p.xz - b.xz) / G;
+            if (g < 2.0) light += col.rgb * exp(-g * g * 2.5) * (0.5 + 0.1 * sin(time * 2.0 + col.w)) * (1.0 - smoothstep(1.6, 2.0, g)) * b.w;
+        }
+    }
+    return light;
+}
+// BEAMS-END
+float3 Beams(float3 c, float3 ro, float3 rd, float3 back, float sceneZ)
+{
+    return 1.0 - (1.0 - c) * (1.0 - saturate(BeamsLight(ro, rd, back, sceneZ)));   // screen: adds light, never overbrights
+}
+
 // vrcam [hud] hand_vitals, style "orbs" (vr/hand_orbs.h, VR first person F4 only): the hero's life (red) and mana (blue) as two glass balls
 // with liquid in them, one on the back of each wrist like a medallion. They are real 3D objects, ray-cast per eye in the world's own
 // frame (the capsules' and the lines' above: world units, relative to where the hands hang, each eye from its own camera), so they have
@@ -3658,6 +3728,11 @@ float3 Phantom(float4 pos, float2 uv, int eye, bool made)
 {
     float3 c = tex2D(FogColorSmp, uv).rgb;
     [branch] if (HitboxOn) c = Hitboxes(c, pos.xy, eye);
+    [branch] if (BeamOn)   // [hud] loot_beams: the pillars of light over the loot, in the game's depth
+    {
+        const float d = OverlayDepth(uv, eye, made);
+        c = Beams(c, eye == 0 ? PhantomEye0 : PhantomEye1, PixelRayDir(pos.xy, eye), eye == 0 ? CamBack0 : CamBack1, d > 1e-6 ? NearPlane / d : 1e9);
+    }
     [branch] if (PaOn) c = PointArc(c, pos.xy, eye);   // [gameplay] teleport_circle: the point skill's beam and ring
     [branch] if (OrbOn)   // the life and mana balls on the wrists: this eye's ray, the game's depth here
     {

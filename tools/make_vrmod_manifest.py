@@ -143,13 +143,16 @@ def version_from_source(root=ROOT):
 
 
 def installer_archive_hashes(iss=ISS):
-    """The two D2RLoader ZIP hashes D2R_VR_Setup.iss accepts (the current one and the historical one)."""
+    """The D2RLoader ZIP hashes D2R_VR_Setup.iss accepts: D2RLoaderSha256, and D2RLoaderSha256Historical where there is one
+    (1.3.1's ZIP was repacked under the same name; 1.4.0-beta's GitHub ZIP has one hash)."""
     text = Path(iss).read_text(encoding="utf-8", errors="replace")
     out = []
-    for name in ("D2RLoaderSha256", "D2RLoaderSha256Historical"):
+    for name, required in (("D2RLoaderSha256", True), ("D2RLoaderSha256Historical", False)):
         m = re.search(r'#define\s+' + name + r'\s+"([0-9a-fA-F]{64})"', text)
         if not m:
-            raise ManifestError(f"{iss}: no #define {name}")
+            if required:
+                raise ManifestError(f"{iss}: no #define {name}")
+            continue
         out.append(m.group(1).lower())
     return out
 

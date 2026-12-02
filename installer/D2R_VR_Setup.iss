@@ -64,15 +64,18 @@
 #define D2RLoaderSite "https://d2rloader.net"
 ; Microsoft's own permanent link to the Visual C++ 2015-2022 Redistributable (x64), which D2RLoader needs (vc_runtime.inc)
 #define VcRedistUrl "https://aka.ms/vs/17/release/vc_redist.x64.exe"
-; The one D2RLoader the mod is made for, fetched only when the player asks (InstallD2RLoader).
-; The SHA-256 is the one d2rloader.net publishes on its download page. On 2026-10-13 its author
-; repacked the 1.3.1 ZIP under the same name (the compression and the order of the files; D2RCore.dll,
-; D2RLoader.exe and d2rloader.mpq are byte for byte the same), so the page lists a new hash as
-; current and the old one as historical: both are accepted, any other file is not.
-#define D2RLoaderZipUrl "https://d2rloader.net/downloads/D2RLoader-1.3.1-beta.zip"
-#define D2RLoaderZip "D2RLoader-1.3.1-beta.zip"
-#define D2RLoaderSha256 "f7bf0287398890b09bcc68b576327e727304bd88f7be80160f9676e8bd6871e2"
-#define D2RLoaderSha256Historical "9286c6b5bff7f1043658411dbea305faa9698b6a455e6441668fc6d02c22aad7"
+; The D2RLoader the mod is made for, fetched only when the player asks (InstallD2RLoader): 1.4.0-beta since 0.228 (2026-12-02,
+; a Battle.net game update moved players to it; Serg: "everyone updates to it"). d2rloader.net offers only its Installer now, which
+; installs whatever release is current when it runs - so the pinned ZIP of the GitHub release v1.4.0-beta is fetched instead, checked
+; against the SHA-256 GitHub publishes for it (its D2RLoader.exe, D2RCore.dll and d2rloader.mpq: the hashes the Installer put in on
+; Serg's PC). Any other file is refused.
+#define D2RLoaderVersion "1.4.0-beta"
+#define D2RLoaderZipUrl "https://github.com/D2RLoader/D2RLoader/releases/download/v1.4.0-beta/D2RLoader-1.4.0-beta.zip"
+#define D2RLoaderZip "D2RLoader-1.4.0-beta.zip"
+#define D2RLoaderSha256 "a4f45cbf28b597874e802019162bb19b1a6d40336761a4c3bf6b0ce9d64c0c95"
+; D2RLoader.exe of the 1.3.1-beta ZIP (both of its packings): an install found with it is offered the update - never forced, D2R VR
+; still runs under 1.3.1. Any other D2RLoader.exe (1.4.0, a newer one) is left alone.
+#define D2RLoader131ExeSha256 "93021dad48533bcfca8a95c69a0cc00cdb9008a3ce6ceba1d04c7aca71985a10"
 ; Per user and writable: BodyWalk writes config.json, imgui.ini and plugins\ beside its exe.
 ; BodyWalk Portable is part of the mod, in the mod's folder (an earlier install's, beside D2R.exe, is moved there). It writes nothing
 ; beside itself (1.74 on): settings, configs and plugins go to %LOCALAPPDATA%\BodyWalkVR.
@@ -111,6 +114,9 @@ UninstallDisplayName={#ModDisplay} {#ModVersion}
 [Messages]
 SelectDirLabel3=Setup will install D2R VR into the folder of Diablo II: Resurrected - the one with D2R.exe and D2RLoader.exe. If you have more than one copy of the game, pick the one you want the mod in. D2R VR is a D2RLoader mod: it goes into its own folder there, mods\D2R-VR ({#SettingsDisplay} stays next to D2R.exe).
 SelectDirBrowseLabel=If this is not your game's folder, click Browse.
+; D2RLoader 1.4 asks before it loads a mod's plugins (its d2rloader.toml: "Always allow this mod" in the prompt adds the mod to trusted_mods)
+FinishedLabel=Setup has finished installing D2R VR.%n%nWhen the game starts, D2RLoader 1.4 asks whether to load D2R VR's plugins: click "Always allow this mod" (then it does not ask again).
+FinishedLabelNoIcons=Setup has finished installing D2R VR.%n%nWhen the game starts, D2RLoader 1.4 asks whether to load D2R VR's plugins: click "Always allow this mod" (then it does not ask again).
 
 [Files]
 ; D2R VR Authentic Settings beside D2R.exe (the launcher's START and Settings button name it there)
@@ -269,11 +275,11 @@ end;
 // (BundleLauncher after the mod is in; launcher_bundle.inc - installer\tests\mod_layout_test.iss runs it for real with a stand-in).
 #include "launcher_bundle.inc"
 
-// D2RLoader 1.3.1 into the game's folder, on the player's click: downloaded from
-// d2rloader.net (checked against the SHA-256 it publishes, the current or the historical one),
-// unpacked by PowerShell to a folder of its own, and the contents of the folder
-// D2RLoader.exe is in copied beside D2R.exe. A player found the download refused
-// by Edge and Chrome (2026-10-08). True when D2RLoader.exe is there afterwards.
+// D2RLoader 1.4.0-beta into the game's folder, on the player's click (a new install, or the update of a 1.3.1 found there):
+// the GitHub release's ZIP (checked against the SHA-256 GitHub publishes for it), unpacked by PowerShell to a folder of
+// its own, and the contents of the folder D2RLoader.exe is in copied beside D2R.exe - the player's own settings
+// (d2rloader\config: d2rloader.toml with default_mod, the mods they trust) kept where they are there already. A player
+// found the download refused by Edge and Chrome (2026-10-08). True when D2RLoader.exe is there afterwards.
 function InstallD2RLoader(GameDir: String): Boolean;
 var
   Zip, Unpack, Script, Ps, Sum: String;
@@ -281,15 +287,15 @@ var
 begin
   Result := False;
   DownloadPage.Clear;
-  // No hash given to the page (it takes one): the file is checked below against the two published ones.
+  // No hash given to the page (it takes one): the file is checked below against the published one.
   DownloadPage.Add('{#D2RLoaderZipUrl}', '{#D2RLoaderZip}', '');
   DownloadPage.Show;
   try
     try
       DownloadPage.Download;
     except
-      MsgBox('D2RLoader could not be downloaded from d2rloader.net: ' + GetExceptionMessage + #13#10#13#10 +
-             'Try again, or download it from the site yourself.', mbError, MB_OK);
+      MsgBox('D2RLoader could not be downloaded from GitHub (D2RLoader''s releases): ' + GetExceptionMessage + #13#10#13#10 +
+             'Try again, or install it from d2rloader.net yourself.', mbError, MB_OK);
       Exit;
     end;
   finally
@@ -301,22 +307,30 @@ begin
   except
     Sum := '';
   end;
-  if not (SameText(Sum, '{#D2RLoaderSha256}') or SameText(Sum, '{#D2RLoaderSha256Historical}')) then
+  if not SameText(Sum, '{#D2RLoaderSha256}') then
   begin
     DeleteFile(Zip);
-    MsgBox('The file downloaded from d2rloader.net is not the D2RLoader 1.3.1 ZIP the site publishes (its SHA-256 differs), ' +
-           'so nothing was installed.' + #13#10#13#10 + 'Try again, or download D2RLoader from the site yourself.', mbError, MB_OK);
+    MsgBox('The file downloaded is not the D2RLoader {#D2RLoaderVersion} ZIP D2RLoader publishes (its SHA-256 differs), ' +
+           'so nothing was installed.' + #13#10#13#10 + 'Try again, or install D2RLoader from d2rloader.net yourself.', mbError, MB_OK);
     Exit;
   end;
   Unpack := ExpandConstant('{tmp}\d2rloader_unpack');
   Script := ExpandConstant('{tmp}\unpack_d2rloader.ps1');
+  // file by file: a file under d2rloader\config that the game's folder has already is the player's own (never replaced)
   SaveStringToFile(Script,
     'param($Zip, $Unpack, $Game)' + #13#10 +
     '$ErrorActionPreference = ''Stop''' + #13#10 +
     'Expand-Archive -LiteralPath $Zip -DestinationPath $Unpack -Force' + #13#10 +
     '$e = Get-ChildItem -LiteralPath $Unpack -Recurse -Filter ''D2RLoader.exe'' | Select-Object -First 1' + #13#10 +
     'if (-not $e) { exit 3 }' + #13#10 +
-    'Get-ChildItem -LiteralPath $e.DirectoryName | Copy-Item -Destination $Game -Recurse -Force' + #13#10 +
+    '$root = $e.DirectoryName.TrimEnd(''\'') + ''\''' + #13#10 +
+    'foreach ($f in Get-ChildItem -LiteralPath $root -Recurse -File) {' + #13#10 +
+    '  $rel = $f.FullName.Substring($root.Length)' + #13#10 +
+    '  $dst = Join-Path $Game $rel' + #13#10 +
+    '  if ($rel -like ''d2rloader\config\*'' -and (Test-Path -LiteralPath $dst)) { continue }' + #13#10 +
+    '  New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dst) | Out-Null' + #13#10 +
+    '  Copy-Item -LiteralPath $f.FullName -Destination $dst -Force' + #13#10 +
+    '}' + #13#10 +
     'exit 0' + #13#10, False);
   Ps := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
   if not Exec(Ps, '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + Script + '" -Zip "' + Zip + '" -Unpack "' + Unpack +
@@ -333,6 +347,22 @@ begin
   end;
   EnableGlobalExtensions(GameDir);
   Result := True;
+end;
+
+// D2RLoader.exe in the game's folder is the 1.3.1-beta one (by its SHA-256): the update to the current D2RLoader is offered.
+function D2RLoaderIs131(GameDir: String): Boolean;
+var
+  Sum: String;
+begin
+  Result := False;
+  if not FileExists(GameDir + '\D2RLoader.exe') then Exit;
+  try
+    Sum := GetSHA256OfFile(GameDir + '\D2RLoader.exe');
+  except
+    Sum := '';
+  end;
+  Result := SameText(Sum, '{#D2RLoader131ExeSha256}');
+  Log('D2RLoader.exe SHA-256 ' + Sum + ': ' + IntToStr(Ord(Result)) + ' = the 1.3.1-beta one');
 end;
 
 // ---------------------------------------------------------------- versions
@@ -598,12 +628,12 @@ begin
     begin
       // Three buttons: Setup fetches it (only on this click), the site, or back.
       case TaskDialogMsgBox('D2RLoader is not installed in this game folder',
-             'D2R VR runs only under D2RLoader 1.3.1. Setup can download it from d2rloader.net, check it against the ' +
-             'SHA-256 the site publishes and unpack it into the game''s folder, beside D2R.exe.',
-             mbConfirmation, MB_YESNOCANCEL, ['Download and install D2RLoader 1.3.1', 'Open d2rloader.net', 'Cancel'], 0) of
+             'D2R VR runs only under D2RLoader. Setup can download D2RLoader {#D2RLoaderVersion} from D2RLoader''s releases on GitHub, ' +
+             'check it against the SHA-256 published there and unpack it into the game''s folder, beside D2R.exe.',
+             mbConfirmation, MB_YESNOCANCEL, ['Download and install D2RLoader {#D2RLoaderVersion}', 'Open d2rloader.net', 'Cancel'], 0) of
         IDYES:
           if InstallD2RLoader(Dir) then
-            MsgBox('D2RLoader 1.3.1 is installed in the game''s folder. Setup goes on with D2R VR.', mbInformation, MB_OK)
+            MsgBox('D2RLoader {#D2RLoaderVersion} is installed in the game''s folder. Setup goes on with D2R VR.', mbInformation, MB_OK)
           else
           begin
             Result := False;
@@ -615,6 +645,33 @@ begin
             Result := False;
             Exit;
           end;
+      else
+        begin
+          Result := False;
+          Exit;
+        end;
+      end;
+    end
+    else if D2RLoaderIs131(Dir) then
+    begin
+      // D2RLoader 1.3.1 there: the update offered, never forced (D2R VR runs under both). 1.4 writes the characters in its own format.
+      case TaskDialogMsgBox('D2RLoader 1.3.1 is installed in this game folder',
+             'D2RLoader {#D2RLoaderVersion} is the current one (players moved to it with the latest game update). Setup can download it from ' +
+             'D2RLoader''s releases on GitHub, check it against the SHA-256 published there and put it over 1.3.1; your D2RLoader settings stay.' + #13#10#13#10 +
+             'Note: once you play under {#D2RLoaderVersion}, it saves your characters in its own format, which D2RLoader 1.3.1 cannot read ' +
+             '(going back to 1.3.1 then needs a backup of the saves from before).' + #13#10#13#10 +
+             'D2R VR runs under 1.3.1 as well: keeping it does not stop the install.',
+             mbConfirmation, MB_YESNOCANCEL, ['Update D2RLoader to {#D2RLoaderVersion}', 'Keep D2RLoader 1.3.1', 'Cancel'], 0) of
+        IDYES:
+          if InstallD2RLoader(Dir) then
+            MsgBox('D2RLoader {#D2RLoaderVersion} is installed in the game''s folder. Setup goes on with D2R VR.', mbInformation, MB_OK)
+          else
+          begin
+            Result := False;   // (1.3.1 still there if the download failed: Next again, and Keep goes on)
+            Exit;
+          end;
+        IDNO:
+          Log('D2RLoader 1.3.1 kept (the player''s choice)');
       else
         begin
           Result := False;

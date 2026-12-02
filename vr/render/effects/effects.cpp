@@ -3,6 +3,7 @@
 // uniform of the effect each present (EffectsBegin) - the fx namespace, cut whole from vr/vrcam.cpp (docs/plan_modules.md M15; its split
 // into per-feature uniform writers is a change of code, later). What it gives: vr/render/effects/effects.h. It sees vrcam.cpp's headers.
 #include "../../vrcam_headers.h"
+#include "../../loot_beams.h"   // [hud] loot_beams
 #include "../../flatvr_feed.h"   // [render] flatvr_feed: FlatVR's picture and depth without ReShade
 #include "../../resize_drain.h"   // [render] resize_drain: the GPU drained before the game resizes or releases DLSS, no stale replay
 #include "../../apply_keep_size.h"   // [render] apply_keep_size: the game's Apply does not resize its swap chain inside its frame
@@ -3454,6 +3455,36 @@ template <class RT> void EffectsBegin(RT* rt, reshade::api::command_list* cl) {
                 SetFloats(rt, "PaSize", size, 4);
             }
             paWas = on;
+        }
+        {   // [hud] loot_beams (vr/loot_beams.h): a pillar of light over the items on the floor worth one, in their names' colour - the effect's Beams
+            // (reshade/D2R_DepthFog.fx), drawn in the scene's depth (walls and monsters in front hide them); world units from where the hands hang
+            static bool beamWas = false;
+            static bool told = false;
+            const bool fxHas = rt->find_uniform_variable("D2R_DepthFog.fx", "BeamOn").handle != 0;
+            lootbeams::Drawn d[lootbeams::kMaxBeams];
+            const int n = LootBeamsNow(d);
+            if (n > 0 && !fxHas && !told) { told = true; Log("vrcam: loot beams - D2R_DepthFog.fx has no BeamOn: an older one, copy the new one in (no beams drawn)"); }
+            const bool on = fxHas && n > 0;
+            if (on || beamWas) SetBool(rt, "BeamOn", on);
+            if (on) {
+                const float eyeAt[3] = {g_eyeWorld[0].load(), g_eyeWorld[1].load(), g_eyeWorld[2].load()};
+                const float upm = std::max(1.0f, ViewHeight()) / UserEyeHeightM();
+                const float bright = std::clamp(g_set.lootBeamsBrightness.load(), 10.0f, 100.0f) * 0.01f;
+                float pos[lootbeams::kMaxBeams][4] = {}, col[lootbeams::kMaxBeams][4] = {};
+                for (int i = 0; i < n; ++i) {
+                    for (int c = 0; c < 3; ++c) pos[i][c] = d[i].at[c] - eyeAt[c];
+                    pos[i][3] = d[i].strength * bright;
+                    col[i][0] = d[i].rgb.r; col[i][1] = d[i].rgb.g; col[i][2] = d[i].rgb.b;
+                    col[i][3] = float(d[i].id % 97u) * 0.37f;   // each beam's shimmer its own phase
+                }
+                SetFloats(rt, "BeamPos", &pos[0][0], (size_t)lootbeams::kMaxBeams * 4);
+                SetFloats(rt, "BeamCol", &col[0][0], (size_t)lootbeams::kMaxBeams * 4);
+                const float shape[4] = {lootbeams::kCoreM * upm, lootbeams::kHeightM * upm, lootbeams::kGlowM * upm, (float)n};
+                SetFloats(rt, "BeamShape", shape, 4);
+                const float more[4] = {lootbeams::kFloorTolM * upm, (float)fmod((double)QpcUs() * 1e-6, 1000.0), 0.0f, 0.0f};
+                SetFloats(rt, "BeamMore", more, 4);
+            }
+            beamWas = on;
         }
         {   // [hud] hand_vitals_style orbs (vr/hand_orbs.h): the life and mana balls on the wrists - the hero's arm as posed, the numbers, into the effect's
             // uniforms (world units, relative to where the hands hang, like the capsules above); the effect ray-casts them per eye with the game's depth

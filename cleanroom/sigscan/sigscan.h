@@ -34,8 +34,15 @@ bool NotInBuild(uint64_t rva);
 // has. Where it moved, bytes that move with the code (call targets,
 // RIP-relative offsets) are not compared, and the hook and the patch are given
 // the bytes that are there.
+// A function whose entry another hooked before us (a jump out of the game, the expected bytes
+// after it - D2RLoader 1.4 does that to the UI dispatch) checks out, and our hook is asked for on
+// top of it. Bytes that differ are told apart here, before the loader is asked: its check logs an
+// error for every mismatch.
 bool Check(uint64_t rva, const void* expected, uint32_t size);
+// A hook the loader refused is asked for again at most foreign::kHookTries times, then given up
+// for the game (one line in the log); HookGivenUp tells the caller, which goes on without it.
 bool Hook(uint64_t rva, const void* expected, uint32_t size, void* detour, void** original);
+bool HookGivenUp(uint64_t rva);
 bool Patch(uint64_t rva, const void* expected, uint32_t expectedSize, const void* bytes, uint32_t size);
 
 // For the log and the settings program: "game code: all 54 addresses found

@@ -2732,6 +2732,9 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/laser_tooltip_test.cpp")
     add_executable(laser_tooltip_test tools/laser_tooltip_test.cpp)
     target_compile_options(laser_tooltip_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
 endif()
+# An entry another hooked before us (D2RLoader 1.4 on the UI dispatch) and a refused hook's tries (cleanroom/sigscan/foreign_hook.h): foreign_hook_test
+add_executable(foreign_hook_test cleanroom/tests/foreign_hook_test.cpp)
+target_compile_options(foreign_hook_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/dump_loader/D2R_image.bin")
     # The address resolver on the game's snapshot: sigscan_test dump_loader/D2R_image.bin
     add_executable(sigscan_test cleanroom/tests/sigscan_test.cpp)
@@ -2798,6 +2801,14 @@ target_compile_options(flat_arrow_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
 # [input] flat_potion_arc (vr/flat_lob.h): a throwing potion in flat F2 / F3 aimed with VR's arc and circle, stopped by a monster on the way: flat_lob_test
 add_executable(flat_lob_test cleanroom/tests/flat_lob_test.cpp)
 target_compile_options(flat_lob_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
+# [hud] loot_beams (vr/loot_beams.h): which item on the floor gets a pillar of light, its colour, the fade, Show items held: loot_beams_test
+add_executable(loot_beams_test cleanroom/tests/loot_beams_test.cpp)
+target_compile_options(loot_beams_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
+# ... and the effect's own pillars (reshade/D2R_DepthFog.fx, the BEAMS marks) compiled and run on WARP: loot_beams_fx_test
+add_executable(loot_beams_fx_test cleanroom/tests/loot_beams_fx_test.cpp)
+target_compile_definitions(loot_beams_fx_test PRIVATE LOOTBEAMS_FX_PATH="${CMAKE_CURRENT_SOURCE_DIR}/reshade/D2R_DepthFog.fx")
+target_link_libraries(loot_beams_fx_test PRIVATE d3d11 d3dcompiler)
+target_compile_options(loot_beams_fx_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
 # [input] flat_shot_at_crosshair (vr/flat_shot.h): which flat clicks lose the hovered unit and go to the crosshair: flat_shot_test
 add_executable(flat_shot_test cleanroom/tests/flat_shot_test.cpp)
 target_compile_options(flat_shot_test PRIVATE /utf-8 /W4 /EHsc /permissive-)

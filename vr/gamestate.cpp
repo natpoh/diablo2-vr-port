@@ -51,6 +51,7 @@
 #include "apply_keep_size.h"   // [render] apply_keep_size: the Apply's own resize in the middle of the game's frame left out
 #include "sigscan.h"
 #include "minimap_side.h"
+namespace vrc { void LootBeamsUiRead(); }   // [hud] loot_beams: the floor's items, read here on the UI thread (vr/input/flat_click.cpp)
 #include "map_zoom.h"   // [hud] map_stick_zoom: the big map's zoom, the game's own (bigzoom, below)
 #include "flat_map_zoom.h"   // [hud] flat_map_zoom: the flat game's map, the same call, + / - in eighths
 #include "plate_world.h"   // the hook's latest anchor for the plate, taken with each read (FollowBox)
@@ -686,6 +687,46 @@ void BuildClassKinds() {
 std::atomic<uint32_t> g_classCode[kClassKinds] = {};
 std::atomic<uint32_t> g_classCodeCount{0};
 bool g_classCodesBuilt = false;   // the UI thread only
+// [hud] loot_beams (vr/loot_beams.h): each item class's base tier - 1 normal, 2 exceptional, 3 elite, 0 not a weapon or armour - from its row's
+// ubercode and ultracode (the same base's exceptional and elite codes): the class's own code equal to its ultracode is elite, to its ubercode
+// exceptional, any other with them set normal. Their places in a row are found from two rows whose codes are known: a cap (xap, uap) and a hand
+// axe (9ha, 7ha). A white elite armour gets a beam (Larzuk's sockets, a runeword's base), a white cap does not.
+std::atomic<uint8_t> g_classTier[kClassKinds] = {};
+std::atomic<uint32_t> g_classTierCount{0};
+void BuildClassTiers(const DataTables::TableView& v, const uint8_t* hax, uint32_t haxSize, const uint8_t* cap, uint32_t capSize, int codeAt, uint32_t n) {
+    auto find = [&](const char* forCap, const char* forHax) {
+        for (uint32_t o = 0; o + 4 <= std::min({capSize, haxSize, v.rowSize}); o += 4) {
+            uint32_t a, b;
+            memcpy(&a, cap + o, 4);
+            memcpy(&b, hax + o, 4);
+            if (a == Four(forCap) && b == Four(forHax) && (int)o != codeAt) return (int)o;
+        }
+        return -1;
+    };
+    const int uber = find("xap ", "9ha "), ultra = find("uap ", "7ha ");
+    if (uber < 0 || ultra < 0) {
+        Log("gamestate: item tiers by class - the ubercode / ultracode places in the Items table not found: loot beams judge white items by their sockets only");
+        return;
+    }
+    auto set = [](uint32_t c) { return c != 0 && c != 0x20202020u; };
+    uint32_t elite = 0, exceptional = 0;
+    for (uint32_t i = 0; i < n; ++i) {
+        const uint8_t* row = (const uint8_t*)v.rows + (size_t)i * v.rowSize;
+        uint32_t c, u, x;
+        memcpy(&c, row + codeAt, 4);
+        memcpy(&u, row + uber, 4);
+        memcpy(&x, row + ultra, 4);
+        const uint8_t tier = !set(u) && !set(x) ? 0 : c == x ? 3 : c == u ? 2 : 1;
+        elite += tier == 3;
+        exceptional += tier == 2;
+        g_classTier[i].store(tier, std::memory_order_relaxed);
+    }
+    g_classTierCount.store(n, std::memory_order_release);
+    char b[200];
+    snprintf(b, sizeof b, "gamestate: item tiers by class ready (ubercode at +0x%X, ultracode at +0x%X; %u exceptional, %u elite bases) - for loot beams",
+             (unsigned)uber, (unsigned)ultra, exceptional, elite);
+    Log(b);
+}
 void BuildClassCodes() {
     g_classCodesBuilt = true;
     if (!g_tables || !g_tables->getTable || !g_tables->findRowByCode) return;
@@ -711,6 +752,7 @@ void BuildClassCodes() {
         g_classCode[i].store(c, std::memory_order_relaxed);
     }
     g_classCodeCount.store(n, std::memory_order_release);
+    BuildClassTiers(v, rows[1], sizes[1], rows[2], sizes[2], offset, n);
     char b[160];
     snprintf(b, sizeof b, "gamestate: item codes by class ready (%u rows, the code at +0x%X of a row) - for the copy of an item taken off the ground", n, (unsigned)offset);
     Log(b);
@@ -985,6 +1027,7 @@ void __cdecl ReadItems(const PluginContext* ctx, void* user) noexcept {
     doubleswing::UiRead();   // [hands] double_swing_by_hands: which pad slots hold Double Swing and Frenzy, the hero's level in them (UI thread; nothing when off)
     meleearm::UiRead();      // [gameplay] melee_skill_armed: the skills on the pad's face-button slots, the hero's level in the armed one (UI thread; nothing when off)
     pointwire::UiRead();     // [gameplay] teleport_circle: which pad slots hold a point skill (UI thread; nothing when off)
+    vrc::LootBeamsUiRead();  // [hud] loot_beams: the items on the floor worth a pillar of light (UI thread; nothing when off)
     Publish();
 }
 
@@ -1367,6 +1410,11 @@ uint32_t CodeOfItemClass(uint32_t classId) {
     if (tablerows::In(classId, n)) return g_classCode[classId].load(std::memory_order_relaxed);
     if (n && g_codePastTold.First()) { char b[220]; tablerows::Line(b, sizeof b, "Items (item codes by class)", classId, n); Log(b); }
     return 0;
+}
+// [hud] loot_beams: an item class's base tier (1 normal, 2 exceptional, 3 elite), 0 not a weapon or armour or not known.
+int TierOfItemClass(uint32_t classId) {
+    const uint32_t n = g_classTierCount.load(std::memory_order_acquire);
+    return tablerows::In(classId, n) ? (int)g_classTier[classId].load(std::memory_order_relaxed) : 0;
 }
 uint32_t KindOfItemClass(uint32_t classId) {
     const uint32_t n = g_classKindCount.load(std::memory_order_acquire);

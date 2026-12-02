@@ -10,7 +10,9 @@
 //     middle; the medallion's 2.6 past 0.92 R), the ball and its base inside 1.03 R; OrbLook.y <= 0.001 draws nothing;
 //   - the quiver orbs (QvN; QuiverOrbs): nothing past 3.2 radii, the radius at most 1.85 QvPos.w (the current orb 1.25x, the hovered 1.60x more);
 //   - the nocked arrow's glow (AfOn; QuiverArrowFx): only within 3.8 R of its head or 0.9 R of its shaft (R = min(AfA.w, the arrow's length));
-//   - the merc tint (MercOn; MercTint): only where the drawn point lies inside the merc's capsule (MercA - MercB, radius MercA.w).
+//   - the merc tint (MercOn; MercTint): only where the drawn point lies inside the merc's capsule (MercA - MercB, radius MercA.w);
+//   - the loot beams (BeamOn; BeamsLight, since 2026-12-02): only inside each beam's box (vr/loot_beams.h Box: 6 core radii or 2 floor-glow radii
+//     round its axis, from under its foot by the floor tolerance to its top).
 // Each is bounded by an axis-aligned box in the eye's camera frame, projected the way PixelRayDir un-projects (the eye's CamRight / CamUp /
 // CamBack, SkyProj, the picture's size), widened by a few pixels. A box reaching behind the eye is cut at the eye's plane first (every carrier
 // above reads only the ray ahead of the eye, t > 0: a hand hanging at the side, half behind the eye, gives the bottom of the picture or nothing -
@@ -122,15 +124,17 @@ struct Inputs {
     float afOn = 0.0f, afA[4] = {}, afB[4] = {};
     bool merc = false;
     float mercA[4] = {}, mercB[4] = {};
+    bool beams = false;                                                    // the loot beams: a box each
+    float beamPos[16][4] = {}, beamShape[4] = {}, beamMore[4] = {};
 };
 
 // Why a pass went full screen (Result::why), for the log
 enum Why { kWhyNone = 0, kWhySize, kWhyHitbox, kWhyPhantom, kWhyBone, kWhyDbg, kWhyLowHp, kWhyLowMp, kWhyEyeOrb, kWhyEyeQuiver, kWhyEyeArrow,
-           kWhyEyeMerc, kWhyEyeArc, kWhyNumbers, kWhyCount };
+           kWhyEyeMerc, kWhyEyeArc, kWhyNumbers, kWhyEyeBeam, kWhyCount };
 inline const char* WhyName(int why) {
     static const char* const n[kWhyCount] = {"-", "no size", "hitboxes/pose_share", "phantom_ray", "bone_axes", "debug lines", "low-life vignette",
                                              "low-mana vignette", "eye at a wrist orb", "eye at a quiver orb", "eye at the arrow", "eye at the merc",
-                                             "eye at the point arc", "numbers not numbers"};
+                                             "eye at the point arc", "numbers not numbers", "eye at a loot beam"};
     return why >= 0 && why < kWhyCount ? n[why] : "?";
 }
 
@@ -239,6 +243,20 @@ inline Result Compute(const Inputs& in, const Eye& e, int w, int h) {
         if (!Project(e, {c.x - reach, c.y, c.z - reach}, {c.x + reach, c.y, c.z + reach}, w, h, &r)) return full(kWhyEyeArc);
         v.push_back(r);
     }
+    if (in.beams) {
+        // BeamShape: x the core's radius, y the height, z the floor glow's radius, w how many; BeamMore x the floor tolerance (world units)
+        const float cr = in.beamShape[0], bh = in.beamShape[1], gr = in.beamShape[2], tol = in.beamMore[0];
+        if (!std::isfinite(cr) || !std::isfinite(bh) || !std::isfinite(gr) || !std::isfinite(tol) || !std::isfinite(in.beamShape[3])) return full(kWhyNumbers);
+        const int nb = std::clamp((int)in.beamShape[3], 0, 16);
+        for (int i = 0; i < nb; ++i) {
+            if (!(in.beamPos[i][3] > 0.0f)) continue;   // (the shader skips it)
+            if (!std::isfinite(in.beamPos[i][0]) || !std::isfinite(in.beamPos[i][1]) || !std::isfinite(in.beamPos[i][2])) return full(kWhyNumbers);
+            const float rr = std::max(6.0f * std::max(cr, 1e-4f), 2.0f * std::max(gr, 1e-3f));   // (lootbeams::kCoreCut, kGlowCut; the shader's floors)
+            const float x = in.beamPos[i][0], y = in.beamPos[i][1], z = in.beamPos[i][2];
+            if (!Project(e, {x - rr, y - std::max(tol, 0.0f), z - rr}, {x + rr, y + std::max({bh, tol, 1e-3f}), z + rr}, w, h, &r)) return full(kWhyEyeBeam);
+            v.push_back(r);
+        }
+    }
     v.erase(std::remove_if(v.begin(), v.end(), [](const Rect& x) { return Area(x) <= 0; }), v.end());
     Merge(v);
     Result out;
@@ -277,6 +295,8 @@ inline void Read(ReadF readF, ReadB readB, Inputs* in, Eye eyes[2]) {
     in->merc = b("MercOn");
     if (in->merc) { readF("MercA", in->mercA, 4); readF("MercB", in->mercB, 4); }
     if (in->pointArc) { readF("PaPts", &in->paPts[0][0], 68); readF("PaRing", in->paRing, 4); readF("PaSize", in->paSize, 4); }
+    in->beams = b("BeamOn");
+    if (in->beams) { readF("BeamPos", &in->beamPos[0][0], 64); readF("BeamShape", in->beamShape, 4); readF("BeamMore", in->beamMore, 4); }
     const char* const names[2][5] = {{"PhantomEye0", "CamRight0", "CamUp0", "CamBack0", "SkyProj0"},
                                      {"PhantomEye1", "CamRight1", "CamUp1", "CamBack1", "SkyProj1"}};
     for (int e = 0; e < 2; ++e) {
