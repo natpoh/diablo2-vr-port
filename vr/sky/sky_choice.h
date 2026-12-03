@@ -28,6 +28,7 @@ bool FogWanted();             // our post pass's fog
 struct FogNumbers { float start, end, curve, strength; };
 FogNumbers FogNumbersNow();
 FogNumbers GameFogNumbersNow();   // the same for the game's fog ([fog] game_fog=1): a full fog below its start taken the other way round
+const char* GameFogSourceNow();   // ... where its start and end come from now ([fog] game_fog_*, VR F3's [table] draw_distance, the Arcane's), for the log
 float GameFogCoverNow();          // [fog] game_fog_cover here (0 off): in VR F3 full width from the head above, as the fog's start and end
 bool NoGameFogUnderground();  // ... the game's fog: [fog] game_fog_caves=0 there
 bool NoFogUnderground();      // [fog] caves=0 and the area off the outdoor list (not the Arcane Sanctuary with [sky] arcane_fog): no fog at all

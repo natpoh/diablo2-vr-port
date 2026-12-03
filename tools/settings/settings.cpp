@@ -101,6 +101,7 @@
 #include "../../vr/low_hp_eq.h"      // [hud] low_hp_cover_eq / low_mp_cover_eq: the vignettes' equalizer - its points and range (tested: low_hp_eq_test)
 #include "../../vr/low_mp.h"         // [hud] low_mp_vignette: the low-mana blue's band keys and defaults (low_mp_cover_eq_<percent>; tested: low_mp_test)
 #include "../../vr/flat_weapon.h"    // [body] flat_weapon_adjust: the flat F3 arms' defaults (tested: flat_weapon_test)
+#include "../../vr/loot_beams.h"     // [hud] loot_beams_by_type: the tick boxes' keys and defaults (lootbeams::kGroupKeys; tested: loot_beams_test)
 #include "../../vr/ui_text_tables.h" // the headset's words that live in the plugin's tables, with their keys (--lang-template lists them for lang\en.txt)
 #include "safe_screen.h"     // the game's interface size in Settings.json: VR starts it at 80 where the player chose none, flat mode has his own (the plugin's policy, tested)
 #include "rooms_bridge.h"    // the Multiplayer tab's D2R Rooms bridge: its d2r-rooms.ini and d2r-rooms-status.json, the plugin's formats (tested: rooms_bridge_test)
@@ -332,6 +333,11 @@ Item Band(int k, int n, Item i) { i.band = k; i.bands = n; return i; }
 bool Ticked(const Item& it, float v) { return it.kind == Kind::Invert ? v < 0.0f : (v != 0.0f) != it.reversed; }
 float TickValue(const Item& it, bool on) { return it.kind == Kind::Invert ? (on ? -1.0f : 1.0f) : (on != it.reversed ? 1.0f : 0.0f); }
 
+// [hud] loot_beams_<group>: a tick box's default, from the plugin's own table (vr/loot_beams.h kGroupKeys) - the two never differ.
+float LootGroupOn(const char* key) {
+    for (const lootbeams::GroupKey& g : lootbeams::kGroupKeys) if (strcmp(g.key, key) == 0) return g.on ? 1.0f : 0.0f;
+    return 0.0f;
+}
 // Greyed out while section/key is not `value` (a tick box: 1 = ticked); nests for several.
 Item Needs(const wchar_t* section, const wchar_t* key, float value, Item i) {
     i.needs.push_back({section, key, value, -1}); return i;
@@ -738,7 +744,7 @@ constexpr const wchar_t* kMapStickZoomTip =
     L"closer or wider by the game itself. Not kept: each big map opens at the game's own zoom. Unticked: the stick as before. Live.";
 constexpr const wchar_t* kMapClickBigTip =
     L"The map in your hand, VR F4: point the right controller at it and its laser dot shows; pull the trigger and the game's own big map "
-    L"(its whole-screen automap) comes up big in front of you, with a Rotate map button under it (turns the map in the hand with you, or "
+    L"(its whole-screen automap) comes up big in front of you, with a small Rotate icon in its top left corner (turns the map with you, or "
     L"not; saved). Another click - on the big map or pointing away - puts the map back in your hand. While the laser points at the map "
     L"the trigger is the laser's, not an attack. Unticked: no laser on the map. Live.";
 constexpr const wchar_t* kMapBigOnHandTip =
@@ -1699,14 +1705,14 @@ std::vector<Item> g_items = {
     Toggle(L"fog", L"enabled", L"Distance fog", 0,
            L"A distance fog. Who draws it: the Sky tab's \"Fog drawn by\" (our effect, or the game itself). With the sky on, it fades into the sky."),
     Needs(L"fog", L"enabled", 1, Slider(L"fog", L"game_fog_start", L"Fog start", 0, 1000, 5, 150,
-           L"Where the fog begins. World units (the hero is ~7.5 tall).")),
+           L"Where the fog begins. World units (the hero is ~7.5 tall). In VR F3, \"F3 draw distance\" (Camera tab) sets the fog instead unless it is 0.")),
     Needs(L"fog", L"enabled", 1, Slider(L"fog", L"game_fog_end", L"Full fog", 10, 2000, 10, 600,
            L"Where the fog is complete. World units (the hero is ~7.5 tall). Near fog hides what a short render distance leaves out. With the "
-           L"game's fog, below Fog start the two are taken the other way round (our effect's fog: full just past Fog start).")),
+           L"game's fog, below Fog start the two are taken the other way round (our effect's fog: full just past Fog start). In VR F3, \"F3 draw distance\" (Camera tab) sets the fog instead unless it is 0.")),
     Needs(L"fog", L"enabled", 1, Slider(L"fog", L"game_fog_caves_start", L"Fog start in caves", 0, 1000, 5, 150,
-           L"Where the fog begins in caves, dungeons and crypts. World units (the hero is ~7.5 tall).")),
+           L"Where the fog begins in caves, dungeons and crypts. World units (the hero is ~7.5 tall). In VR F3, \"F3 draw distance\" (Camera tab) sets the fog instead unless it is 0.")),
     Needs(L"fog", L"enabled", 1, Slider(L"fog", L"game_fog_caves_end", L"Full fog in caves", 10, 2000, 10, 600,
-           L"Where the fog is complete in caves, dungeons and crypts. World units (the hero is ~7.5 tall).")),
+           L"Where the fog is complete in caves, dungeons and crypts. World units (the hero is ~7.5 tall). In VR F3, \"F3 draw distance\" (Camera tab) sets the fog instead unless it is 0.")),
     Needs(L"sky", L"game_sky", 1, Toggle(L"sky", L"game_dome_caves", L"A black dome round you in caves", 0,
            L"Underground the game draws a black dome round your head at the models' visibility radius: no void past a ceiling's rim, the "
            L"game's fog fades into black walls - no glow behind the fires. The sky dome's own files (made by this program at its start). VR F4. Live.")),
@@ -1739,7 +1745,7 @@ std::vector<Item> g_items = {
     // teleport / portal / recentre at once. Off by default.
     Toggle(L"camera", L"smooth_follow", L"Smooth camera over bumps and steps", 1,
            L"When the hero jerks over a bump, a step or a stair, or the game shoves him aside, the camera glides up, down or aside to him "
-           L"instead of jumping, its height follows the uneven ground smoothly and its run across it is made even - in VR F4 and F5 (first person), VR F2 (behind), and on the monitor in F3 (inside) and F2 (behind). From inside, your body glides with the camera "
+           L"instead of jumping, its height follows the uneven ground smoothly; your walking forward and back is never smoothed - in VR F4 and F5 (first person), VR F2 (behind), and on the monitor in F3 (inside) and F2 (behind). From inside, your body glides with the camera "
            L"- all of it across the ground, only down to the waist up and down (the legs stay on the ground). Your head still moves the view "
            L"at once; walking and running are followed exactly; a teleport, a waypoint, a town portal and a recentre still jump at once. "
            L"The game's own view from above (F1) and VR F3 (the game on your floor) are not changed. Live."),
@@ -2489,19 +2495,66 @@ std::vector<Item> g_items = {
            L"it. Walls, monsters and hills in front of it hide it. It fades in when the item lands and out when it is picked up. Up to 16 at a time, "
            L"within 40 cells of the hero: the most valuable first, then the nearest. From your own game's items, so in a TCP/IP game every player "
            L"with the mod sees them, the host and those who joined. Hidden while a menu is open and in VR F1 (from above). Only drawn: nothing in "
-           L"the game changes. The monitor needs D2R_DepthFog.fx on in ReShade. Unticked: no beams. Live."),
+           L"the game changes. The mod draws them itself, in the headset and on the monitor - no ReShade needed. Unticked: no beams. Live."),
     Needs(L"hud", L"loot_beams", 1, Choice(L"hud", L"loot_beams_show", L"Loot beams: show", 1, {L"Always", L"While the items' names show (Alt)"},
            L"Always: the beams stand as long as the items lie there. While the items' names show: only while the game shows the names of the items "
            L"on the floor - Alt, or the controller button bound to \"Show items\" (with the game's option set to toggle, until it is pressed again). "
            L"Live.")),
-    Needs(L"hud", L"loot_beams", 1, Choice(L"hud", L"loot_beams_which", L"Loot beams: which items", 0, {L"Only the valuable ones", L"All"},
+    Needs(L"hud", L"loot_beams", 1, Needs(L"hud", L"loot_beams_by_type", 0, Choice(L"hud", L"loot_beams_which", L"Loot beams: which items", 0, {L"Only the valuable ones", L"All"},
            L"Only the valuable ones: not every coloured item is valuable, and not every valuable one is coloured. A beam for: unique, set, rare, "
            L"crafted; every rune (from the rune below); anything with sockets, whatever its colour; ethereal items; white exceptional and elite "
            L"weapons and armour (a runeword's base, or Larzuk's sockets in act 5); charms and jewels; the perfect gems; keys, essences, the token, "
            L"the organs and the Standard of Heroes; the quest's items. No beam for a plain magic item or a white normal one. All: every item, the "
-           L"valuable ones still first. Never a beam for gold, potions, scrolls, tomes, arrows and bolts. Live.")),
+           L"valuable ones still first. Never a beam for gold, potions, scrolls, tomes, arrows and bolts. With \"Choose by item type\" ticked the boxes "
+           L"below decide instead. Live."))),
     Needs(L"hud", L"loot_beams", 1, Slider(L"hud", L"loot_beams_rune_min", L"Loot beams: least valuable rune (1 El .. 33 Zod)", 1.0f, 33.0f, 1.0f, 1.0f,
-           L"Runes from this one up count as valuable. 1 (El): every rune. 20 (Lem), 26 (Vex) and so on: lower runes get a beam only with All. Live.")),
+           L"Runes from this one up count as valuable. 1 (El): every rune. 20 (Lem), 26 (Vex) and so on: lower runes get a beam only with All. With "
+           L"\"Choose by item type\": the Runes box takes runes from this one up, lower ones get none. Live.")),
+    // [hud] loot_beams_by_type + loot_beams_<group> (vr/loot_beams.h kGroupKeys: the keys and defaults; a player, urzhya, Discord 2026-12-03: "a checkbox
+    // for every item type"). The groups by the game's own item types (ItemTypes and its parents), the qualities and the flags.
+    Needs(L"hud", L"loot_beams", 1, Toggle(L"hud", L"loot_beams_by_type", L"Loot beams: choose by item type (new)", 0,
+           L"NEW. One box per kind of item below decides which items get a beam, in place of \"Which items\". An item gets one when any of "
+           L"its boxes is ticked: a unique charm by Unique or by Charms, a socketed white armour by \"Anything with sockets\" or by its base. The item types are "
+           L"the game's own (a data mod's new items join their type's box). When more than 16 are near, the most valuable still come first. "
+           L"Unticked: \"Which items\" as before. Live.")),
+    Needs(L"hud", L"loot_beams", 1, Needs(L"hud", L"loot_beams_by_type", 1, Toggle(L"hud", L"loot_beams_unique", L"Loot beams: unique items", LootGroupOn("unique"),
+           L"Unique items (gold name). Live."))),
+    Needs(L"hud", L"loot_beams", 1, Needs(L"hud", L"loot_beams_by_type", 1, Toggle(L"hud", L"loot_beams_set", L"Loot beams: set items", LootGroupOn("set"),
+           L"Set items (green name). Live."))),
+    Needs(L"hud", L"loot_beams", 1, Needs(L"hud", L"loot_beams_by_type", 1, Toggle(L"hud", L"loot_beams_rare", L"Loot beams: rare items", LootGroupOn("rare"),
+           L"Rare items (yellow name). Live."))),
+    Needs(L"hud", L"loot_beams", 1, Needs(L"hud", L"loot_beams_by_type", 1, Toggle(L"hud", L"loot_beams_crafted", L"Loot beams: crafted items", LootGroupOn("crafted"),
+           L"Crafted and tempered items (orange name). Live."))),
+    Needs(L"hud", L"loot_beams", 1, Needs(L"hud", L"loot_beams_by_type", 1, Toggle(L"hud", L"loot_beams_magic", L"Loot beams: magic items", LootGroupOn("magic"),
+           L"Magic items (blue name): rings, amulets, charms and jewels with a blue name too. Live."))),
+    Needs(L"hud", L"loot_beams", 1, Needs(L"hud", L"loot_beams_by_type", 1, Toggle(L"hud", L"loot_beams_runes", L"Loot beams: runes", LootGroupOn("runes"),
+           L"Runes, from the least rune set above (the game's rune type, so a data mod's new runes too). Live."))),
+    Needs(L"hud", L"loot_beams", 1, Needs(L"hud", L"loot_beams_by_type", 1, Toggle(L"hud", L"loot_beams_gems", L"Loot beams: gems", LootGroupOn("gems"),
+           L"Every gem and skull, chipped to perfect (the game's gem type). Live."))),
+    Needs(L"hud", L"loot_beams", 1, Needs(L"hud", L"loot_beams_by_type", 1, Toggle(L"hud", L"loot_beams_charms", L"Loot beams: charms", LootGroupOn("charms"),
+           L"Small, large and grand charms, whatever their colour (the game's charm type). Live."))),
+    Needs(L"hud", L"loot_beams", 1, Needs(L"hud", L"loot_beams_by_type", 1, Toggle(L"hud", L"loot_beams_jewels", L"Loot beams: jewels", LootGroupOn("jewels"),
+           L"Jewels, whatever their colour (the game's jewel type). Live."))),
+    Needs(L"hud", L"loot_beams", 1, Needs(L"hud", L"loot_beams_by_type", 1, Toggle(L"hud", L"loot_beams_quest", L"Loot beams: quest items", LootGroupOn("quest"),
+           L"The quest's items: the Horadric Cube, the staff and its parts, Khalim's parts, the scrolls and books, and what else the game marks as a quest item. Live."))),
+    Needs(L"hud", L"loot_beams", 1, Needs(L"hud", L"loot_beams_by_type", 1, Toggle(L"hud", L"loot_beams_gold", L"Loot beams: gold", LootGroupOn("gold"),
+           L"Gold on the floor. Live."))),
+    Needs(L"hud", L"loot_beams", 1, Needs(L"hud", L"loot_beams_by_type", 1, Toggle(L"hud", L"loot_beams_potions", L"Loot beams: potions", LootGroupOn("potions"),
+           L"Potions: healing, mana, rejuvenation, stamina, antidote, thawing, and the throwing potions. Live."))),
+    Needs(L"hud", L"loot_beams", 1, Needs(L"hud", L"loot_beams_by_type", 1, Toggle(L"hud", L"loot_beams_scrolls", L"Loot beams: scrolls, tomes, keys, arrows", LootGroupOn("scrolls"),
+           L"Scrolls and tomes, the plain key, arrows and bolts. Live."))),
+    Needs(L"hud", L"loot_beams", 1, Needs(L"hud", L"loot_beams_by_type", 1, Toggle(L"hud", L"loot_beams_socketed", L"Loot beams: anything with sockets", LootGroupOn("socketed"),
+           L"Any item with sockets, whatever its colour. Live."))),
+    Needs(L"hud", L"loot_beams", 1, Needs(L"hud", L"loot_beams_by_type", 1, Toggle(L"hud", L"loot_beams_ethereal", L"Loot beams: ethereal items", LootGroupOn("ethereal"),
+           L"Ethereal items, whatever their colour. Live."))),
+    Needs(L"hud", L"loot_beams", 1, Needs(L"hud", L"loot_beams_by_type", 1, Toggle(L"hud", L"loot_beams_bases_elite", L"Loot beams: white exceptional and elite bases", LootGroupOn("bases_elite"),
+           L"White (normal or superior) exceptional and elite weapons and armour: a runeword's base, or Larzuk's sockets in act 5. Live."))),
+    Needs(L"hud", L"loot_beams", 1, Needs(L"hud", L"loot_beams_by_type", 1, Toggle(L"hud", L"loot_beams_bases_normal", L"Loot beams: white normal bases", LootGroupOn("bases_normal"),
+           L"White (normal or superior) normal-tier weapons and armour. Live."))),
+    Needs(L"hud", L"loot_beams", 1, Needs(L"hud", L"loot_beams_by_type", 1, Toggle(L"hud", L"loot_beams_low", L"Loot beams: low quality items", LootGroupOn("low"),
+           L"Low quality items: crude, cracked, damaged, low quality. Live."))),
+    Needs(L"hud", L"loot_beams", 1, Needs(L"hud", L"loot_beams_by_type", 1, Toggle(L"hud", L"loot_beams_other", L"Loot beams: other items", LootGroupOn("other"),
+           L"Anything in none of the boxes above that is not a weapon or armour and has no coloured name - essences, tokens, organs and such, as the game types them. Live."))),
     Needs(L"hud", L"loot_beams", 1, Slider(L"hud", L"loot_beams_brightness", L"Loot beams: brightness, %", 10.0f, 100.0f, 5.0f, 100.0f,
            L"How bright the beams and their glow on the floor are. Live.")),
     Group(L"Swing timer", L"After each attack, how long until the game takes the next one, and what the blow did. Only shown: the game's attack speed and roll stay as they are."),
@@ -3216,6 +3269,18 @@ std::vector<Item> g_items = {
            L"the flat picture of the game far ahead: the view flew away. On: while that box (or its speech scroll) is the only menu open, the view "
            L"stays as it was, the box drawn in the game's picture as the toolbar is; pick Talk / Trade with the controller. Trade, the stash and every "
            L"other screen still go to the flat picture. F1, F2, F3; F4 keeps its own way (Menus as a panel). Live. Off: the flat picture, as before."),
+    // [hud] npc_dialog_box_middle / npc_dialog_box_x / npc_dialog_box_y (vr/npc_box_place.h): with the view kept, the talk box where you set it
+    Needs(L"hud", L"npc_dialog_keep_view", 1, Toggle(L"hud", L"npc_dialog_box_middle", L"NPC's talk box in the middle of the view (test)", 0,
+           L"With the view kept for an NPC's talk, the game puts the Talk / Trade / Cancel box where the NPC would stand in the flat game - high up "
+           L"in the view, over the sky in F3. On: the box goes where the two sliders below put it (the middle of the view at first); the game draws it there and takes its "
+           L"clicks there, so the mouse, the laser and the controller all work on it. F1, F2, F3. Live. Off: where the game puts it, as before.")),
+    Needs(L"hud", L"npc_dialog_keep_view", 1, Needs(L"hud", L"npc_dialog_box_middle", 1, Slider(L"hud", L"npc_dialog_box_x", L"NPC's talk box: left / right, %", 0, 100, 1, 50,
+           L"Where the middle of the box is, percent across the view: 50 = the middle, less = further left, more = further right. The box always stays on the screen. Live."))),
+    Needs(L"hud", L"npc_dialog_keep_view", 1, Needs(L"hud", L"npc_dialog_box_middle", 1, Slider(L"hud", L"npc_dialog_box_y", L"NPC's talk box: up / down, %", 0, 100, 1, 50,
+           L"Where the middle of the box is, percent down the view: 50 = the middle, less = higher, more = lower. The box always stays on the screen. Live."))),
+    Needs(L"hud", L"npc_dialog_keep_view", 1, Needs(L"hud", L"npc_dialog_box_middle", 1, Slider(L"hud", L"npc_dialog_box_depth", L"NPC's talk box nearer / farther", -10, 10, 0.1f, 0,
+           L"How far away the box looks, in stereo: - pushes it farther, + brings it nearer; 0 = as it was. Only the box moves: the toolbar, the "
+           L"map and the rest stay where they are. Clicks still work on it as before. F1, F2, F3. Live."))),
 
     Only(kVr, Tab(L"UI: F3 floor")),
     Group(L"Toolbar, the game on your floor", L"The toolbar when the game lies on your floor (F3). The screen moves with your head, so make the toolbar smaller to keep it out of the way, and set how near it sits in real stereo. Needs D2R_DepthFog.fx on in ReShade."),
@@ -3271,6 +3336,18 @@ std::vector<Item> g_items = {
            L"the flat picture of the game far ahead: the view flew away. On: while that box (or its speech scroll) is the only menu open, the view "
            L"stays as it was, the box drawn in the game's picture as the toolbar is; pick Talk / Trade with the controller. Trade, the stash and every "
            L"other screen still go to the flat picture. F1, F2, F3; F4 keeps its own way (Menus as a panel). Live. Off: the flat picture, as before."),
+    // [hud] npc_dialog_box_middle / npc_dialog_box_x / npc_dialog_box_y (vr/npc_box_place.h): with the view kept, the talk box where you set it
+    Needs(L"hud", L"npc_dialog_keep_view", 1, Toggle(L"hud", L"npc_dialog_box_middle", L"NPC's talk box in the middle of the view (test)", 0,
+           L"With the view kept for an NPC's talk, the game puts the Talk / Trade / Cancel box where the NPC would stand in the flat game - high up "
+           L"in the view, over the sky in F3. On: the box goes where the two sliders below put it (the middle of the view at first); the game draws it there and takes its "
+           L"clicks there, so the mouse, the laser and the controller all work on it. F1, F2, F3. Live. Off: where the game puts it, as before.")),
+    Needs(L"hud", L"npc_dialog_keep_view", 1, Needs(L"hud", L"npc_dialog_box_middle", 1, Slider(L"hud", L"npc_dialog_box_x", L"NPC's talk box: left / right, %", 0, 100, 1, 50,
+           L"Where the middle of the box is, percent across the view: 50 = the middle, less = further left, more = further right. The box always stays on the screen. Live."))),
+    Needs(L"hud", L"npc_dialog_keep_view", 1, Needs(L"hud", L"npc_dialog_box_middle", 1, Slider(L"hud", L"npc_dialog_box_y", L"NPC's talk box: up / down, %", 0, 100, 1, 50,
+           L"Where the middle of the box is, percent down the view: 50 = the middle, less = higher, more = lower. The box always stays on the screen. Live."))),
+    Needs(L"hud", L"npc_dialog_keep_view", 1, Needs(L"hud", L"npc_dialog_box_middle", 1, Slider(L"hud", L"npc_dialog_box_depth", L"NPC's talk box nearer / farther", -10, 10, 0.1f, 0,
+           L"How far away the box looks, in stereo: - pushes it farther, + brings it nearer; 0 = as it was. Only the box moves: the toolbar, the "
+           L"map and the rest stay where they are. Clicks still work on it as before. F1, F2, F3. Live."))),
 
 #if D2RVR_FIRST_PERSON
     // Flat F1 / F2 on a tab of their own (Serg 2026-11-28: "где настройки флат ф2" - "только ф3": the toolbar and map sliders of F1 / F2 sat on the F3 tab, unfindable)
@@ -4753,10 +4830,10 @@ std::vector<Item> g_items = {
     Group(L"The game's fog", L"The game's own fog pass: where it begins and where it is complete, in the open air and in caves, its "
           L"colour by the game's time of day, and the sky's low part baked into that colour. Its own sliders - the old fog's are below."),
     Needs(L"fog", L"game_fog", 1, Slider(L"fog", L"game_fog_start", L"Fog start", 0, 1000, 5, 150,
-           L"Where the fog begins. World units (the hero is ~7.5 tall).")),
+           L"Where the fog begins. World units (the hero is ~7.5 tall). In VR F3, \"F3 draw distance\" (Camera tab) sets the fog instead unless it is 0.")),
     Needs(L"fog", L"game_fog", 1, Slider(L"fog", L"game_fog_end", L"Full fog", 10, 2000, 10, 600,
            L"Where the fog is complete. World units (the hero is ~7.5 tall). Near fog hides what a short render distance leaves out. With the "
-           L"game's fog, below Fog start the two are taken the other way round (our effect's fog: full just past Fog start).")),
+           L"game's fog, below Fog start the two are taken the other way round (our effect's fog: full just past Fog start). In VR F3, \"F3 draw distance\" (Camera tab) sets the fog instead unless it is 0.")),
     Needs(L"fog", L"game_fog", 1, Toggle(L"fog", L"game_fog_flat", L"The game's fog in the flat game too", 0,
            L"The game draws its fog also when you play on the monitor without a headset (the flat first and third person views). Off: only in "
            L"VR first person (F4). Empty: as \"The game draws the sky in the flat game too\" (the one switch before). Live.")),
@@ -4815,9 +4892,9 @@ std::vector<Item> g_items = {
     Needs(L"fog", L"game_fog", 1, Toggle(L"fog", L"game_fog_caves", L"Fog in caves and dungeons", 1,
            L"The game's fog in caves, dungeons and crypts too (every area that is not open air). Live.")),
     Needs(L"fog", L"game_fog", 1, Needs(L"fog", L"game_fog_caves", 1, Slider(L"fog", L"game_fog_caves_start", L"Fog start in caves", 0, 1000, 5, 150,
-           L"Where the fog begins in caves, dungeons and crypts. World units (the hero is ~7.5 tall)."))),
+           L"Where the fog begins in caves, dungeons and crypts. World units (the hero is ~7.5 tall). In VR F3, \"F3 draw distance\" (Camera tab) sets the fog instead unless it is 0."))),
     Needs(L"fog", L"game_fog", 1, Needs(L"fog", L"game_fog_caves", 1, Slider(L"fog", L"game_fog_caves_end", L"Full fog in caves", 10, 2000, 10, 600,
-           L"Where the fog is complete in caves, dungeons and crypts. World units (the hero is ~7.5 tall)."))),
+           L"Where the fog is complete in caves, dungeons and crypts. World units (the hero is ~7.5 tall). In VR F3, \"F3 draw distance\" (Camera tab) sets the fog instead unless it is 0."))),
     Needs(L"fog", L"game_fog", 1, Needs(L"fog", L"game_fog_caves", 1, Slider(L"fog", L"game_fog_caves_strength", L"Fog strength in caves", 0, 1, 0.01f, 1,
            L"How much the full fog covers in caves: 1 = the far end is gone in the fog colour, less = it shows through."))),
     Needs(L"fog", L"game_fog", 1, Needs(L"fog", L"game_fog_caves", 1, Toggle(L"fog", L"game_fog_caves_black", L"The game's fog darkens to black in caves", 1,

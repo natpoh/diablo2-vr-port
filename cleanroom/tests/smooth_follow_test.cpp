@@ -27,10 +27,10 @@ static bool Same(const float a[3], const float b[3], float eps = 1e-4f) { return
 
 // The look-at as the game gives it for a place on the ground (x, z) at height y: the height pushed along its view (vr/flat_ground.h), and back.
 // The tests speak of the hero's place and height; StepG feeds the look-at as the game has it and reads the camera's anchor back on the same terms.
-static Result StepG(State& s, const float ground[3], float dt, float ms, bool snap, float outGround[3], float outLook[3] = nullptr) {
+static Result StepG(State& s, const float ground[3], float dt, float ms, bool snap, float outGround[3], float outLook[3] = nullptr, bool walking = false) {
     float look[3], o[3];
     Shear(ground, look);
-    const Result r = Step(s, look, dt, ms, snap, o);
+    const Result r = Step(s, look, dt, ms, snap, o, walking);
     Unshear(o, outGround);
     if (outLook) { outLook[0] = o[0]; outLook[1] = o[1]; outLook[2] = o[2]; }
     return r;
@@ -72,7 +72,7 @@ static void TestWalkingFollowedExactly() {
                 r.Step(x, y, z);
                 const float across = std::hypot(r.out[0] - x, r.out[2] - z);
                 turnMost = std::fmax(turnMost, across);
-                if (f == frames - 1) exact = exact && across < 1e-3f;   // steady by the segment's end: exactly on him
+                exact = exact && across < 1e-3f;   // walking, running, starts, stops, turns: on him every frame (Serg 2026-12-03)
                 behind = behind && std::fabs(r.out[1] - y) <= 2.0f * 4.0f / w + 4.0f * r.dt + 0.02f;   // (a 4 units/s slope: 2 v / w and a frame, ~0.3 units at 200 ms)
                 eased = eased || r.last.did == Did::Eased;
             }
@@ -90,7 +90,7 @@ static void TestWalkingFollowedExactly() {
         walk(20, -4, 0, 1.0f);        // down the other side
         walk(20, 0, 0, 1.0f);         // level again
         CHECK(exact);
-        CHECK(turnMost < 0.6f);   // a start, a stop, a turn at a run, a charge: never more than ~15 cm off him
+        CHECK(turnMost < 1e-3f);  // a start, a stop, a turn at a run, a charge: his own move, never smoothed
         if (!exact || turnMost >= 0.6f) std::printf("  walking %.0f fps: steady exact %d, a change's most %.3f\n", fps, (int)exact, turnMost);
         CHECK(behind);
         CHECK(!eased);
@@ -404,8 +404,9 @@ static void TestSteadyRunNoJitter() {
                 }
                 const double rawSpread = std::sqrt(std::fmax(0.0, rawSp2 / spN - (rawSp / spN) * (rawSp / spN)));
                 const double camSpread = std::sqrt(std::fmax(0.0, camSp2 / spN - (camSp / spN) * (camSp / spN)));
-                const bool evenH = kind <= 1 ? worstH < 1e-4f : (camSpread < 0.85 * rawSpread + 0.05 && worstH < 0.35f);
-                CHECK(evenH);   // across the floor: the game's time ours - exactly the look-at; ours off the game's - the camera moves more evenly than he does
+                (void)camSpread; (void)rawSpread;
+                const bool evenH = worstH < 1e-4f;
+                CHECK(evenH);   // across the floor exactly the look-at: his walking is never smoothed, whatever the frame times
                 if (kind <= 2) {
                     CHECK(eased == 0 && worstV < 1e-4f);       // a flat floor: nothing at all
                 } else {
@@ -431,47 +432,29 @@ static void TestSteadyRunNoJitter() {
     CHECK(r.did == Did::Followed && Same(again, out, 1e-6f) && Same(s.off, before.off, 1e-7f) && Same(s.vel, before.vel, 1e-7f));
 }
 
-// Serg on 0.222.6 (smooth_follow_ms 1000, flat): "всё равно всё дёргается как и раньше". If the hero's place moves in the game's 25 Hz ticks while
-// the frames come at 40 - 144 a second, the look-at stands still for a frame or two and then jumps (stop-go): the camera on it judders. The
-// tracker must make such a run even - its speed frame to frame a small part of the look-at's spread - at the default ease and at the most, and stay
-// near him (a tick's step behind at most, ~1.1 units at a run).
+// Serg 2026-12-03: "в ходьбе должны сглаживаться только рывки по бокам и верх вниз а вперед назад движения должны быть точными". A run moved in the
+// game's 25 Hz ticks at 144 / 90 / 60 / 40 fps, at every ease's time: along his way the anchor is the look-at every frame - no lead, no lag, nothing
+// eased (the 0.222.7 - 0.228 tracker made it even by predicting it and rolled back at every stop).
 static void TestTickSteppedRun() {
-    for (float ms : {200.0f, 1000.0f}) {
-        for (float fps : {144.0f, 90.0f, 60.0f, 40.0f}) {
+    for (float ms : {200.0f, 500.0f, 1000.0f})
+        for (float fps : {144.0f, 90.0f, 60.0f, 40.0f})
             for (float speed : {28.0f, 45.0f}) {
                 State s;
                 float out[3];
                 const float dt = 1.0f / fps, tick = 1.0f / 25.0f;
                 double t = 0.0;
-                float shown = 0.0f;   // the place as the game last ticked it
-                const float raw0[3] = {0.0f, 3.0f, 0.0f};
-                StepG(s, raw0, 0.0f, ms, false, out);
-                double rawSp = 0, rawSp2 = 0, camSp = 0, camSp2 = 0;
-                float lastRaw = 0.0f, lastCam = 0.0f, worst = 0.0f;
-                int n = 0;
-                for (int f = 0; f < (int)(6.0f * fps); ++f) {
+                const float g0[3] = {0.0f, 3.0f, 0.0f};
+                StepG(s, g0, 0.0f, ms, false, out);
+                float worst = 0.0f;
+                for (int f = 0; f < (int)(4.0f * fps); ++f) {
                     t += dt;
-                    shown = speed * (float)(std::floor(t / tick) * tick);   // the place moves only at the ticks
-                    const float raw[3] = {shown, 3.0f, 0.0f};
-                    StepG(s, raw, dt, ms, false, out);
-                    if (t > 2.0) {   // (after two seconds: steady)
-                        const double rs = (raw[0] - lastRaw) / dt, cs = (out[0] - lastCam) / dt;
-                        rawSp += rs; rawSp2 += rs * rs; camSp += cs; camSp2 += cs * cs; ++n;
-                        worst = std::fmax(worst, std::fabs(out[0] - speed * (float)t));   // against where he really is by now
-                    }
-                    lastRaw = raw[0]; lastCam = out[0];
+                    const float g[3] = {speed * (float)(std::floor(t / tick) * tick), 3.0f, 0.0f};
+                    StepG(s, g, dt, ms, false, out, nullptr, true);   // (he runs: the game's run mode, his own move)
+                    worst = std::fmax(worst, std::fabs(out[0] - g[0]));
                 }
-                const double rawMean = rawSp / n, camMean = camSp / n;
-                const double rawSpread = std::sqrt(std::fmax(0.0, rawSp2 / n - rawMean * rawMean));
-                const double camSpread = std::sqrt(std::fmax(0.0, camSp2 / n - camMean * camMean));
-                const double share = ms >= 1000.0f ? 0.08 : 0.65;   // (more ease, more even: at the most almost none of it left)
-                const bool ok = camSpread < share * rawSpread + 0.5 && std::fabs(camMean - speed) < 0.5 && worst < speed * tick + 0.6f;
-                CHECK(ok);
-                if (!ok) std::printf("  ticks %.0f ms, %.0f fps, %.0f units/s: speed %.1f spread %.2f (the look-at's %.2f), most %.2f behind\n",
-                                     ms, fps, speed, camMean, camSpread, rawSpread, worst);
+                CHECK(worst < 1e-4f);
+                if (!(worst < 1e-4f)) std::printf("  ticks %.0f ms, %.0f fps, %.0f units/s: %.4f off him along the way\n", ms, fps, speed, worst);
             }
-        }
-    }
 }
 
 // Serg on 0.222.6: "рывки вправо влево", "при ходьбе когда я захожу на мост" - and "в игре много может быть таких мест". Onto a bridge the floor's
@@ -634,6 +617,83 @@ static void TestF4BodyRootWithCamera() {
     }
 }
 
+// Serg (0.223 - 0.228, smooth_follow_ms 500): "эта галочка создает откат назад при движении когда останавливаешся". A run, then a dead stop: the
+// anchor must never pass his place and never move back - at every ease's time, even or in the game's ticks, a walk or a run, at 144 / 90 / 60 fps,
+// on flat ground and with a bridge's step at the stop; it is on him by the time he has stood a moment. Then a turn round: back with him at once.
+static void TestStopAfterRun() {
+    for (float ms : {200.0f, 500.0f, 1000.0f})
+        for (int ticks = 0; ticks < 2; ++ticks)
+            for (float fps : {144.0f, 90.0f, 60.0f})
+                for (float speed : {7.0f, 28.0f, 45.0f})
+                    for (int step = 0; step < 2; ++step) {
+                        State s;
+                        float out[3];
+                        const float dt = 1.0f / fps, tick = 0.04f;
+                        double t = 0.0;
+                        const float g0[3] = {0.0f, 2.0f, 0.0f};
+                        StepG(s, g0, 0.0f, ms, false, out);
+                        float past = 0.0f, back = 0.0f, last = 0.0f, hero = 0.0f, y = 2.0f;
+                        for (int f = 0; f < (int)(3.5f * fps); ++f) {
+                            t += dt;
+                            const double run = std::fmin(t, 2.0);
+                            hero = 0.8f * speed * (float)(ticks ? std::floor(run / tick) * tick : run);   // along (0.8, 0.6): diagonal to the view's push
+                            if (step && t > 1.98) y = 2.6f;                                             // a step up just as he stops
+                            const float g[3] = {hero, y, hero * 0.75f};
+                            StepG(s, g, dt, ms, false, out);
+                            const float along = out[0] * 0.8f + out[2] * 0.6f, heroAlong = hero * 1.25f;
+                            if (t > 1.5) {
+                                past = std::fmax(past, along - heroAlong);
+                                if (along < last - 1e-5f) back = std::fmax(back, last - along);
+                            }
+                            last = along;
+                        }
+                        const bool ok = past < 1e-3f && back < 1e-3f && std::fabs(last - hero * 1.25f) < 1e-3f;
+                        CHECK(ok);
+                        if (!ok)
+                            std::printf("  stop %.0f ms %s %.0f fps %.0f u/s step %d: past him %.4f, rolled back %.4f, off him at the end %.4f\n",
+                                        ms, ticks ? "ticks" : "even", fps, speed, step, past, back, last - hero * 1.25f);
+                    }
+    // a run, then straight back the way he came: the camera turns back with him the same frame (that is his move, not a roll back)
+    Run r(90.0f, 500.0f);
+    float x = 0.0f;
+    r.Step(x, 2.0f, 0.0f);
+    for (int f = 0; f < 90; ++f) { x += 28.0f * r.dt; r.Step(x, 2.0f, 0.0f); }
+    float most = 0.0f;
+    for (int f = 0; f < 60; ++f) {
+        x -= 28.0f * r.dt;
+        r.Step(x, 2.0f, 0.0f);
+        most = std::fmax(most, r.out[0] - x);   // never ahead of him the old way
+    }
+    CHECK(most < 1e-3f);
+    CHECK(std::fabs(r.out[0] - x) < 0.6f);
+}
+
+// His own moves against the game's shoves (Serg 2026-12-03: "сравнивать рывки с нажатием контроллера чтобы фильтровать только броски игры но не
+// движения"): the game's unit mode says whether he walks by the player's command. Setting off from a stand with a big first move (a run's first
+// tick) - walking: on him at once, nothing eased; the same jump while he stands, attacks or is hit - not walking: the game's shove, it glides.
+static void TestOwnMoveVsShove() {
+    for (float fps : {144.0f, 60.0f}) {
+        for (float jump : {0.6f, 1.2f, 2.0f}) {
+            for (int walking = 0; walking < 2; ++walking) {
+                State s;
+                float out[3];
+                const float dt = 1.0f / fps;
+                const float g0[3] = {0.0f, 2.0f, 0.0f};
+                StepG(s, g0, 0.0f, kDefMs, false, out);
+                for (int f = 0; f < 30; ++f) StepG(s, g0, dt, kDefMs, false, out);   // standing
+                const float g1[3] = {jump * 0.8f, 2.0f, jump * 0.6f};
+                StepG(s, g1, dt, kDefMs, false, out, nullptr, walking != 0);
+                const float off = std::hypot(out[0] - g1[0], out[2] - g1[2]);
+                const float past = jump - std::fmax(kDvH * dt, kMinJerkH);   // the part past what a step of his own could move in a frame
+                if (walking) CHECK(off < 1e-4f);                       // his own first step: exact
+                else CHECK(off >= past - 1e-3f);                       // the game's shove: the camera does not jump with that part
+                if (walking ? !(off < 1e-4f) : !(off >= past - 1e-3f))
+                    std::printf("  own move vs shove %.0f fps, jump %.1f, walking %d: %.4f off him\n", fps, jump, walking, off);
+            }
+        }
+    }
+}
+
 int main() {
     TestWalkingFollowedExactly();
     for (float fps : {144.0f, 90.0f, 72.0f, 60.0f, 45.0f}) {
@@ -658,6 +718,8 @@ int main() {
     TestSideSnaps();
     TestBodyWithCamera();
     TestF4BodyRootWithCamera();
+    TestStopAfterRun();
+    TestOwnMoveVsShove();
     std::printf("%s: %d checks, %d failed\n", g_failures ? "FAILED" : "passed", g_checks, g_failures);
     return g_failures ? 1 : 0;
 }

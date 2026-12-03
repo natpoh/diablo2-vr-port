@@ -38,6 +38,7 @@
 #include "log_async.h"   // [debug] log_async: the plugin's log lines through a ring and a writer thread (vr/log_queue.h); off = ctx->LogInfo as ever
 #include "d2r_vr_state.h"
 #include "table_rows.h"   // an item class read from the game checked against the Items table it indexes
+#include "loot_beams.h"   // [hud] loot_beams_by_type: the item types' groups and the tables' fields found (BuildLootKinds)
 #include "thrust_stroke.h"   // hit by touch's thrust: the weapon's class (1ht, 2ht) found in the item rows
 #include "link.h"
 #include "ui_ticket.h"
@@ -727,6 +728,104 @@ void BuildClassTiers(const DataTables::TableView& v, const uint8_t* hax, uint32_
              (unsigned)uber, (unsigned)ultra, exceptional, elite);
     Log(b);
 }
+// [hud] loot_beams_by_type (vr/loot_beams.h): each item class's kinds for the tick boxes - rune, gem, charm, jewel, quest, gold, potion,
+// scroll (scrolls, tomes, keys, arrows), weapon, armour - from the game's own tables: the class's ItemTypes row (the Items row's type field,
+// CalibrateTypes) and its parents (ItemTypes Equiv1 / Equiv2, up to the top), and the Items row's quest field. The fields' places are found from
+// rows whose values are known: Equiv1 from the charms (scha, mcha, lcha under char) and the potions (hpot, mpot under poti), Equiv2 from the
+// Amazon's own weapons (abow, aspe, ajav under amaz); the quest byte from quest items against others. Equiv1 not found: no kinds read, the
+// boxes go by the item's code (lootbeams::KindsFromCode). The quest byte not found: the quest items by their codes.
+std::atomic<uint16_t> g_classLoot[kClassKinds] = {};
+std::atomic<uint32_t> g_classLootCount{0};
+void BuildLootKinds(const DataTables::TableView& items, int codeAt, uint32_t n) {
+    namespace lb = lootbeams;
+    DataTables::TableView t{};
+    t.structSize = DataTables::TableViewSize;
+    if (g_tables->getTable(g_ctx, g_bank, DataTables::TableId::ItemTypes, &t) != DataTables::Result::Success || !t.rows || !t.rowSize || !t.rowCount) {
+        Log("gamestate: loot beams by type - no ItemTypes table: the tick boxes go by the items' codes");
+        return;
+    }
+    auto typeRow = [&](const char* code, uint32_t* index) -> const uint8_t* {
+        DataTables::RowView v{};
+        v.structSize = DataTables::RowViewSize;
+        if (g_tables->findRowByCode(g_ctx, g_bank, DataTables::TableId::ItemTypes, lb::Four(code), &v) != DataTables::Result::Success || !v.row) return nullptr;
+        if (index) *index = v.rowIndex;
+        return (const uint8_t*)v.row;
+    };
+    // the type's own code in its row
+    int typeCodeAt = -1;
+    {
+        const char* probe[3] = {"rune", "char", "gold"};
+        const uint8_t* rows[3];
+        for (int i = 0; i < 3; ++i) if (!(rows[i] = typeRow(probe[i], nullptr))) { Log("gamestate: loot beams by type - rune / char / gold not in ItemTypes: by the items' codes"); return; }
+        for (uint32_t o = 0; o + 4 <= t.rowSize && typeCodeAt < 0; o += 4) {
+            bool all = true;
+            for (int i = 0; i < 3 && all; ++i) { uint32_t c; memcpy(&c, rows[i] + o, 4); all = c == lb::Four(probe[i]); }
+            if (all) typeCodeAt = (int)o;
+        }
+        if (typeCodeAt < 0) { Log("gamestate: loot beams by type - the code's place in an ItemTypes row not found: by the items' codes"); return; }
+    }
+    // Equiv1, Equiv2: child -> parent pairs
+    auto findParent = [&](const char* const (*pairs)[2], int count, int skip) {
+        const uint8_t* rows[8]; uint32_t sizes[8]; uint16_t want[8];
+        int k = 0;
+        for (int i = 0; i < count && k < 8; ++i) {
+            uint32_t parent = 0;
+            const uint8_t* child = typeRow(pairs[i][0], nullptr);
+            if (!child || !typeRow(pairs[i][1], &parent)) continue;
+            rows[k] = child; sizes[k] = t.rowSize; want[k] = (uint16_t)parent; ++k;
+        }
+        return k >= 3 ? lb::FindU16(rows, sizes, want, k, skip) : -1;
+    };
+    static const char* const kEquiv1[][2] = {{"scha", "char"}, {"mcha", "char"}, {"lcha", "char"}, {"hpot", "poti"}, {"mpot", "poti"}};
+    static const char* const kEquiv2[][2] = {{"abow", "amaz"}, {"aspe", "amaz"}, {"ajav", "amaz"}};
+    const int equiv1 = findParent(kEquiv1, (int)std::size(kEquiv1), typeCodeAt);
+    if (equiv1 < 0) { Log("gamestate: loot beams by type - ItemTypes Equiv1's place not found: by the items' codes"); return; }
+    int equiv2 = findParent(kEquiv2, (int)std::size(kEquiv2), equiv1);
+    if (equiv2 == typeCodeAt || equiv2 == typeCodeAt + 2) equiv2 = -1;
+    // the quest byte in an Items row
+    int questAt = -1;
+    {
+        static const char* const kQuest[] = {"leg ", "hst ", "bks ", "box ", "tr1 ", "qf1 ", "hfh ", "vip "};
+        static const char* const kOther[] = {"hax ", "cap ", "hp1 ", "sbw ", "r01 ", "jew ", "cm1 ", "gld ", "amu ", "rin ", "isc ", "key ", "uap ", "gpr "};
+        const uint8_t* q[std::size(kQuest)]; uint32_t qs[std::size(kQuest)];
+        const uint8_t* o[std::size(kOther)]; uint32_t os[std::size(kOther)];
+        int nq = 0, no = 0;
+        for (const char* c : kQuest) if ((q[nq] = ItemRow(Four(c), &qs[nq]))) ++nq;
+        for (const char* c : kOther) if ((o[no] = ItemRow(Four(c), &os[no]))) ++no;
+        questAt = lb::FindQuestByte(q, qs, nq, o, os, no);
+    }
+    const uint32_t types = t.rowCount;
+    auto codeOf = [&](uint32_t i) { uint32_t c; memcpy(&c, (const uint8_t*)t.rows + (size_t)i * t.rowSize + typeCodeAt, 4); return c; };
+    auto parentsOf = [&](uint32_t i, uint32_t* out) {
+        const uint8_t* row = (const uint8_t*)t.rows + (size_t)i * t.rowSize;
+        int k = 0;
+        for (int at : {equiv1, equiv2}) {
+            if (at < 0 || (uint32_t)at + 2 > t.rowSize) continue;
+            uint16_t p; memcpy(&p, row + at, 2);
+            out[k++] = p;
+        }
+        return k;
+    };
+    std::vector<uint32_t> typeKinds(types);
+    for (uint32_t i = 0; i < types; ++i) typeKinds[i] = lb::KindsOfType(i, types, codeOf, parentsOf);
+    uint32_t counts[10] = {};
+    for (uint32_t i = 0; i < n; ++i) {
+        const uint8_t* row = (const uint8_t*)items.rows + (size_t)i * items.rowSize;
+        uint16_t type; memcpy(&type, row + g_typeOffset, 2);
+        uint32_t code; memcpy(&code, row + codeAt, 4);
+        const uint8_t quest = questAt >= 0 && (uint32_t)questAt < items.rowSize ? row[questAt] : 0;
+        const uint32_t k = lb::ClassKinds(type < types ? typeKinds[type] : 0, questAt >= 0, quest, code);
+        for (int b = 0; b < 10; ++b) counts[b] += (k >> b) & 1u;
+        g_classLoot[i].store((uint16_t)k, std::memory_order_relaxed);
+    }
+    g_classLootCount.store(n, std::memory_order_release);
+    char b[400];
+    snprintf(b, sizeof b, "gamestate: loot beams by type ready (ItemTypes Equiv1 +0x%X, Equiv2 %s%X, quest byte %s%X) - %u runes, %u gems, %u charms, "
+             "%u jewels, %u quest, %u gold, %u potions, %u scrolls/keys/arrows, %u weapons, %u armours", (unsigned)equiv1, equiv2 < 0 ? "none " : "+0x",
+             (unsigned)(equiv2 < 0 ? 0 : equiv2), questAt < 0 ? "none (by codes) " : "+0x", (unsigned)(questAt < 0 ? 0 : questAt), counts[0], counts[1],
+             counts[2], counts[3], counts[4], counts[5], counts[6], counts[7], counts[8], counts[9]);
+    Log(b);
+}
 void BuildClassCodes() {
     g_classCodesBuilt = true;
     if (!g_tables || !g_tables->getTable || !g_tables->findRowByCode) return;
@@ -753,6 +852,7 @@ void BuildClassCodes() {
     }
     g_classCodeCount.store(n, std::memory_order_release);
     BuildClassTiers(v, rows[1], sizes[1], rows[2], sizes[2], offset, n);
+    BuildLootKinds(v, offset, n);
     char b[160];
     snprintf(b, sizeof b, "gamestate: item codes by class ready (%u rows, the code at +0x%X of a row) - for the copy of an item taken off the ground", n, (unsigned)offset);
     Log(b);
@@ -1416,6 +1516,11 @@ int TierOfItemClass(uint32_t classId) {
     const uint32_t n = g_classTierCount.load(std::memory_order_acquire);
     return tablerows::In(classId, n) ? (int)g_classTier[classId].load(std::memory_order_relaxed) : 0;
 }
+// [hud] loot_beams_by_type: an item class's kinds (lootbeams::Kind bits, kKindRead set), 0 not read - the boxes then go by the item's code.
+uint32_t LootKindsOfItemClass(uint32_t classId) {
+    const uint32_t n = g_classLootCount.load(std::memory_order_acquire);
+    return tablerows::In(classId, n) ? (uint32_t)g_classLoot[classId].load(std::memory_order_relaxed) : 0;
+}
 uint32_t KindOfItemClass(uint32_t classId) {
     const uint32_t n = g_classKindCount.load(std::memory_order_acquire);
     if (tablerows::In(classId, n)) return g_classKind[classId].load(std::memory_order_relaxed);
@@ -1546,7 +1651,7 @@ bool SaneBack(const Widgets::Rect& r) { return r.width > 0 && r.height > 0 && r.
 void __cdecl ReadPlate(const PluginContext* ctx, void* user) noexcept {
     if (!g_plateReading.Claim(uiticket::FromUser(user))) return;   // come after its lease, replaced
     if (!g_widgets || !g_widgets->findPanel || !g_widgets->getWidgetRect || !g_widgets->findWidget) return;
-    static int told = 0;
+    static int told = 0, toldNot = 0;   // (apart: the panel's first frames, its widgets not up yet, used the reads' lines - D2RLoader 1.4's plate never told)
     static int32_t last[4] = {};
     static Widgets::WidgetHandle target = Widgets::InvalidHandle, health = Widgets::InvalidHandle,
                                  normal = Widgets::InvalidHandle, unique = Widgets::InvalidHandle;
@@ -1568,8 +1673,8 @@ void __cdecl ReadPlate(const PluginContext* ctx, void* user) noexcept {
         ChildRect(ctx, target, "UniqueMonsterBackground", &unique, &uc);
     }
     if (hr != Widgets::Result::Success || hc.width <= 0 || hc.height <= 0) {
-        if (told < 12) {
-            ++told;
+        if (toldNot < 12) {
+            ++toldNot;
             char b[200];
             snprintf(b, sizeof b, "gamestate: the monster's name plate - HUDMonsterHealth at %d,%d, TargetAttached (result %u) at %d,%d, "
                      "its Health not read (result %u, %dx%d)", rc.x, rc.y, (unsigned)tr, tc.x, tc.y, (unsigned)hr, hc.width, hc.height);

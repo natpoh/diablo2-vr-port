@@ -55,6 +55,7 @@ struct Facts {
     uint32_t quality = 0, flags = 0;
     uint32_t code = 0;   // 0 = not known (the class's code not read yet)
     int tier = kTierNone;
+    uint32_t kinds = 0;  // Kind bits of the class (with kKindRead when read from the game's tables); 0 = not read, by the code alone
 };
 
 // Runes r01 (El) .. r33 (Zod): the rune's number, 0 for any other code.
@@ -125,6 +126,187 @@ inline Rgb Colour(const Facts& f) {
     }
     if (f.flags & (kFlagSocketed | kFlagEthereal)) return {0.6f, 0.6f, 0.6f};
     return {1.0f, 1.0f, 1.0f};
+}
+
+// ---- by item type ([hud] loot_beams_by_type) --------------------------------------------------------------------------------------------
+// A player (urzhya, Discord 2026-12-03): "more options to filter the loot - a checkbox for every item type". With loot_beams_by_type 1 the
+// choice above (loot_beams_which) gives way to one tick box per group: an item gets a beam when ANY of its groups is ticked - its quality's
+// (a unique charm by Unique or by Charms), its type's, its sockets', its being ethereal. 0 keeps loot_beams_which as it was.
+//
+// The type groups come from the game's own ItemTypes table: an item class's type (its Items row) and that type's parents (ItemTypes Equiv1 /
+// Equiv2, all the way up) - a perfect ruby is gem4 / gemr under "gem", a grand charm lcha under "char", a data mod's new rune under "rune".
+// Which of the game's type codes stands for which group is the table below; the items in a group are the game's.
+enum Kind : uint32_t {   // what an item class is, from its type and its parents (gamestate.cpp: per class, once)
+    kKindRune = 1u << 0, kKindGem = 1u << 1, kKindCharm = 1u << 2, kKindJewel = 1u << 3, kKindQuest = 1u << 4, kKindGold = 1u << 5,
+    kKindPotion = 1u << 6, kKindScroll = 1u << 7, kKindWeapon = 1u << 8, kKindArmour = 1u << 9,
+    kKindRead = 1u << 15,   // the class's type was read from the game (else Kinds() goes by the code alone)
+};
+constexpr uint32_t kKindTypeGroups = kKindRune | kKindGem | kKindCharm | kKindJewel | kKindQuest | kKindGold | kKindPotion | kKindScroll;
+struct TypeKind { const char* code; uint32_t kind; };
+// The game's ItemTypes codes (and every type under them) and the group each is.
+constexpr TypeKind kTypeKinds[] = {
+    {"rune", kKindRune}, {"gem", kKindGem}, {"char", kKindCharm}, {"jewl", kKindJewel}, {"ques", kKindQuest}, {"gold", kKindGold},
+    {"poti", kKindPotion}, {"tpot", kKindPotion}, {"elix", kKindPotion},                                            // drunk or thrown potions
+    {"scro", kKindScroll}, {"book", kKindScroll}, {"key", kKindScroll}, {"bowq", kKindScroll}, {"xboq", kKindScroll},   // scrolls, tomes, keys, arrows, bolts
+    {"weap", kKindWeapon}, {"armo", kKindArmour},
+};
+inline uint32_t KindOfTypeCode(uint32_t typeCode) {
+    uint32_t k = 0;
+    for (const TypeKind& t : kTypeKinds) if (typeCode == Four(t.code)) k |= t.kind;
+    return k;
+}
+// The kinds of ItemTypes row `type`: its own code's and every parent's. codeOf(i) is row i's code, parentsOf(i, out) writes up to two parent
+// rows (Equiv1, Equiv2) and returns how many; rows >= count are no row. A loop in the table (a data mod's mistake) ends at kTypeDepth steps.
+constexpr int kTypeDepth = 12;
+template <class CodeOf, class ParentsOf>
+uint32_t KindsOfType(uint32_t type, uint32_t count, CodeOf codeOf, ParentsOf parentsOf) {
+    uint32_t todo[2 * kTypeDepth + 2], seen[2 * kTypeDepth + 2];
+    int nTodo = 0, nSeen = 0;
+    uint32_t k = 0;
+    if (type < count) todo[nTodo++] = type;
+    while (nTodo > 0 && nSeen < 2 * kTypeDepth) {
+        const uint32_t t = todo[--nTodo];
+        bool again = false;
+        for (int i = 0; i < nSeen && !again; ++i) again = seen[i] == t;
+        if (again) continue;
+        seen[nSeen++] = t;
+        k |= KindOfTypeCode(codeOf(t));
+        uint32_t p[2] = {};
+        const int np = parentsOf(t, p);
+        for (int i = 0; i < np && i < 2; ++i)
+            if (p[i] < count && p[i] != t && nTodo < (int)(sizeof todo / sizeof todo[0])) todo[nTodo++] = p[i];
+    }
+    return k;
+}
+// A class's kinds: its type's, plus kKindQuest when the Items row's quest field is set. questKnown false (that field's place was not found):
+// the quest's items by their codes (QuestItem) instead.
+inline uint32_t ClassKinds(uint32_t typeKinds, bool questKnown, uint8_t quest, uint32_t code) {
+    uint32_t k = typeKinds | kKindRead;
+    if (questKnown ? quest != 0 : (code && QuestItem(code))) k |= kKindQuest;
+    return k;
+}
+// The kinds of an item whose class's type was not read: by its code alone (runes, the consumables, quest items, charms, jewels, perfect
+// gems); a tier means a weapon or armour.
+inline uint32_t KindsFromCode(uint32_t code, int tier) {
+    uint32_t k = tier > kTierNone ? kKindWeapon : 0;
+    if (!code) return k;
+    if (RuneNumber(code)) return kKindRune;
+    if (QuestItem(code)) k |= kKindQuest;
+    if (code == Four("gld")) return kKindGold;
+    static const char* const potions[] = {"hp1", "hp2", "hp3", "hp4", "hp5", "mp1", "mp2", "mp3", "mp4", "mp5", "rvs", "rvl", "vps", "yps", "wms",
+                                          "gps", "ops", "gpm", "opm", "gpl", "opl"};
+    if (CodeIn(code, potions, sizeof potions / sizeof potions[0])) return kKindPotion;
+    if (Consumable(code)) return kKindScroll;   // the rest of the consumables: scrolls, tomes, arrows, bolts, the key
+    static const char* const charms[] = {"cm1", "cm2", "cm3"};
+    if (CodeIn(code, charms, 3)) k |= kKindCharm;
+    if (code == Four("jew")) k |= kKindJewel;
+    static const char* const gems[] = {"gpv", "gpw", "gpg", "gpr", "gpb", "gpy", "skz"};
+    if (CodeIn(code, gems, sizeof gems / sizeof gems[0])) k |= kKindGem;
+    return k;
+}
+
+// The tick boxes, one ini key each under [hud] (load_settings.cpp), as bits.
+enum Group : uint32_t {
+    kGroupUnique = 1u << 0, kGroupSet = 1u << 1, kGroupRare = 1u << 2, kGroupCrafted = 1u << 3, kGroupMagic = 1u << 4,
+    kGroupRunes = 1u << 5, kGroupGems = 1u << 6, kGroupCharms = 1u << 7, kGroupJewels = 1u << 8, kGroupQuest = 1u << 9,
+    kGroupGold = 1u << 10, kGroupPotions = 1u << 11, kGroupScrolls = 1u << 12, kGroupSocketed = 1u << 13, kGroupEthereal = 1u << 14,
+    kGroupBasesElite = 1u << 15, kGroupBasesNormal = 1u << 16, kGroupLow = 1u << 17, kGroupOther = 1u << 18,
+};
+struct GroupKey { const char* key; uint32_t group; bool on; };   // the ini key (loot_beams_<key>) and its default
+constexpr GroupKey kGroupKeys[] = {
+    {"unique", kGroupUnique, true},       {"set", kGroupSet, true},         {"rare", kGroupRare, true},        {"crafted", kGroupCrafted, true},
+    {"magic", kGroupMagic, false},        {"runes", kGroupRunes, true},     {"gems", kGroupGems, true},        {"charms", kGroupCharms, true},
+    {"jewels", kGroupJewels, true},       {"quest", kGroupQuest, true},     {"gold", kGroupGold, false},       {"potions", kGroupPotions, false},
+    {"scrolls", kGroupScrolls, false},    {"socketed", kGroupSocketed, true}, {"ethereal", kGroupEthereal, true},
+    {"bases_elite", kGroupBasesElite, true}, {"bases_normal", kGroupBasesNormal, false}, {"low", kGroupLow, false}, {"other", kGroupOther, true},
+};
+constexpr int kGroupCount = int(sizeof kGroupKeys / sizeof kGroupKeys[0]);
+constexpr uint32_t DefaultGroups() {
+    uint32_t g = 0;
+    for (const GroupKey& k : kGroupKeys) if (k.on) g |= k.group;
+    return g;
+}
+inline uint32_t Kinds(const Facts& f) { return (f.kinds & kKindRead) ? f.kinds : KindsFromCode(f.code, f.tier); }
+
+// The groups an item is in. A rune below runeMin is in none (the least rune counts here too). Quality groups: unique, set, rare, crafted
+// (and tempered), magic, low quality; a white (normal or superior) one only as a weapon or armour - elite and exceptional bases, or normal
+// ones - so a potion or a gem is not a "white base". Other: what is in no type group, not a weapon or armour, and not coloured (an ear, an
+// essence a data mod types as nothing we know).
+inline uint32_t Groups(const Facts& f, int runeMin = 1) {
+    const uint32_t k = Kinds(f);
+    uint32_t g = 0;
+    switch (f.quality) {
+        case kUnique: g |= kGroupUnique; break;
+        case kSet: g |= kGroupSet; break;
+        case kRare: g |= kGroupRare; break;
+        case kCrafted: case kTempered: g |= kGroupCrafted; break;
+        case kMagic: g |= kGroupMagic; break;
+        case kLow: g |= kGroupLow; break;
+        case kNormal: case kSuperior:
+            if (k & (kKindWeapon | kKindArmour)) g |= f.tier >= kTierExceptional ? kGroupBasesElite : kGroupBasesNormal;
+            break;
+        default: break;
+    }
+    if (k & kKindRune) {
+        const int rune = RuneNumber(f.code);
+        if (!rune || rune >= runeMin) g |= kGroupRunes;   // a rune the code does not number (a data mod's): always
+    }
+    if (k & kKindGem) g |= kGroupGems;
+    if (k & kKindCharm) g |= kGroupCharms;
+    if (k & kKindJewel) g |= kGroupJewels;
+    if (k & kKindQuest) g |= kGroupQuest;
+    if (k & kKindGold) g |= kGroupGold;
+    if (k & kKindPotion) g |= kGroupPotions;
+    if (k & kKindScroll) g |= kGroupScrolls;
+    if (f.flags & kFlagSocketed) g |= kGroupSocketed;
+    if (f.flags & kFlagEthereal) g |= kGroupEthereal;
+    const bool coloured = f.quality >= kMagic && f.quality <= kTempered;
+    if (!(k & (kKindTypeGroups | kKindWeapon | kKindArmour)) && !coloured && f.quality != kLow) g |= kGroupOther;
+    return g;
+}
+// The beam's priority with the tick boxes: 0 when none of the item's groups is ticked; else the priority Priority gives it (with All), at
+// least 1 - gold or a potion ticked gets the lowest - and a quest item 4, a charm or jewel 3 by their game types too.
+inline int PriorityByType(const Facts& f, uint32_t ticked, int runeMin = 1) {
+    if (!(Groups(f, runeMin) & ticked)) return 0;
+    const uint32_t k = Kinds(f);
+    int p = Priority(f, kAll, 1);
+    if (k & kKindQuest) p = std::max(p, 4);
+    if (k & kKindRune) p = std::max(p, 4);
+    if (k & (kKindCharm | kKindJewel)) p = std::max(p, 3);
+    return std::max(p, 1);
+}
+
+// ---- reading the game's tables (gamestate.cpp, the UI thread) ----------------------------------------------------------------------------
+// The SDK does not name the fields, so their places are found from rows whose values are known, as the item type's own (CalibrateTypes).
+// The u16 field at the same offset in every probe row equal to its want; skip = an offset not to take (one found already). -1 none.
+inline int FindU16(const uint8_t* const* rows, const uint32_t* sizes, const uint16_t* want, int n, int skip = -1) {
+    if (n <= 0) return -1;
+    uint32_t size = sizes[0];
+    for (int i = 1; i < n; ++i) size = std::min(size, sizes[i]);
+    for (uint32_t o = 0; o + 2 <= size; o += 2) {
+        if ((int)o == skip) continue;
+        bool all = true;
+        for (int i = 0; i < n && all; ++i) all = uint16_t(rows[i][o] | rows[i][o + 1] << 8) == want[i];
+        if (all) return (int)o;
+    }
+    return -1;
+}
+// The Items row's quest byte: the one byte not 0 in every quest item's row and 0 in every other's. -1 unless exactly one byte does it
+// (more than one: which is the quest's is not known, and the quest items go by their codes).
+inline int FindQuestByte(const uint8_t* const* quest, const uint32_t* questSizes, int nQuest, const uint8_t* const* other,
+                         const uint32_t* otherSizes, int nOther) {
+    if (nQuest < 3 || nOther < 3) return -1;
+    uint32_t size = UINT32_MAX;
+    for (int i = 0; i < nQuest; ++i) size = std::min(size, questSizes[i]);
+    for (int i = 0; i < nOther; ++i) size = std::min(size, otherSizes[i]);
+    int found = -1, count = 0;
+    for (uint32_t o = 0; o < size; ++o) {
+        bool all = true;
+        for (int i = 0; i < nQuest && all; ++i) all = quest[i][o] != 0;
+        for (int i = 0; i < nOther && all; ++i) all = other[i][o] == 0;
+        if (all) { found = (int)o; ++count; }
+    }
+    return count == 1 ? found : -1;
 }
 
 // ---- which beams ---------------------------------------------------------------------------------------------------------------------

@@ -480,13 +480,13 @@ sky.game_sky_radius_m.tip = 游戏的天空穹顶铺在你周围多远处，单�
 fog.enabled.label = 远景雾
 fog.enabled.tip = 一种远景雾。由谁绘制：天空页的“雾由以下绘制”（我们的效果，或游戏自己）。开启天空后，它会渐隐入天空。
 fog.game_fog_start.label = 雾起点
-fog.game_fog_start.tip = 雾从哪里开始。世界单位（英雄约 7.5 高）。
+fog.game_fog_start.tip = 雾从哪里开始。世界单位（英雄约 7.5 高）。在 VR F3 中，雾改由“F3 绘制距离”（摄像机标签页）决定，除非它为 0。
 fog.game_fog_end.label = 全雾
-fog.game_fog_end.tip = 雾在哪里完全浓密。世界单位（英雄约 7.5 高）。近处的雾会遮住较短渲染距离所漏掉的部分。使用游戏的雾时，低于雾起点的情况下两者会反过来取值（我们效果的雾：刚过雾起点就完全浓密）。
+fog.game_fog_end.tip = 雾在哪里完全浓密。世界单位（英雄约 7.5 高）。近处的雾会遮住较短渲染距离所漏掉的部分。使用游戏的雾时，低于雾起点的情况下两者会反过来取值（我们效果的雾：刚过雾起点就完全浓密）。在 VR F3 中，雾改由“F3 绘制距离”（摄像机标签页）决定，除非它为 0。
 fog.game_fog_caves_start.label = 洞穴中的雾起点
-fog.game_fog_caves_start.tip = 雾在洞穴、地牢和墓穴中从哪里开始。世界单位（英雄约 7.5 高）。
+fog.game_fog_caves_start.tip = 雾在洞穴、地牢和墓穴中从哪里开始。世界单位（英雄约 7.5 高）。在 VR F3 中，雾改由“F3 绘制距离”（摄像机标签页）决定，除非它为 0。
 fog.game_fog_caves_end.label = 洞穴中的全雾
-fog.game_fog_caves_end.tip = 雾在洞穴、地牢和墓穴中在哪里完全浓密。世界单位（英雄约 7.5 高）。
+fog.game_fog_caves_end.tip = 雾在洞穴、地牢和墓穴中在哪里完全浓密。世界单位（英雄约 7.5 高）。在 VR F3 中，雾改由“F3 绘制距离”（摄像机标签页）决定，除非它为 0。
 sky.game_dome_caves.label = 洞穴中围绕你的黑色穹顶
 sky.game_dome_caves.tip = 在地下，游戏会在你头部周围、模型可见半径处绘制一个黑色穹顶：顶部边缘之外没有虚空，游戏的雾渐变为黑色的墙 - 火焰后面没有光晕。使用天穹自己的文件（由本程序在启动时生成）。VR F4。即时生效。
 sky.arcane_no_cave_dome.label = 秘法庇护所中没有黑色穹顶
@@ -511,7 +511,7 @@ camera.flat_shift_x.tip = 平面模式，第三人称和第一人称：整个画
 camera.flat_shift_y.label = 画面下移，%（F2、F3）
 camera.flat_shift_y.tip = 平面模式，第三人称和第一人称：整个画面向下移动其高度的这个比例（负值 = 向上）。日志会写出英雄在画面中的位置（"flat picture"）以及能让他的脚位于中间的数值。0 = 和以前一样。实时。
 camera.smooth_follow.label = 摄像机平滑越过颠簸和台阶
-camera.smooth_follow.tip = 当英雄在颠簸、台阶或楼梯上抖动，或被游戏推向一侧时，摄像机会向上、向下或向侧面平滑滑向他，而不是跳动；它的高度平滑地跟随不平的地面，在地面上的移动也被拉匀 - 适用于 VR F4 和 F5（第一人称）、VR F2（身后），以及显示器上的 F3（内部）和 F2（身后）。在内部视角中，你的身体随摄像机滑动 - 沿地面整体滑动，上下只限腰部以上（双腿留在地面上）。你的头部仍会立即移动视角；行走和奔跑被精确跟随；传送、传送点、城镇传送门和重新居中仍会立即跳转。游戏自己的俯视视角（F1）和 VR F3（游戏在你的地板上）不受影响。即时生效。
+camera.smooth_follow.tip = 当英雄越过凸起、台阶或楼梯而颠簸，或被游戏推向一旁时，摄像机会向上、向下或向旁边平滑滑向他，而不是跳变，其高度平滑地跟随不平的地面；你向前和向后行走永远不会被平滑处理 - 适用于 VR F4 和 F5（第一人称）、VR F2（身后），以及显示器上的 F3（内部）和 F2（身后）。在内部视角下，你的身体随摄像机滑动 - 整个身体沿地面滑动，上下方向只有腰部以上滑动（双腿留在地面上）。你的头部仍会立即移动视野；行走和奔跑被精确跟随；传送、传送点、城镇传送门和重新居中仍会立即跳变。游戏自己的俯视视角（F1）和 VR F3（游戏在你的地板上）不受影响。实时生效。
 camera.smooth_follow_ms.label = 平滑摄像机：滑动时间，ms
 camera.smooth_follow_ms.tip = 抖动后摄像机追上英雄所需的时间。越长 = 越柔和，但世界落后于英雄的时间也越长。
 camera.entry_facing.label = 到达时面向区域内部（F4）
@@ -1050,17 +1050,57 @@ input.flat_potion_bottle.tip = 一个药水颜色的玻璃瓶沿弧线飞行，�
 group.loot_beams = 战利品光柱
 group.loot_beams.help = 地上物品上方的一道光柱，颜色与物品名称相同，方便找回战斗中掉落的战利品。
 hud.loot_beams.label = 战利品光柱：战利品上方的一道光柱（新）
-hud.loot_beams.tip = 新功能。你附近地上的物品上方会立起一道光柱，颜色就是游戏书写该物品名称的颜色——暗金金色、套装绿色、稀有黄色、魔法蓝色、合成物品和符文橙色、无形和带孔灰色、白色——周围地面有柔和的光晕。前方的墙壁、怪物和山丘会遮住它。物品落地时渐显，被拾起时渐隐。同时最多 16 道，在英雄 40 格以内：最有价值的优先，其次是最近的。来自你自己游戏中的物品，所以在 TCP/IP 游戏中每个装了模组的玩家都能看到，主机和加入者都一样。打开菜单时以及在 VR F1（俯视）中隐藏。只是绘制：游戏中什么都不改变。显示器需要在 ReShade 中开启 D2R_DepthFog.fx。不勾选：没有光柱。实时生效。
+hud.loot_beams.tip = 新功能。你附近地面上的物品上方会立起一道光柱，颜色与游戏书写该物品名称的颜色相同 - 暗金为金色，套装为绿色，稀有为黄色，魔法为蓝色，手工和符文为橙色，虚空和镶孔为灰色，白色 - 周围地面带有柔和的光晕。前方的墙壁、怪物和山丘会遮住它。物品落地时光柱渐显，被拾起时渐隐。同时最多 16 道，位于英雄周围 40 格以内：先显示最有价值的，再显示最近的。来自你自己游戏中的物品，因此在 TCP/IP 游戏中，每位装有此模组的玩家都能看到，主机和加入者皆然。打开菜单时以及在 VR F1（俯视）中隐藏。只是绘制：游戏中没有任何改变。模组自己绘制它们，头显和显示器上都一样 - 不需要 ReShade。不勾选：没有光柱。实时生效。
 hud.loot_beams_show.label = 战利品光柱：显示
 hud.loot_beams_show.tip = 始终：只要物品还在地上，光柱就一直在。显示物品名称时：仅当游戏显示地上物品名称时——Alt，或绑定到“显示物品”的手柄按钮（游戏选项设为切换时，直到再次按下）。实时生效。
 hud.loot_beams_show.choice0 = 始终
 hud.loot_beams_show.choice1 = 显示物品名称时（Alt）
 hud.loot_beams_which.label = 战利品光柱：哪些物品
-hud.loot_beams_which.tip = 仅有价值的：不是每件有颜色的物品都有价值，也不是每件有价值的都有颜色。有光柱的：暗金、套装、稀有、合成；每个符文（从下方设定的符文起）；任何带孔物品，无论颜色；无形物品；白色的扩展级和精英级武器与护甲（符文之语的底材，或第五幕拉苏克打孔）；护身符和珠宝；完美宝石；钥匙、精华、代币、器官和英雄旗帜；任务物品。普通魔法物品或白色普通物品没有光柱。全部：每件物品，有价值的仍然优先。金币、药水、卷轴、书、箭和弩矢永远没有光柱。实时生效。
+hud.loot_beams_which.tip = 只显示有价值的：并非每件彩色物品都有价值，也并非每件有价值的物品都是彩色的。以下物品有光柱：暗金、套装、稀有、手工；每一枚符文（从下方的符文起）；任何带孔的物品，无论颜色；虚空物品；白色的精华和精英武器与护甲（符文之语的底材，或第 5 幕拉兹克的镶孔）；护符和珠宝；完美宝石；钥匙、精华、代币、器官和英雄之旗；任务物品。普通魔法物品或白色普通物品没有光柱。全部：每件物品，有价值的仍然优先。金币、药水、卷轴、书、箭和弩矢永远没有光柱。勾选“按物品类型选择”后，改由下方的复选框决定。实时生效。
 hud.loot_beams_which.choice0 = 仅有价值的
 hud.loot_beams_which.choice1 = 全部
 hud.loot_beams_rune_min.label = 战利品光柱：最低有价值符文（1 El .. 33 Zod）
-hud.loot_beams_rune_min.tip = 从这个符文起视为有价值。1（El）：每个符文。20（Lem）、26（Vex）等：更低的符文只有选“全部”时才有光柱。实时生效。
+hud.loot_beams_rune_min.tip = 从这枚符文起的符文算作有价值。1 (El)：每一枚符文。20 (Lem)、26 (Vex) 等：更低的符文仅在选择“全部”时才有光柱。使用“按物品类型选择”时：“符文”复选框取这枚符文起的符文，更低的没有光柱。实时生效。
+hud.loot_beams_by_type.label = 战利品光柱：按物品类型选择（新）
+hud.loot_beams_by_type.tip = 新功能。下方每种物品对应一个复选框，由它们决定哪些物品有光柱，取代“哪些物品”。只要勾选了物品的任一复选框，它就有光柱：暗金护符由“暗金”或“护符”决定，带孔的白色护甲由“任何带孔的物品”或其底材决定。物品类型是游戏自己的类型（数据模组的新物品归入其类型的复选框）。附近超过 16 个时，最有价值的仍然优先。不勾选：与之前一样使用“哪些物品”。实时生效。
+hud.loot_beams_unique.label = 战利品光柱：暗金物品
+hud.loot_beams_unique.tip = 暗金物品（金色名称）。实时生效。
+hud.loot_beams_set.label = 战利品光柱：套装物品
+hud.loot_beams_set.tip = 套装物品（绿色名称）。实时生效。
+hud.loot_beams_rare.label = 战利品光柱：稀有物品
+hud.loot_beams_rare.tip = 稀有物品（黄色名称）。实时生效。
+hud.loot_beams_crafted.label = 战利品光柱：手工物品
+hud.loot_beams_crafted.tip = 手工和回火物品（橙色名称）。实时生效。
+hud.loot_beams_magic.label = 战利品光柱：魔法物品
+hud.loot_beams_magic.tip = 魔法物品（蓝色名称）：戒指、项链、护符和珠宝，只要名称是蓝色的也算。实时生效。
+hud.loot_beams_runes.label = 战利品光柱：符文
+hud.loot_beams_runes.tip = 符文，从上方设定的最低符文起（游戏的符文类型，因此数据模组的新符文也算）。实时生效。
+hud.loot_beams_gems.label = 战利品光柱：宝石
+hud.loot_beams_gems.tip = 所有宝石和骷髅，从碎裂到完美（游戏的宝石类型）。实时生效。
+hud.loot_beams_charms.label = 战利品光柱：护符
+hud.loot_beams_charms.tip = 小型、大型和巨型护符，无论颜色（游戏的护符类型）。实时生效。
+hud.loot_beams_jewels.label = 战利品光柱：珠宝
+hud.loot_beams_jewels.tip = 珠宝，无论颜色（游戏的珠宝类型）。实时生效。
+hud.loot_beams_quest.label = 战利品光柱：任务物品
+hud.loot_beams_quest.tip = 任务物品：赫拉迪姆方块、法杖及其部件、卡林的部件、卷轴和书，以及游戏标记为任务物品的其他东西。实时生效。
+hud.loot_beams_gold.label = 战利品光柱：金币
+hud.loot_beams_gold.tip = 地上的金币。实时生效。
+hud.loot_beams_potions.label = 战利品光柱：药水
+hud.loot_beams_potions.tip = 药水：治疗、法力、回复、耐力、解毒、解冻，以及投掷药水。实时生效。
+hud.loot_beams_scrolls.label = 战利品光柱：卷轴、书、钥匙、箭
+hud.loot_beams_scrolls.tip = 卷轴和书、普通钥匙、箭和弩矢。实时生效。
+hud.loot_beams_socketed.label = 战利品光柱：任何带孔的物品
+hud.loot_beams_socketed.tip = 任何带孔的物品，无论颜色。实时生效。
+hud.loot_beams_ethereal.label = 战利品光柱：虚空物品
+hud.loot_beams_ethereal.tip = 虚空物品，无论颜色。实时生效。
+hud.loot_beams_bases_elite.label = 战利品光柱：白色精华和精英底材
+hud.loot_beams_bases_elite.tip = 白色（普通或优质）的精华和精英武器与护甲：符文之语的底材，或第 5 幕拉兹克的镶孔。实时生效。
+hud.loot_beams_bases_normal.label = 战利品光柱：白色普通底材
+hud.loot_beams_bases_normal.tip = 白色（普通或优质）的普通级武器与护甲。实时生效。
+hud.loot_beams_low.label = 战利品光柱：低品质物品
+hud.loot_beams_low.tip = 低品质物品：粗糙、开裂、损坏、低品质。实时生效。
+hud.loot_beams_other.label = 战利品光柱：其他物品
+hud.loot_beams_other.tip = 不在上面任何复选框中、不是武器或护甲且没有彩色名称的任何东西 - 精华、代币、器官等，按游戏的分类。实时生效。
 hud.loot_beams_brightness.label = 战利品光柱：亮度，%
 hud.loot_beams_brightness.tip = 光柱及其地面光晕的亮度。实时生效。
 
@@ -1452,6 +1492,14 @@ hud_third.monster_depth.label = 怪物血条：位于其怪物处，%
 hud_third.monster_depth.tip = 游戏挂在你所瞄准怪物头顶的名称和血条，第三人称（F2）中：立体显示时游戏把它画在两只眼睛的同一位置，因此它漂浮在屏幕深度，当你看向怪物时显得重影。这里按怪物头顶的那个点把它移到其怪物自身的深度：100 = 正好在那里，0 = 保持游戏原有的位置。我们自己的血条（怪物头顶名称：我们自己的，所有视角）会自行位于那里；这个设置针对游戏的血条。即时生效。
 hud.npc_dialog_keep_view.label = 与 NPC 对话时保持视角（测试）
 hud.npc_dialog_keep_view.tip = 在头显中（原生 OpenXR），与 NPC 交谈会把它的 Talk / Trade / Cancel 小框作为菜单打开，而在 F1、F2 和 F3 中，菜单会把游戏的平面画面放到很远的前方：视角飞走了。开启：当这个框（或它的对话卷轴）是唯一打开的菜单时，视角保持原样，这个框像工具栏一样画在游戏画面中；用手柄选择 Talk / Trade。Trade、储物箱和其他所有界面仍然使用平面画面。F1、F2、F3；F4 有自己的方式（菜单作为面板）。即时生效。关闭：平面画面，和以前一样。
+hud.npc_dialog_box_middle.label = NPC 对话框位于视野中央（测试）
+hud.npc_dialog_box_middle.tip = 在对话时保持视野不变的情况下，游戏会把“对话 / 交易 / 取消”框放在平面游戏中 NPC 所站的位置 - 视野的高处，在 F3 中位于天空之上。开启：对话框出现在下方两个滑块指定的位置（起初是视野中央）；游戏在那里绘制它并在那里接收点击，因此鼠标、激光和手柄都能操作它。F1、F2、F3。实时生效。关闭：位于游戏放置的位置，与之前一样。
+hud.npc_dialog_box_x.label = NPC 对话框：左 / 右，%
+hud.npc_dialog_box_x.tip = 对话框中心的位置，按视野横向的百分比：50 = 中央，越小越靠左，越大越靠右。对话框始终留在屏幕内。实时生效。
+hud.npc_dialog_box_y.label = NPC 对话框：上 / 下，%
+hud.npc_dialog_box_y.tip = 对话框中心的位置，按视野纵向的百分比：50 = 中央，越小越高，越大越低。对话框始终留在屏幕内。实时生效。
+hud.npc_dialog_box_depth.label = NPC 对话框更近 / 更远
+hud.npc_dialog_box_depth.tip = 立体视觉中对话框看起来有多远：- 把它推远，+ 拉近；0 = 与之前相同。只有对话框移动：工具栏、地图和其余部分保持原位。点击仍像以前一样对它有效。F1、F2、F3。实时生效。
 
 # ===== Tab: UI: F3 floor =====
 tab.ui_f3_floor = 界面：F3 地板
@@ -1969,7 +2017,7 @@ hud.map_rotate.tip = 你手中的地图，VR F4：围绕你的英雄转动，让
 hud.map_compass.label = 手中地图上方的指南针
 hud.map_compass.tip = 你手中的地图，VR F4：地图上方的一条指南针显示你注视的方向 - N 是游戏地图的上方，和地图本身一致。取消勾选：没有指南针。实时。
 hud.map_click_big.label = 手中的地图：激光点击放大
-hud.map_click_big.tip = 你手中的地图，VR F4：用右手柄指向它，就会显示激光点；扣动扳机，游戏自己的大地图（它的全屏自动地图）会在你面前大幅显示，下方有一个“旋转地图”按钮（让手中的地图随你转动或不转动；会保存）。再点击一次 - 点在大地图上或指向别处 - 地图就回到你手中。激光指向地图时，扳机归激光使用，不会攻击。取消勾选：地图上没有激光。实时。
+hud.map_click_big.tip = 你手中的地图，VR F4：用右手柄指向它，会显示它的激光点；扣动扳机，游戏自己的大地图（它的全屏自动地图）就会大大地出现在你面前，其左上角有一个小小的“旋转”图标（让地图随你转动，或不转动；会保存）。再点一次 - 点在大地图上或指向别处 - 地图就回到你手中。激光指向地图时，扳机归激光所用，而不是攻击。不勾选：地图上没有激光。实时生效。
 hud.map_stick_zoom.label = 缩放地图：激光指向它 + 右摇杆上 / 下
 hud.map_stick_zoom.tip = VR F4：右手柄的激光指在地图上时 - 手中的地图或大地图 - 将右摇杆向上推放大，向下推缩小。缩放期间摇杆不做其他事（不转向），直到你让它回到中间；在别处开始的推动仍归游戏。手中的地图会被放大（游戏不会绘制其角落地图以外的内容）；大地图由游戏自己绘制得更近或更广。不保存：每次打开大地图都使用游戏自己的缩放。取消勾选：摇杆与以前一样。实时。
 hud.map_two_sizes.label = 地图：只有两种大小（手中小地图，眼前大地图）
@@ -2611,6 +2659,7 @@ sky.dome_fog_baked_top_deg.tip = 天空低处部分融入雾色的地平线以�
 
 # --- Old fog (our effect) ---
 group.old_fog_our_effect.help = 我们自己效果的远景雾，保持原样（已冻结）- 仅在“雾由以下绘制：旧雾”时可用，否则为灰色。它有自己的滑块。
+fog.start.tip = 雾开始的位置。世界单位（英雄约高 7.5）。
 fog.end.tip = 雾在哪里完全浓密。世界单位（英雄约 7.5 高）。使用游戏的雾时，低于雾起点的情况下两者会反过来取值（我们效果的雾：刚过雾起点就完全浓密）。
 fog.light.label = 轻雾（弱显卡）
 fog.light.tip = 我们效果的雾走捷径：每像素只读一次深度，按深度加雾，虚空中仍绘制天空 - 没有深度模糊，天空前的光晕和火花上没有雾，没有洞穴天花板。只占完整雾在显卡上开销的一小部分（日志每 10 秒一行会显示）。关闭：完整的雾，与以前一样。
@@ -2625,6 +2674,8 @@ fog.spare_effects.tip = 火焰、法术、烟雾和光芒只被雾遮蔽到其�
 render.fog_in_frame.label = 雾绘制在游戏的帧内（测试）
 render.fog_in_frame.tip = 雾被绘制到游戏自己的画面中，位于火焰、法术和烟雾之前，然后游戏再把它们叠加到有雾的场景上：远处墙前的火把、火焰弹或烈焰不会像墙那样被雾遮住。天空和世界之外的黑色仍按以前的方式带雾。配合某一幕自己的雾颜色（世界 > 天空）；仅限 VR F4。下次启动游戏时生效；关闭 = 雾和以前一样。两者都开启时，优先于“雾不遮蔽火焰、法术和烟雾”。
 fog.caves.tip = 关闭：地下（所有非室外区域）没有雾——既没有我们效果的雾，也没有游戏自己的雾，那里也不会在烟和火之前铺雾；露天仍保留雾。秘法庇护所有自己的开关（天空 > 秘法庇护所：雾渐隐入它的天空）：开启时，无论哪种雾它都保留自己的雾。即时生效。
+fog.caves_start.tip = 洞穴、地牢和墓穴中雾开始的位置。世界单位（英雄约高 7.5）。
+fog.caves_end.tip = 洞穴、地牢和墓穴中雾完全浓密的位置。世界单位（英雄约高 7.5）。
 group.fog_colour_of_each_act = 每一幕的雾颜色
 fog.color_act1.label = 雾颜色：第 1 幕（夜晚、风暴）
 fog.color_act1.tip = 该幕的雾颜色，包括其洞穴；天空的低处会沉入其中。留空（x）= 天空的地平线颜色，没有天空时为深色。
@@ -5055,6 +5106,8 @@ vr.hset.@mapmode.mode.label = 地图模式
 vr.hset.@mapmode.mode.detail = 球、平面、左手上的大地图 / 全图、视野中
 vr.hset.hud.map_big_keep.label = 攻击时大地图保持显示
 vr.hset.hud.map_big_keep.detail = 攻击时它保持显示；指向它并点击即可关闭
+vr.hset.hud.map_rotate.label = 地图随你转动
+vr.hset.hud.map_rotate.detail = 你面朝的方向为上；关闭 = 按游戏的绘制方式
 vr.hset.hud.map.label = 角落地图脱离画面
 vr.hset.hud.map.detail = 0 在画面中，1 在手中
 vr.hset.hud.map_orb.label = 魔法球
@@ -6378,11 +6431,11 @@ vr.compass.s = 南
 vr.compass.sw = 西南
 vr.compass.w = 西
 vr.compass.nw = 西北
+
+# ===== Keys of this file that en.txt does not list (an English used under several keys, worded here for one of them) =====
 vr.map.rotate = 旋转地图
 vr.map.on = 开
 vr.map.off = 关
-
-# ===== Keys of this file that en.txt does not list (an English used under several keys, worded here for one of them) =====
 hud.skill_under_map.choice1 = 总是
 shield.heads_hang_cone_deg.label = 头颅可从拳头摆开的范围，°
 shield.heads_hang_cone_deg.tip = 更小：在手中握得更僵硬。更大：挂得更自由。即时生效。
@@ -6420,12 +6473,9 @@ fog.game_fog.label = 雾由谁绘制
 fog.game_fog.tip = 由谁绘制远景雾。游戏的雾（新）：游戏自己的雾通道，使用我们的数值（下方的雾起点 / 全雾）- 没有我们的帧时间开销，无论“远景雾”是否勾选都会绘制（VR F4；在平面游戏中也一样，需勾选“平面游戏中也由游戏绘制”；它自己的选项在“世界”标签页）。我们的效果（旧）：雾着色器根据深度铺设雾。两者都可以与任一种天空搭配（“天空由以下绘制”）。即时生效。
 fog.game_fog.choice1 = 游戏的雾（新）
 fog.start.label = 雾起始距离
-fog.start.tip = 雾开始的位置。世界单位（英雄约高 7.5）。
 fog.end.label = 全雾距离
 fog.caves_start.label = 洞穴中的雾起始距离
-fog.caves_start.tip = 洞穴、地牢和墓穴中雾开始的位置。世界单位（英雄约高 7.5）。
 fog.caves_end.label = 洞穴中的全雾距离
-fog.caves_end.tip = 洞穴、地牢和墓穴中雾完全浓密的位置。世界单位（英雄约高 7.5）。
 fog.enabled.tip#2 = 远景雾。由谁绘制：天空页的“雾由谁绘制”（我们的效果，或游戏自己）。开启天空时，它会渐隐进天空。
 group.fog = 雾
 group.fog.help = 远景雾，以及对从我们的摄像机看游戏深度特效时出现问题的修正。可设置雾在何处完全浓密、衰减、洞穴中的雾及其颜色、火焰和法术是否免受雾影响，以及对游戏自带雾、英雄前方的墙、屋顶，和方形窗口下光照的修正。

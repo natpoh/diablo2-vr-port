@@ -480,13 +480,13 @@ sky.game_sky_radius_m.tip = Wie weit um dich herum die Himmelskuppel des Spiels 
 fog.enabled.label = Distanznebel
 fog.enabled.tip = Ein Distanznebel. Wer ihn zeichnet: "Nebel gezeichnet von" auf dem Tab Himmel (unser Effekt oder das Spiel selbst). Bei eingeschaltetem Himmel geht er in den Himmel über.
 fog.game_fog_start.label = Nebelanfang
-fog.game_fog_start.tip = Wo der Nebel beginnt. Welteinheiten (der Held ist ~7,5 groß).
+fog.game_fog_start.tip = Wo der Nebel beginnt. Welteinheiten (der Held ist ~7,5 groß). In VR F3 bestimmt stattdessen „F3-Sichtweite“ (Tab Kamera) den Nebel, außer sie steht auf 0.
 fog.game_fog_end.label = Voller Nebel
-fog.game_fog_end.tip = Wo der Nebel vollständig ist. Welteinheiten (der Held ist ~7,5 groß). Naher Nebel verdeckt, was eine kurze Sichtweite auslässt. Beim Nebel des Spiels werden die beiden unterhalb von Nebelanfang andersherum genommen (der Nebel unseres Effekts: voll kurz hinter Nebelanfang).
+fog.game_fog_end.tip = Wo der Nebel voll ist. Welteinheiten (der Held ist ~7,5 groß). Naher Nebel verdeckt, was eine kurze Sichtweite weglässt. Beim Nebel des Spiels werden die beiden unterhalb von Nebelanfang vertauscht genommen (der Nebel unseres Effekts: voll kurz hinter Nebelanfang). In VR F3 bestimmt stattdessen „F3-Sichtweite“ (Tab Kamera) den Nebel, außer sie steht auf 0.
 fog.game_fog_caves_start.label = Nebelanfang in Höhlen
-fog.game_fog_caves_start.tip = Wo der Nebel in Höhlen, Verliesen und Krypten beginnt. Welteinheiten (der Held ist ~7,5 groß).
+fog.game_fog_caves_start.tip = Wo der Nebel in Höhlen, Verliesen und Krypten beginnt. Welteinheiten (der Held ist ~7,5 groß). In VR F3 bestimmt stattdessen „F3-Sichtweite“ (Tab Kamera) den Nebel, außer sie steht auf 0.
 fog.game_fog_caves_end.label = Voller Nebel in Höhlen
-fog.game_fog_caves_end.tip = Wo der Nebel in Höhlen, Verliesen und Krypten vollständig ist. Welteinheiten (der Held ist ~7,5 groß).
+fog.game_fog_caves_end.tip = Wo der Nebel in Höhlen, Verliesen und Krypten voll ist. Welteinheiten (der Held ist ~7,5 groß). In VR F3 bestimmt stattdessen „F3-Sichtweite“ (Tab Kamera) den Nebel, außer sie steht auf 0.
 sky.game_dome_caves.label = Eine schwarze Kuppel um dich in Höhlen
 sky.game_dome_caves.tip = Unter der Erde zeichnet das Spiel eine schwarze Kuppel um deinen Kopf im Sichtradius der Modelle: keine Leere hinter dem Rand einer Decke, der Nebel des Spiels geht in schwarze Wände über - kein Leuchten hinter den Feuern. Die eigenen Dateien der Himmelskuppel (von diesem Programm bei seinem Start erzeugt). VR F4. Live.
 sky.arcane_no_cave_dome.label = Keine schwarze Kuppel im Arkanen Heiligtum
@@ -511,7 +511,7 @@ camera.flat_shift_x.tip = Flat-Modus, dritte und erste Person: Das ganze Bild wi
 camera.flat_shift_y.label = Bild nach unten verschieben, % (F2, F3)
 camera.flat_shift_y.tip = Flat-Modus, dritte und erste Person: Das ganze Bild wird um diesen Anteil seiner Höhe nach unten verschoben (minus = nach oben). Das Log sagt, wo der Held im Bild steht („flat picture“), und die Werte, die seine Füße in die Mitte setzen würden. 0 = wie bisher. Sofort.
 camera.smooth_follow.label = Weiche Kamera über Unebenheiten und Stufen
-camera.smooth_follow.tip = Wenn der Held über eine Unebenheit, eine Stufe oder eine Treppe ruckt oder das Spiel ihn zur Seite schiebt, gleitet die Kamera nach oben, unten oder zur Seite zu ihm, statt zu springen; ihre Höhe folgt dem unebenen Boden weich und ihr Lauf darüber wird geglättet - in VR F4 und F5 (erste Person), VR F2 (von hinten) und am Monitor in F3 (von innen) und F2 (von hinten). Von innen gleitet dein Körper mit der Kamera - über den Boden ganz, nach oben und unten nur oberhalb der Taille (die Beine bleiben am Boden). Dein Kopf bewegt die Ansicht weiterhin sofort; Gehen und Laufen werden genau verfolgt; Teleport, Wegpunkt, Stadtportal und Neuzentrieren springen weiterhin sofort. Die eigene Ansicht des Spiels von oben (F1) und VR F3 (das Spiel auf deinem Boden) bleiben unverändert. Sofort.
+camera.smooth_follow.tip = Wenn der Held über eine Unebenheit, eine Stufe oder eine Treppe ruckelt oder das Spiel ihn zur Seite schiebt, gleitet die Kamera nach oben, unten oder zur Seite zu ihm, statt zu springen; ihre Höhe folgt dem unebenen Boden weich; dein Vor- und Zurückgehen wird nie geglättet - in VR F4 und F5 (Ich-Perspektive), VR F2 (hinten) und auf dem Monitor in F3 (innen) und F2 (hinten). Von innen gleitet dein Körper mit der Kamera mit - ganz über den Boden, nur der Oberkörper ab der Taille auf und ab (die Beine bleiben am Boden). Dein Kopf bewegt die Ansicht weiterhin sofort; Gehen und Laufen werden genau verfolgt; ein Teleport, ein Wegpunkt, ein Stadtportal und ein Neuzentrieren springen weiterhin sofort. Die eigene Ansicht des Spiels von oben (F1) und VR F3 (das Spiel auf deinem Boden) bleiben unverändert. Sofort wirksam.
 camera.smooth_follow_ms.label = Weiche Kamera: Gleitzeit, ms
 camera.smooth_follow_ms.tip = Wie lange die Kamera nach einem Ruck zum Aufholen braucht. Länger = weicher, aber die Welt hinkt dem Helden länger hinterher.
 camera.entry_facing.label = Bei Ankunft in das Gebiet schauen (F4)
@@ -1050,17 +1050,57 @@ input.flat_potion_bottle.tip = Eine Glasflasche in der Farbe des Tranks fliegt d
 group.loot_beams = Lichtsäulen über der Beute
 group.loot_beams.help = Eine Lichtsäule über den Gegenständen am Boden, in der Farbe des Gegenstandsnamens, damit im Kampf fallengelassene Beute wiedergefunden wird.
 hud.loot_beams.label = Lichtsäulen: eine Säule aus Licht über der Beute (neu)
-hud.loot_beams.tip = NEU. Über Gegenständen, die in deiner Nähe am Boden liegen, steht eine Lichtsäule in der Farbe, in der das Spiel den Namen des Gegenstands schreibt - einzigartig gold, Set grün, selten gelb, magisch blau, gefertigt und Runen orange, ätherisch und gesockelt grau, weiß - mit einem sanften Schein am Boden ringsum. Wände, Monster und Hügel davor verdecken sie. Sie blendet ein, wenn der Gegenstand landet, und aus, wenn er aufgehoben wird. Bis zu 16 gleichzeitig, innerhalb von 40 Feldern um den Helden: die wertvollsten zuerst, dann die nächsten. Aus den Gegenständen deines eigenen Spiels, daher sieht sie in einem TCP/IP-Spiel jeder Spieler mit der Mod, der Host und die Beigetretenen. Ausgeblendet, solange ein Menü offen ist, und in VR F1 (von oben). Nur gezeichnet: im Spiel ändert sich nichts. Der Monitor braucht D2R_DepthFog.fx eingeschaltet in ReShade. Aus: keine Säulen. Sofort wirksam.
+hud.loot_beams.tip = NEU. Über Gegenständen, die in deiner Nähe am Boden liegen, steht eine Lichtsäule in der Farbe, in der das Spiel den Namen des Gegenstands schreibt - einzigartig gold, Set grün, selten gelb, magisch blau, handgefertigt und Runen orange, ätherisch und gesockelt grau, weiß - mit einem weichen Leuchten auf dem Boden ringsum. Wände, Monster und Hügel davor verdecken sie. Sie blendet ein, wenn der Gegenstand landet, und aus, wenn er aufgehoben wird. Bis zu 16 gleichzeitig, innerhalb von 40 Feldern um den Helden: die wertvollsten zuerst, dann die nächsten. Aus den Gegenständen deines eigenen Spiels, also sieht sie in einem TCP/IP-Spiel jeder Spieler mit der Mod, der Host und die Beigetretenen. Verborgen, solange ein Menü offen ist, und in VR F1 (von oben). Nur gezeichnet: nichts im Spiel ändert sich. Die Mod zeichnet sie selbst, im Headset und auf dem Monitor - ohne ReShade. Nicht angehakt: keine Säulen. Sofort wirksam.
 hud.loot_beams_show.label = Lichtsäulen: anzeigen
 hud.loot_beams_show.tip = Immer: Die Säulen stehen, solange die Gegenstände dort liegen. Während die Gegenstandsnamen angezeigt werden: nur solange das Spiel die Namen der Gegenstände am Boden zeigt - Alt oder die Controllertaste für "Gegenstände anzeigen" (mit der Spieloption auf Umschalten, bis sie erneut gedrückt wird). Sofort wirksam.
 hud.loot_beams_show.choice0 = Immer
 hud.loot_beams_show.choice1 = Während die Gegenstandsnamen angezeigt werden (Alt)
 hud.loot_beams_which.label = Lichtsäulen: welche Gegenstände
-hud.loot_beams_which.tip = Nur die wertvollen: Nicht jeder farbige Gegenstand ist wertvoll, und nicht jeder wertvolle ist farbig. Eine Säule für: einzigartig, Set, selten, gefertigt; jede Rune (ab der Rune unten); alles mit Sockeln, egal welche Farbe; ätherische Gegenstände; weiße außergewöhnliche und Elite-Waffen und -Rüstungen (Basis für ein Runenwort oder Larzuks Sockel in Akt 5); Zauber und Juwelen; die makellosen Edelsteine; Schlüssel, Essenzen, das Zeichen, die Organe und die Standarte der Helden; die Questgegenstände. Keine Säule für einen einfachen magischen oder einen weißen normalen Gegenstand. Alle: jeder Gegenstand, die wertvollen weiterhin zuerst. Nie eine Säule für Gold, Tränke, Schriftrollen, Bücher, Pfeile und Bolzen. Sofort wirksam.
+hud.loot_beams_which.tip = Nur die wertvollen: nicht jeder farbige Gegenstand ist wertvoll, und nicht jeder wertvolle ist farbig. Eine Säule für: einzigartig, Set, selten, handgefertigt; jede Rune (ab der Rune unten); alles mit Sockeln, egal welche Farbe; ätherische Gegenstände; weiße exzeptionelle und Elite-Waffen und -Rüstungen (die Basis eines Runenworts oder Larzuks Sockel in Akt 5); Talismane und Juwelen; die perfekten Edelsteine; Schlüssel, Essenzen, das Zeichen, die Organe und das Banner der Helden; die Questgegenstände. Keine Säule für einen einfachen magischen Gegenstand oder einen weißen normalen. Alle: jeder Gegenstand, die wertvollen weiterhin zuerst. Nie eine Säule für Gold, Tränke, Schriftrollen, Folianten, Pfeile und Bolzen. Ist „Nach Gegenstandsart wählen“ angehakt, entscheiden stattdessen die Kästchen darunter. Sofort wirksam.
 hud.loot_beams_which.choice0 = Nur die wertvollen
 hud.loot_beams_which.choice1 = Alle
 hud.loot_beams_rune_min.label = Lichtsäulen: geringste wertvolle Rune (1 El .. 33 Zod)
-hud.loot_beams_rune_min.tip = Runen ab dieser gelten als wertvoll. 1 (El): jede Rune. 20 (Lem), 26 (Vex) und so weiter: niedrigere Runen bekommen nur mit Alle eine Säule. Sofort wirksam.
+hud.loot_beams_rune_min.tip = Runen ab dieser gelten als wertvoll. 1 (El): jede Rune. 20 (Lem), 26 (Vex) und so weiter: niedrigere Runen bekommen nur mit Alle eine Säule. Mit „Nach Gegenstandsart wählen“: Das Kästchen Runen nimmt Runen ab dieser, niedrigere bekommen keine. Sofort wirksam.
+hud.loot_beams_by_type.label = Lichtsäulen: nach Gegenstandsart wählen (neu)
+hud.loot_beams_by_type.tip = NEU. Ein Kästchen pro Art von Gegenstand unten entscheidet, welche Gegenstände eine Säule bekommen, anstelle von „Welche Gegenstände“. Ein Gegenstand bekommt eine, wenn eines seiner Kästchen angehakt ist: ein einzigartiger Talisman durch Einzigartig oder durch Talismane, eine gesockelte weiße Rüstung durch „Alles mit Sockeln“ oder durch ihre Basis. Die Gegenstandsarten sind die des Spiels (neue Gegenstände einer Daten-Mod kommen ins Kästchen ihrer Art). Sind mehr als 16 in der Nähe, kommen die wertvollsten weiterhin zuerst. Nicht angehakt: „Welche Gegenstände“ wie bisher. Sofort wirksam.
+hud.loot_beams_unique.label = Lichtsäulen: einzigartige Gegenstände
+hud.loot_beams_unique.tip = Einzigartige Gegenstände (goldener Name). Sofort wirksam.
+hud.loot_beams_set.label = Lichtsäulen: Set-Gegenstände
+hud.loot_beams_set.tip = Set-Gegenstände (grüner Name). Sofort wirksam.
+hud.loot_beams_rare.label = Lichtsäulen: seltene Gegenstände
+hud.loot_beams_rare.tip = Seltene Gegenstände (gelber Name). Sofort wirksam.
+hud.loot_beams_crafted.label = Lichtsäulen: handgefertigte Gegenstände
+hud.loot_beams_crafted.tip = Handgefertigte und gehärtete Gegenstände (oranger Name). Sofort wirksam.
+hud.loot_beams_magic.label = Lichtsäulen: magische Gegenstände
+hud.loot_beams_magic.tip = Magische Gegenstände (blauer Name): auch Ringe, Amulette, Talismane und Juwelen mit blauem Namen. Sofort wirksam.
+hud.loot_beams_runes.label = Lichtsäulen: Runen
+hud.loot_beams_runes.tip = Runen, ab der niedrigsten oben eingestellten Rune (die Runenart des Spiels, also auch neue Runen einer Daten-Mod). Sofort wirksam.
+hud.loot_beams_gems.label = Lichtsäulen: Edelsteine
+hud.loot_beams_gems.tip = Jeder Edelstein und Schädel, von angeschlagen bis perfekt (die Edelsteinart des Spiels). Sofort wirksam.
+hud.loot_beams_charms.label = Lichtsäulen: Talismane
+hud.loot_beams_charms.tip = Kleine, große und riesige Talismane, egal welche Farbe (die Talismanart des Spiels). Sofort wirksam.
+hud.loot_beams_jewels.label = Lichtsäulen: Juwelen
+hud.loot_beams_jewels.tip = Juwelen, egal welche Farbe (die Juwelenart des Spiels). Sofort wirksam.
+hud.loot_beams_quest.label = Lichtsäulen: Questgegenstände
+hud.loot_beams_quest.tip = Die Questgegenstände: der Horadrim-Würfel, der Stab und seine Teile, Khalims Teile, die Schriftrollen und Bücher und was das Spiel sonst als Questgegenstand markiert. Sofort wirksam.
+hud.loot_beams_gold.label = Lichtsäulen: Gold
+hud.loot_beams_gold.tip = Gold am Boden. Sofort wirksam.
+hud.loot_beams_potions.label = Lichtsäulen: Tränke
+hud.loot_beams_potions.tip = Tränke: Heilung, Mana, Verjüngung, Ausdauer, Gegengift, Auftauen und die Wurftränke. Sofort wirksam.
+hud.loot_beams_scrolls.label = Lichtsäulen: Schriftrollen, Folianten, Schlüssel, Pfeile
+hud.loot_beams_scrolls.tip = Schriftrollen und Folianten, der einfache Schlüssel, Pfeile und Bolzen. Sofort wirksam.
+hud.loot_beams_socketed.label = Lichtsäulen: alles mit Sockeln
+hud.loot_beams_socketed.tip = Jeder Gegenstand mit Sockeln, egal welche Farbe. Sofort wirksam.
+hud.loot_beams_ethereal.label = Lichtsäulen: ätherische Gegenstände
+hud.loot_beams_ethereal.tip = Ätherische Gegenstände, egal welche Farbe. Sofort wirksam.
+hud.loot_beams_bases_elite.label = Lichtsäulen: weiße exzeptionelle und Elite-Basen
+hud.loot_beams_bases_elite.tip = Weiße (normale oder überlegene) exzeptionelle und Elite-Waffen und -Rüstungen: die Basis eines Runenworts oder Larzuks Sockel in Akt 5. Sofort wirksam.
+hud.loot_beams_bases_normal.label = Lichtsäulen: weiße normale Basen
+hud.loot_beams_bases_normal.tip = Weiße (normale oder überlegene) Waffen und Rüstungen der normalen Stufe. Sofort wirksam.
+hud.loot_beams_low.label = Lichtsäulen: Gegenstände niedriger Qualität
+hud.loot_beams_low.tip = Gegenstände niedriger Qualität: grob, rissig, beschädigt, minderwertig. Sofort wirksam.
+hud.loot_beams_other.label = Lichtsäulen: andere Gegenstände
+hud.loot_beams_other.tip = Alles, was in keinem der Kästchen oben steht, keine Waffe oder Rüstung ist und keinen farbigen Namen hat - Essenzen, Zeichen, Organe und dergleichen, wie das Spiel sie einordnet. Sofort wirksam.
 hud.loot_beams_brightness.label = Lichtsäulen: Helligkeit, %
 hud.loot_beams_brightness.tip = Wie hell die Säulen und ihr Schein am Boden sind. Sofort wirksam.
 
@@ -1452,6 +1492,14 @@ hud_third.monster_depth.label = Monster-Plakette: bei ihrem Monster, %
 hud_third.monster_depth.tip = Der Name und die Lebensleiste, die das Spiel über das anvisierte Monster hängt, in der dritten Person (F2): In Stereo zeichnet das Spiel sie in beiden Augen an derselben Stelle, daher schwebt sie in der Tiefe des Bildschirms und sieht doppelt aus, wenn du das Monster ansiehst. Hier wird sie in die eigene Tiefe ihres Monsters verschoben, nach dem Punkt über dem Kopf des Monsters: 100 = genau dort, 0 = wo das Spiel sie lässt. Unsere eigene Plakette (Name über einem Monster: eigener, in jeder Ansicht) steht dort von selbst; dies ist für die des Spiels. Sofort.
 hud.npc_dialog_keep_view.label = Gespräch mit einem NPC behält die Ansicht (Test)
 hud.npc_dialog_keep_view.tip = Im Headset (natives OpenXR) öffnete das Gespräch mit einem NPC sein kleines Feld Reden / Handeln / Abbrechen als Menü, und in F1, F2 und F3 stellt ein Menü das flache Bild des Spiels weit nach vorn: Die Ansicht flog weg. An: Solange dieses Feld (oder seine Sprechrolle) das einzige offene Menü ist, bleibt die Ansicht, wie sie war, das Feld im Bild des Spiels gezeichnet wie die Leiste; wähle Reden / Handeln mit dem Controller. Handeln, die Truhe und jeder andere Bildschirm gehen weiterhin ins flache Bild. F1, F2, F3; F4 behält seinen eigenen Weg (Menüs als Panel). Sofort. Aus: das flache Bild, wie bisher.
+hud.npc_dialog_box_middle.label = Gesprächsfenster des NPC in der Mitte der Ansicht (Test)
+hud.npc_dialog_box_middle.tip = Bei beibehaltener Ansicht für ein NPC-Gespräch setzt das Spiel das Fenster Reden / Handeln / Abbrechen dorthin, wo der NPC im flachen Spiel stehen würde - hoch oben in der Ansicht, in F3 über dem Himmel. An: Das Fenster geht dorthin, wohin die beiden Regler unten es setzen (zuerst die Mitte der Ansicht); das Spiel zeichnet es dort und nimmt dort seine Klicks an, sodass Maus, Laser und Controller alle damit funktionieren. F1, F2, F3. Sofort wirksam. Aus: dort, wo das Spiel es hinsetzt, wie bisher.
+hud.npc_dialog_box_x.label = Gesprächsfenster des NPC: links / rechts, %
+hud.npc_dialog_box_x.tip = Wo die Mitte des Fensters liegt, in Prozent der Ansichtsbreite: 50 = die Mitte, weniger = weiter links, mehr = weiter rechts. Das Fenster bleibt immer auf dem Bildschirm. Sofort wirksam.
+hud.npc_dialog_box_y.label = Gesprächsfenster des NPC: oben / unten, %
+hud.npc_dialog_box_y.tip = Wo die Mitte des Fensters liegt, in Prozent der Ansichtshöhe von oben: 50 = die Mitte, weniger = höher, mehr = tiefer. Das Fenster bleibt immer auf dem Bildschirm. Sofort wirksam.
+hud.npc_dialog_box_depth.label = Gesprächsfenster des NPC näher / weiter weg
+hud.npc_dialog_box_depth.tip = Wie weit das Fenster im Stereobild entfernt wirkt: - schiebt es weiter weg, + holt es näher; 0 = wie es war. Nur das Fenster bewegt sich: die Leiste, die Karte und der Rest bleiben, wo sie sind. Klicks funktionieren darauf weiterhin wie bisher. F1, F2, F3. Sofort wirksam.
 
 # ===== Tab: UI: F3 floor =====
 tab.ui_f3_floor = UI: F3 Boden
@@ -1969,7 +2017,7 @@ hud.map_rotate.tip = Die Karte in deiner Hand, VR F4: so gedreht, dass deine Bli
 hud.map_compass.label = Kompass über der Karte in der Hand
 hud.map_compass.tip = Die Karte in deiner Hand, VR F4: Ein Kompassstreifen darüber zeigt, wohin du schaust - N ist oben auf der Karte des Spiels, wie auf der Karte selbst. Nicht angehakt: kein Kompass. Sofort.
 hud.map_click_big.label = Karte in der Hand: Laserklick macht sie groß
-hud.map_click_big.tip = Die Karte in deiner Hand, VR F4: Richte den rechten Controller darauf, und sein Laserpunkt erscheint; drück den Trigger, und die eigene große Karte des Spiels (seine bildschirmfüllende Automap) erscheint groß vor dir, mit einem Knopf Karte drehen darunter (dreht die Karte in der Hand mit dir oder nicht; gespeichert). Ein weiterer Klick - auf die große Karte oder daneben - legt die Karte zurück in deine Hand. Solange der Laser auf die Karte zeigt, gehört der Trigger dem Laser, nicht einem Angriff. Nicht angehakt: kein Laser auf der Karte. Sofort.
+hud.map_click_big.tip = Die Karte in deiner Hand, VR F4: Richte den rechten Controller darauf, und sein Laserpunkt erscheint; drück den Trigger, und die eigene große Karte des Spiels (seine bildschirmfüllende Automap) erscheint groß vor dir, mit einem kleinen Symbol Drehen in ihrer linken oberen Ecke (dreht die Karte mit dir oder nicht; gespeichert). Ein weiterer Klick - auf die große Karte oder daneben - legt die Karte zurück in deine Hand. Solange der Laser auf die Karte zeigt, gehört der Trigger dem Laser, nicht einem Angriff. Nicht angehakt: kein Laser auf der Karte. Sofort wirksam.
 hud.map_stick_zoom.label = Karte zoomen: Laser darauf + rechter Stick hoch / runter
 hud.map_stick_zoom.tip = VR F4: Mit dem Laser des rechten Controllers auf der Karte - der Karte in deiner Hand oder der großen Karte - drück den rechten Stick nach oben, um hineinzuzoomen, und nach unten, um herauszuzoomen. Während gezoomt wird, macht der Stick nichts anderes (keine Drehung), bis du ihn in die Mitte zurücklässt; ein Druck, den du woanders begonnen hast, bleibt beim Spiel. Die Karte in der Hand wird vergrößert (über ihre Eckkarte hinaus zeichnet das Spiel nichts); die große Karte zeichnet das Spiel selbst näher oder weiter. Nicht gespeichert: Jede große Karte öffnet sich mit dem eigenen Zoom des Spiels. Nicht angehakt: der Stick wie bisher. Sofort.
 hud.map_two_sizes.label = Karte: nur zwei Größen (klein in der Hand, groß davor)
@@ -2611,6 +2659,7 @@ sky.dome_fog_baked_top_deg.tip = Wie weit über dem Horizont der untere Teil des
 
 # --- Old fog (our effect) ---
 group.old_fog_our_effect.help = Der Distanznebel unseres eigenen Effekts, wie er war (eingefroren) - nur mit "Nebel gezeichnet von: Alter Nebel", sonst ausgegraut. Eigene Regler.
+fog.start.tip = Wo der Nebel beginnt. Welteinheiten (der Held ist ~7,5 groß).
 fog.end.tip = Wo der Nebel vollständig ist. Welteinheiten (der Held ist ~7,5 groß). Beim Nebel des Spiels werden die beiden unterhalb von Nebelanfang andersherum genommen (der Nebel unseres Effekts: voll kurz hinter Nebelanfang).
 fog.light.label = Leichter Nebel (schwache Grafikkarten)
 fog.light.tip = Der Nebel unseres Effekts auf dem kurzen Weg: die Tiefe einmal je Pixel gelesen, der Nebel danach, der Himmel in der Leere weiter gezeichnet - keine Tiefenunschärfe, kein Nebel über Leuchten und Funken vor dem Himmel, keine Höhlendecke. Ein Bruchteil der Kosten des vollen Nebels auf der Grafikkarte (die 10-s-Zeile im Protokoll sagt es). Aus: der volle Nebel, wie bisher.
@@ -2625,6 +2674,8 @@ fog.spare_effects.tip = Feuer, Zauber, Rauch und Leuchten werden nur so stark be
 render.fog_in_frame.label = Nebel im Frame des Spiels gezeichnet (Test)
 render.fog_in_frame.tip = Der Nebel wird in das eigene Bild des Spiels gezeichnet, vor seinem Feuer, seinen Zaubern und seinem Rauch, und das Spiel legt sie über die benebelte Szene: Eine Fackel, ein Feuerpfeil oder ein Inferno vor einer fernen Wand wird nicht wie die Wand benebelt. Der Himmel und das Schwarz jenseits der Welt behalten den Nebel wie bisher. Mit der eigenen Nebelfarbe eines Aktes (Welt > Himmel); nur VR F4. Gilt, wenn das Spiel neu gestartet wird; aus = der Nebel wie bisher. Hat Vorrang vor „Nebel verschont Feuer, Zauber und Rauch (Test)“, wenn beide an sind.
 fog.caves.tip = Aus: kein Nebel unter der Erde (jedes Gebiet, das nicht im Freien liegt) - weder der unseres Effekts noch der eigene Nebel des Spiels, und dort nichts vor Rauch und Feuer gelegt; die freie Luft behält ihn. Das Arkane Heiligtum hat seinen eigenen Schalter (Himmel > Arkanes Heiligtum: Nebel geht in seinen Himmel über): an, behält es seinen Nebel mit beiden Nebeln. Sofort.
+fog.caves_start.tip = Wo der Nebel in Höhlen, Verliesen und Krypten beginnt. Welteinheiten (der Held ist ~7,5 groß).
+fog.caves_end.tip = Wo der Nebel in Höhlen, Verliesen und Krypten vollständig ist. Welteinheiten (der Held ist ~7,5 groß).
 group.fog_colour_of_each_act = Nebelfarbe jedes Akts
 fog.color_act1.label = Nebelfarbe: Akt 1 (Nacht, Sturm)
 fog.color_act1.tip = Die Nebelfarbe dieses Aktes, seine Höhlen eingeschlossen; der untere Teil des Himmels versinkt darin. Leer (x) = die Horizontfarbe des Himmels, oder dunkel ohne Himmel.
@@ -5055,6 +5106,8 @@ vr.hset.@mapmode.mode.label = Kartenmodus
 vr.hset.@mapmode.mode.detail = Kugel, flach, große / ganze Karte an der linken Hand, im Bild
 vr.hset.hud.map_big_keep.label = Große Karte bleibt beim Angreifen
 vr.hset.hud.map_big_keep.detail = Angriffe lassen sie offen; zum Schließen darauf zeigen und klicken
+vr.hset.hud.map_rotate.label = Karte dreht sich mit dir
+vr.hset.hud.map_rotate.detail = Deine Blickrichtung ist oben; aus = wie das Spiel sie zeichnet
 vr.hset.hud.map.label = Eckkarte aus dem Bild
 vr.hset.hud.map.detail = 0 im Bild, 1 in der Hand
 vr.hset.hud.map_orb.label = Eine magische Kugel
@@ -6378,11 +6431,11 @@ vr.compass.s = S
 vr.compass.sw = SW
 vr.compass.w = W
 vr.compass.nw = NW
+
+# ===== Keys of this file that en.txt does not list (an English used under several keys, worded here for one of them) =====
 vr.map.rotate = KARTE DREHEN
 vr.map.on = An
 vr.map.off = Aus
-
-# ===== Keys of this file that en.txt does not list (an English used under several keys, worded here for one of them) =====
 hud.skill_under_map.choice1 = Immer
 shield.heads_hang_cone_deg.label = Wie weit der Kopf von der Faust ausschwingen darf, °
 shield.heads_hang_cone_deg.tip = Weniger: steifer in der Hand gehalten. Mehr: hängt freier. Sofort.
@@ -6420,12 +6473,9 @@ fog.game_fog.label = Wer den Nebel zeichnet
 fog.game_fog.tip = Wer den Distanznebel zeichnet. Der Nebel des Spiels (neu): der eigene Nebeldurchgang des Spiels mit unseren Zahlen (Nebelbeginn / Voller Nebel unten) - keine Frame-Zeit von uns, gezeichnet, ob „Distanznebel“ angehakt ist oder nicht (VR F4; auch im flachen Spiel mit „Das Spiel zeichnet sie auch im flachen Spiel“; seine eigenen Optionen im Tab Welt). Unser Effekt (alt): Der Nebel-Shader legt den Nebel nach der Tiefe. Beides geht mit jedem Himmel („Himmel gezeichnet von“). Sofort.
 fog.game_fog.choice1 = Der Nebel des Spiels (neu)
 fog.start.label = Nebelbeginn
-fog.start.tip = Wo der Nebel beginnt. Welteinheiten (der Held ist ~7,5 groß).
 fog.end.label = Voller Nebel
 fog.caves_start.label = Nebelbeginn in Höhlen
-fog.caves_start.tip = Wo der Nebel in Höhlen, Verliesen und Krypten beginnt. Welteinheiten (der Held ist ~7,5 groß).
 fog.caves_end.label = Voller Nebel in Höhlen
-fog.caves_end.tip = Wo der Nebel in Höhlen, Verliesen und Krypten vollständig ist. Welteinheiten (der Held ist ~7,5 groß).
 fog.enabled.tip#2 = Ein Distanznebel. Wer ihn zeichnet, steht im Tab Himmel unter „Wer den Nebel zeichnet“ (unser Effekt oder das Spiel selbst). Mit dem Himmel an geht er in den Himmel über.
 group.fog = Nebel
 group.fog.help = Der Distanznebel und Korrekturen für die Tiefeneffekte des Spiels, von unserer Kamera aus gesehen. Stelle ein, wo der Nebel vollständig ist, seinen Abfall, den Nebel in Höhlen und seine Farbe, ob Feuer und Zauber verschont werden, und Korrekturen für die eigenen Nebel des Spiels, Wände vor dem Helden, Dächer und Licht bei einem quadratischen Fenster.

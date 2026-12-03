@@ -285,11 +285,12 @@ void Update() {
     if (changed) toldAt = nowMs;
     if (changed)
         LogF("vrcam: game fog - the game's own distance fog draws ours: from %.0f, %.0f%% at %.0f (density %.4f, plane %.1f), colour %s %.3f %.3f %.3f "
-             "(scene; ours %.3f %.3f %.3f)%s - the area's own were density %.3f, plane %.1f; our post pass draws no fog meanwhile",
+             "(scene; ours %.3f %.3f %.3f)%s - the area's own were density %.3f, plane %.1f; our post pass draws no fog meanwhile; start and end "
+             "from %s",
              f.plane, kFullAt * 100.0f * o.strength, o.end, f.density, f.plane,
              under ? "ours" : g_set.gameFogColour.load() ? "the game's raw colour by its time ([fog] game_fog_colour=1: see the colour lines), not ours"
                                                          : "ours by the game's time ([fog] game_fog_colour=0: see the colour lines), here as set",
-             f.r, f.g, f.b, o.rgb[0], o.rgb[1], o.rgb[2], under ? " underground" : "", seen[3], seen[4]);
+             f.r, f.g, f.b, o.rgb[0], o.rgb[1], o.rgb[2], under ? " underground" : "", seen[3], seen[4], fx::GameFogSourceNow());
     if (changed) {   // the two side by side (Serg, act 4: the old fog hid the far, the game's "ничего не скрывает"): the share at points of the way
         auto ours = [&](float dist) { return std::pow(std::clamp((dist - o.start) / (std::max)(o.end - o.start, 1.0f), 0.0f, 1.0f), n.curve) * o.strength; };
         const bool curve = g_set.fogOurCurve.load();

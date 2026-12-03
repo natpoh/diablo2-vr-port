@@ -53,9 +53,11 @@ void FollowStep() {
     char line[320];
     line[0] = 0;
     float out[3];
+    const int mode = HeroAnimMode();   // the game's unit mode: 2 walk, 3 run, 6 town walk - he moves by the player's own command (whatever the input)
+    const bool walking = mode == 2 || mode == 3 || mode == 6;
     AcquireSRWLockExclusive(&g_followLock);
     const float dt = g_follow.has ? (float)(now - g_followAt) : 0.0f;
-    const smoothfollow::Result r = smoothfollow::Step(g_follow, raw, dt, g_set.smoothFollowMs.load(), g_followSnap.exchange(false), out);
+    const smoothfollow::Result r = smoothfollow::Step(g_follow, raw, dt, g_set.smoothFollowMs.load(), g_followSnap.exchange(false), out, walking);
     ReleaseSRWLockExclusive(&g_followLock);
     {   // the moving look-at's numbers (one line in 10 s, only while he moves)
         MoveStats& m = g_moveStats;

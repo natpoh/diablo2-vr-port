@@ -130,6 +130,7 @@ void ApplyBackgroundSleep();
 void HookGameWindow();
 void InstallBiomeHook();
 void InstallClientSize(bool on, bool pointer);   // [render] vr_resolution_ui, vr_resolution_ui_pointer
+uint64_t UiClientSizeNow();   // the client-size query's answer to the interface now (width | height << 32): the picture it is laid out on
 void InstallLabelWidthGuard();
 void InstallRoomHeightHook();
 void InstallTerrainHeightHook();   // [render] terrain_heights (vr/render/render_switches.cpp)

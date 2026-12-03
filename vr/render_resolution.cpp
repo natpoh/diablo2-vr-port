@@ -185,6 +185,11 @@ void SetBandForHelpers(bool on) {
 }
 bool BandForHelpers() { return g_bandHelpers.load() && g_uiBand.load(); }
 bool RenderSizeInForce() { return (bool)g_window.Logical(g_attached.load()); }
+uint32_t SizeUnanswered() { return g_window.Unanswered(); }
+void AskAgain() {
+    g_window.Unstick();
+    g_ctl.OptionsApplied(GetTickCount64());   // (sent again forced once it has settled; its retries begin again)
+}
 void SetBandWithoutSize(bool on) {
     if (g_bandNoSize.exchange(on) == on) return;
     g_clientSizeTold.store(0);
@@ -287,6 +292,15 @@ void Update(HWND window, bool running, Size recommended, Size maximum, Size outp
     in.output = output;
     const Decision d = g_ctl.Step(in);
     g_window.Request(window, d.want, d.force);
+    {   // a request the window's procedure did not answer: sent again (render_window.h) - said for the first few
+        static uint32_t toldResends = 0;
+        const uint32_t resends = g_window.Unanswered();
+        if (resends != toldResends && toldResends < 6) {
+            toldResends = resends;
+            Say("vrcam: render size - the game's window did not answer the size asked for in %llu s (posted to it): sent again past its message "
+                "loop (%u time(s) so far this game)", (unsigned long long)(RenderWindow::kUnansweredMs / 1000), resends);
+        }
+    }
     if (d.want != toldWant) {
         RECT rc{};
         GetClientRect(window, &rc);

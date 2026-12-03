@@ -1,7 +1,8 @@
 // fx_pass_keep.h - [render] no_reshade's own runtime (vr/fx_native.h): which of D2R_DepthFog.fx's passes into the back buffer are worth drawing this
 // frame. Each of these returns the picture as it is while its switches are off - a full-screen pass and a copy of the picture (COLOR) for nothing:
 //   PS_Hud(R)       Hud: the picture unless HudShift != 0 (and the overlays not apart: then always the picture)
-//   PS_GameHud(R)   GameHud: the picture unless LabelsOn / GameBarOn / GameMapOn (the same with the overlays apart)
+//   PS_GameHud(R)   GameHud: the picture unless LabelsOn / GameBarOn / GameMapOn / GameTalkOn (the same with the overlays apart; GameTalkOn,
+//                   [hud] npc_dialog_box_depth: left out, the NPC's talk box cut out of the interface was never drawn back - Serg on 0.228.4)
 //   PS_Phantom(R)   LowHp(LowMp(Phantom)): the picture unless one of Phantom's switches, LowHpAlpha or LowMpAlpha (the same with the overlays apart)
 //   PS_TableKey(R)  TableKey: the picture unless TableKeyOn
 //   PS_Stamp(R)     Stamp: the picture unless StampOn
@@ -65,7 +66,7 @@ bool Keep(const char* entry, ReadBool readBool, ReadFloat readFloat) {
         for (const char* a : kLightHud) if (is(a)) return !on("OverlaysApart") && nonzero("HudShift");
     }
     if (is("PS_Hud") || is("PS_HudR")) return !on("OverlaysApart") && nonzero("HudShift");
-    if (is("PS_GameHud") || is("PS_GameHudR")) return !on("OverlaysApart") && (on("LabelsOn") || on("GameBarOn") || on("GameMapOn"));
+    if (is("PS_GameHud") || is("PS_GameHudR")) return !on("OverlaysApart") && (on("LabelsOn") || on("GameBarOn") || on("GameMapOn") || on("GameTalkOn"));
     if (is("PS_Phantom") || is("PS_PhantomR")) {
         if (on("OverlaysApart")) return false;
         for (const char* u : kPhantom) if (on(u)) return true;
@@ -75,7 +76,7 @@ bool Keep(const char* entry, ReadBool readBool, ReadFloat readFloat) {
     // the overlays drawn apart (D2R_Overlay*, eyes by turns): the same, on their own picture
     if (is("PS_OvHud") || is("PS_OvHudR")) return nonzero("HudShift");
     if (is("PS_OvGameHud") || is("PS_OvGameHudR") || is("PS_OvMadeGameHud") || is("PS_OvMadeGameHudR"))
-        return on("LabelsOn") || on("GameBarOn") || on("GameMapOn");
+        return on("LabelsOn") || on("GameBarOn") || on("GameMapOn") || on("GameTalkOn");
     if (is("PS_OvPhantom") || is("PS_OvPhantomR") || is("PS_OvMadePhantom") || is("PS_OvMadePhantomR")) {
         for (const char* u : kPhantom) if (on(u)) return true;
         for (const char* u : kPhantomF) if (nonzero(u)) return true;

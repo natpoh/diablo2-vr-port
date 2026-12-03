@@ -1,7 +1,9 @@
 // loot_beams_test - [hud] loot_beams, the pure part (vr/loot_beams.h): which item on the floor gets a pillar of light and how urgent it is, its
-// colour, which beams are kept when there are too many, the fade in and out, when Show items counts as held, the box a beam can light.
+// colour, which beams are kept when there are too many, the fade in and out, when Show items counts as held, the box a beam can light; and
+// [hud] loot_beams_by_type: the tick boxes' groups, the game's item types walked up, the tables' fields found.
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 
 #include "../../vr/loot_beams.h"
 
@@ -180,6 +182,140 @@ void Boxes() {
     EXPECT(lo[1] == -0.7f && hi[1] == 30.0f, "from under the floor's tolerance to the top");
 }
 
+// ---- [hud] loot_beams_by_type: the tick boxes ----
+Facts K(uint32_t quality, uint32_t kinds, const char* code = nullptr, uint32_t flags = 0, int tier = kTierNone) {
+    Facts f = F(quality, code, flags, tier);
+    f.kinds = kinds | kKindRead;
+    return f;
+}
+
+void GroupKeys() {
+    EXPECT(kGroupCount == 19, "nineteen boxes (%d)", kGroupCount);
+    uint32_t all = 0;
+    bool unique = true;
+    for (int i = 0; i < kGroupCount; ++i) {
+        EXPECT((all & kGroupKeys[i].group) == 0, "group bit of %s used once", kGroupKeys[i].key);
+        all |= kGroupKeys[i].group;
+        for (int j = 0; j < i; ++j) unique = unique && std::strcmp(kGroupKeys[i].key, kGroupKeys[j].key) != 0;
+    }
+    EXPECT(unique, "every key its own");
+    EXPECT(all == (1u << kGroupCount) - 1, "the bits 0 .. 18, none left out (0x%X)", all);
+    const uint32_t d = DefaultGroups();
+    EXPECT((d & kGroupUnique) && (d & kGroupSet) && (d & kGroupRare) && (d & kGroupRunes) && (d & kGroupSocketed) && (d & kGroupBasesElite),
+           "on by default: what loot_beams_which's valuable ones had");
+    EXPECT(!(d & kGroupMagic) && !(d & kGroupGold) && !(d & kGroupPotions) && !(d & kGroupScrolls) && !(d & kGroupBasesNormal) && !(d & kGroupLow),
+           "off by default: what it never or only with All had");
+}
+
+void ByTypeRead() {
+    const uint32_t d = DefaultGroups();
+    // a gem is a gem, not a white base
+    EXPECT(Groups(K(kNormal, kKindGem, "gpr")) == kGroupGems, "a perfect ruby: Gems alone (0x%X)", Groups(K(kNormal, kKindGem, "gpr")));
+    EXPECT(Groups(K(kNormal, kKindGem, "gcr")) == kGroupGems, "a chipped ruby too, by the game's gem type");
+    EXPECT(PriorityByType(K(kNormal, kKindGem, "gcr"), kGroupGems) >= 1 && PriorityByType(K(kNormal, kKindGem, "gcr"), d & ~kGroupGems) == 0,
+           "the Gems box decides");
+    // a unique charm: either box
+    const Facts anni = K(kUnique, kKindCharm, "cm1");
+    EXPECT(Groups(anni) == (kGroupUnique | kGroupCharms), "a unique charm: Unique and Charms");
+    EXPECT(PriorityByType(anni, kGroupUnique) == 4 && PriorityByType(anni, kGroupCharms) == 4 && PriorityByType(anni, kGroupMagic) == 0, "any of its boxes");
+    EXPECT(PriorityByType(K(kMagic, kKindCharm, "cm3"), kGroupCharms) == 3, "a blue grand charm by Charms: priority 3");
+    EXPECT(PriorityByType(K(kMagic, kKindCharm, "cm3"), d) == 3, "... and by default");
+    EXPECT(PriorityByType(K(kMagic, kKindJewel, "jew"), kGroupMagic) == 3, "a blue jewel by Magic");
+    // gold, potions, scrolls: the consumables, only by their boxes
+    EXPECT(Groups(K(kNormal, kKindGold, "gld")) == kGroupGold && PriorityByType(K(kNormal, kKindGold, "gld"), d) == 0 &&
+               PriorityByType(K(kNormal, kKindGold, "gld"), kGroupGold) == 1, "gold: off by default, priority 1 when ticked");
+    EXPECT(Groups(K(kNormal, kKindPotion, "hp5")) == kGroupPotions, "a potion is no white base");
+    EXPECT(PriorityByType(K(kNormal, kKindPotion, "gpl"), kGroupPotions) == 1, "a throwing potion by Potions");
+    EXPECT(Groups(K(kNormal, kKindScroll, "aqv")) == kGroupScrolls && Groups(K(kNormal, kKindScroll, "tbk")) == kGroupScrolls, "arrows, tomes");
+    // weapons and armour by quality and tier
+    EXPECT(Groups(K(kNormal, kKindArmour, "uap", 0, kTierElite)) == kGroupBasesElite, "a white elite armour");
+    EXPECT(Groups(K(kSuperior, kKindWeapon, "9ha", 0, kTierExceptional)) == kGroupBasesElite, "a superior exceptional axe");
+    EXPECT(Groups(K(kNormal, kKindArmour, "cap", 0, kTierNormal)) == kGroupBasesNormal, "a white cap");
+    EXPECT(Groups(K(kNormal, kKindArmour, "ci0")) == kGroupBasesNormal, "a white armour with no tier: a normal base");
+    EXPECT(Groups(K(kNormal, kKindArmour, "cap", kFlagSocketed, kTierNormal)) == (kGroupBasesNormal | kGroupSocketed), "a socketed white cap");
+    EXPECT(PriorityByType(K(kNormal, kKindArmour, "cap", kFlagSocketed, kTierNormal), d) == 3, "... by default, by its sockets");
+    EXPECT(PriorityByType(K(kNormal, kKindArmour, "cap", 0, kTierNormal), d) == 0, "a plain white cap: none by default");
+    EXPECT(Groups(K(kNormal, kKindWeapon, "lsd", kFlagEthereal, kTierNormal)) == (kGroupBasesNormal | kGroupEthereal), "ethereal");
+    EXPECT(Groups(K(kLow, kKindWeapon, "lsd", 0, kTierNormal)) == kGroupLow, "low quality");
+    EXPECT(Groups(K(kMagic, kKindWeapon, "lsd", 0, kTierNormal)) == kGroupMagic && PriorityByType(K(kMagic, kKindWeapon, "lsd"), d) == 0,
+           "a blue sword: Magic, off by default");
+    EXPECT(Groups(K(kCrafted, 0, "amu")) == kGroupCrafted && Groups(K(kTempered, 0, "amu")) == kGroupCrafted, "crafted, tempered");
+    EXPECT(Groups(K(kMagic, 0, "rin")) == kGroupMagic, "a blue ring: Magic, not Other");
+    // runes from the least rune
+    EXPECT(Groups(K(kNormal, kKindRune, "r10"), 20) == 0 && PriorityByType(K(kNormal, kKindRune, "r10"), d, 20) == 0, "a rune below the least rune: none");
+    EXPECT(PriorityByType(K(kNormal, kKindRune, "r26"), kGroupRunes, 20) == 4, "Vex: Runes, priority 4");
+    EXPECT(Groups(K(kNormal, kKindRune, "x01"), 33) == kGroupRunes, "a data mod's rune with its own code: always");
+    // quest items: by the game's quest field, whatever their type
+    EXPECT(Groups(K(kNormal, kKindWeapon | kKindQuest, "leg", 0, kTierNone)) == (kGroupBasesNormal | kGroupQuest), "Wirt's leg: a club and a quest item");
+    EXPECT(PriorityByType(K(kNormal, kKindWeapon | kKindQuest, "leg"), kGroupQuest) == 4, "priority 4");
+    // other
+    EXPECT(Groups(K(kNormal, 0, "tes")) == kGroupOther, "an essence typed as nothing we know: Other");
+    EXPECT(PriorityByType(K(kNormal, 0, "tes"), d) == 3, "... on by default, priority 3 (the small valuables)");
+    EXPECT(PriorityByType(K(kNormal, 0, "tes"), d & ~kGroupOther) == 0, "Other unticked");
+    EXPECT(PriorityByType(K(kUnique, kKindArmour, "uap", 0, kTierElite), 0) == 0, "nothing ticked: nothing");
+}
+
+void ByTypeFromCode() {   // the class's type not read: by the code alone
+    EXPECT(Groups(F(kNormal, "gld")) == kGroupGold, "gold");
+    EXPECT(Groups(F(kNormal, "hp1")) == kGroupPotions && Groups(F(kNormal, "opl")) == kGroupPotions, "potions");
+    EXPECT(Groups(F(kNormal, "tsc")) == kGroupScrolls && Groups(F(kNormal, "key")) == kGroupScrolls, "a scroll, the key");
+    EXPECT(Groups(F(kMagic, "cm3")) == (kGroupMagic | kGroupCharms), "a grand charm");
+    EXPECT(Groups(F(kRare, "jew")) == (kGroupRare | kGroupJewels), "a rare jewel");
+    EXPECT(Groups(F(kNormal, "gpr")) == kGroupGems, "a perfect gem");
+    EXPECT(Groups(F(kNormal, "r05"), 1) == kGroupRunes && Groups(F(kNormal, "r05"), 6) == 0, "a rune and the least rune");
+    EXPECT(Groups(F(kNormal, "box")) & kGroupQuest, "the Cube");
+    EXPECT(Groups(F(kNormal, "uap", 0, kTierElite)) == kGroupBasesElite, "a white elite armour by its tier");
+}
+
+void TypeTables() {
+    // a little ItemTypes: 0 none, 1 misc, 2 sock < misc, 3 gem < sock, 4 gemr < gem, 5 gem4 < gem, 6 a type under both gemr and gem4,
+    // 7 / 8 a loop with rune in it, 9 weap, 10 miss < weap, 11 bow < miss, 12 amaz, 13 abow < bow, amaz; 14 a parent past the table
+    struct Row { const char* code; uint32_t p1, p2; };
+    const uint32_t none = 0xFFFF;
+    const Row rows[] = {{"", none, none},     {"misc", none, none}, {"sock", 1, none},  {"gem", 2, none},   {"gemr", 3, none},
+                        {"gem4", 3, none},    {"xxxx", 4, 5},       {"aaaa", 8, none},  {"rune", 7, none},  {"weap", none, none},
+                        {"miss", 9, none},    {"bow", 10, none},    {"amaz", none, none}, {"abow", 11, 12}, {"bad", 999, 14}};
+    const uint32_t n = sizeof rows / sizeof rows[0];
+    auto codeOf = [&](uint32_t i) { return Four(rows[i].code); };
+    auto parentsOf = [&](uint32_t i, uint32_t* out) { out[0] = rows[i].p1; out[1] = rows[i].p2; return 2; };
+    EXPECT(KindsOfType(6, n, codeOf, parentsOf) == kKindGem, "through two parents to gem");
+    EXPECT(KindsOfType(7, n, codeOf, parentsOf) == kKindRune, "a loop ends, its rune found");
+    EXPECT(KindsOfType(13, n, codeOf, parentsOf) == kKindWeapon, "abow: bow < miss < weap");
+    EXPECT(KindsOfType(14, n, codeOf, parentsOf) == 0, "a parent past the table and itself: nothing, no crash");
+    EXPECT(KindsOfType(99, n, codeOf, parentsOf) == 0, "a type past the table");
+    EXPECT(KindOfTypeCode(Four("char")) == kKindCharm && KindOfTypeCode(Four("tpot")) == kKindPotion && KindOfTypeCode(Four("bowq")) == kKindScroll,
+           "the game's codes");
+    // the quest field from the game, or the codes when its place is not known
+    EXPECT(!(ClassKinds(0, true, 0, Four("box")) & kKindQuest), "the game says not a quest item: not one");
+    EXPECT(ClassKinds(0, true, 3, Four("zzz")) & kKindQuest, "the game says a quest item");
+    EXPECT(ClassKinds(0, false, 0, Four("box")) & kKindQuest, "the field not found: by the code");
+    EXPECT(ClassKinds(kKindGem, true, 0, 0) == (kKindGem | kKindRead), "read");
+}
+
+void FieldsFound() {
+    // FindU16: three rows, the parent index at +6 in each, a decoy at +2 matching two of them
+    uint8_t a[16] = {}, b[16] = {}, c[16] = {};
+    a[6] = 5; b[6] = 5; c[6] = 9; a[2] = 5; b[2] = 5; c[2] = 1;
+    const uint8_t* rows[3] = {a, b, c};
+    const uint32_t sizes[3] = {16, 16, 16};
+    const uint16_t want[3] = {5, 5, 9};
+    EXPECT(FindU16(rows, sizes, want, 3) == 6, "the one offset all three agree on (%d)", FindU16(rows, sizes, want, 3));
+    EXPECT(FindU16(rows, sizes, want, 3, 6) == -1, "skipped: none");
+    const uint16_t big[3] = {0x0105, 5, 9};
+    a[7] = 1;
+    EXPECT(FindU16(rows, sizes, big, 3) == 6, "a u16, low byte first");
+    // FindQuestByte: exactly one byte set in the quest rows and clear in the others
+    uint8_t q[3][8] = {}, o[3][8] = {};
+    for (int i = 0; i < 3; ++i) { q[i][4] = uint8_t(i + 1); q[i][1] = 7; o[i][1] = 7; }
+    const uint8_t* qr[3] = {q[0], q[1], q[2]};
+    const uint8_t* orr[3] = {o[0], o[1], o[2]};
+    const uint32_t s8[3] = {8, 8, 8};
+    EXPECT(FindQuestByte(qr, s8, 3, orr, s8, 3) == 4, "the quest byte (%d)", FindQuestByte(qr, s8, 3, orr, s8, 3));
+    for (int i = 0; i < 3; ++i) q[i][6] = 1;
+    EXPECT(FindQuestByte(qr, s8, 3, orr, s8, 3) == -1, "two bytes fit: not known");
+    EXPECT(FindQuestByte(qr, s8, 2, orr, s8, 3) == -1, "too few quest rows");
+}
+
 }  // namespace
 
 int main() {
@@ -190,6 +326,11 @@ int main() {
     Fading();
     ShowItems();
     Boxes();
+    GroupKeys();
+    ByTypeRead();
+    ByTypeFromCode();
+    TypeTables();
+    FieldsFound();
     std::printf("loot_beams_test: %d checks, %d failed\n", g_checks, g_fails);
     return g_fails ? 1 : 0;
 }

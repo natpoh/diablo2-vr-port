@@ -6,6 +6,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 
 #include "../../shared/draw_distance.h"
 
@@ -126,6 +127,15 @@ int main() {
         // the headset's < / >: at the ends it stays, from Custom first onto the nearest stop
         CHECK(StepReach(0, 150, -1) == 0 && StepReach(kReachCount - 1, 1000, 1) == kReachCount - 1 && StepReach(1, 200, 1) == 2);
         CHECK(StepReach(-1, 210, 1) == kReachDefault && StepReach(-1, 210, -1) == kReachDefault);
+    }
+    {   // the game fog's log names where its numbers come from: F3's own stop wins over [fog] game_fog_*, the Arcane Sanctuary's own over both
+        auto has = [](const char* s, const char* part) { return std::strstr(s, part) != nullptr; };
+        CHECK(has(FogSource(false, false, 0), "[fog] game_fog_start") && !has(FogSource(false, false, 0), "draw_distance"));
+        CHECK(has(FogSource(false, true, 0), "game_fog_caves_start"));
+        CHECK(has(FogSource(false, false, 2), "[table] draw_distance") && has(FogSource(false, false, 2), "not used in F3"));
+        CHECK(has(FogSource(false, true, kCount), "[table] draw_distance") && has(FogSource(false, true, kCount), "caves"));
+        CHECK(!has(FogSource(false, false, kCount + 1), "draw_distance") && !has(FogSource(false, false, -1), "draw_distance"));   // (not a stop: the shared keys)
+        CHECK(has(FogSource(true, false, 2), "arcane_start") && has(FogSource(true, true, 0), "arcane_start"));
     }
     // VR F3's table stays as it was (its stop 3: 2 rings, 200, fog 50 - 180, the dome at 200)
     CHECK(kStops[2].rings == 2 && kStops[2].modelRadius == 200.0f && kStops[2].fogEnd == 180.0f && kStops[2].skyRadius == 200.0f && kCount == 8);

@@ -40,12 +40,15 @@ inline float Bearing(float gx, float gy) {
 
 // What the map in the hand does this frame. topDown: seen from straight above; turning: and turned so `heading` (radians, clockwise, on
 // the view from above) is up. A turning map is always seen from above: the slanted map turned would leave its tiles leaning.
+// Not turning (map_rotate 0, or no heading yet): the game's own way up - the map's up is the picture's up, as the game draws it (Serg,
+// 2026-12-03: "если эта галочка снята то карта должна по дефаулту разворачиваться"; urzhya's map_rotate=0 had it 45 degrees off, the rooms
+// upright and the map's up at the picture's up-left). The same as turning with the bearing 0.
 struct Turn { bool topDown = false, turning = false; float heading = 0.0f; bool Any() const { return topDown || turning; } };
 inline Turn For(bool topDownKey, bool rotateKey, bool headingKnown, float bearing) {
     Turn t;
     t.turning = rotateKey && headingKnown && std::isfinite(bearing);
     t.topDown = topDownKey || rotateKey;
-    t.heading = t.turning ? bearing - kTopDownTurn : 0.0f;
+    t.heading = (t.turning ? bearing : 0.0f) - kTopDownTurn;
     return t;
 }
 
@@ -56,7 +59,7 @@ inline Turn For(bool topDownKey, bool rotateKey, bool headingKnown, float bearin
 struct Map { float hero[2] = {0.5f, 0.5f}; float m[4] = {0.5f, 0.0f, 0.0f, 0.5f}; bool ok = false; };
 // q -> the view from above (turned by the heading) -> the map's isometric -> the share's uv, |q| = 1 at `reach` pixels of the view from above.
 inline void TurnMatrix(const Turn& t, float w, float h, float stretch, float reach, float m[4]) {
-    const float c = t.turning ? std::cos(t.heading) : 1.0f, s = t.turning ? std::sin(t.heading) : 0.0f;
+    const float c = std::cos(t.heading), s = std::sin(t.heading);   // (not turning: -kTopDownTurn, the game's up up)
     const float rot[4] = {c, -s, s, c};             // R(h): q's up comes from the heading's way
     const float iso[4] = {1.0f, -1.0f, 0.5f, 0.5f};  // (x - y, (x + y) / 2)
     float a[4];

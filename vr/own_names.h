@@ -237,6 +237,27 @@ inline bool LayOutGamePlate(float nameH, const GamePlate& g, const float lineH[3
     *out = L;
     return true;
 }
+// The game's bar as our frame takes it (GamePlate's barW / barH, the game's pixels). The game's own plate (Controller\HUDMonsterHealthHD.json) is its Health
+// bar, kBarUnits of the layout tall - the bar sprite's own 58 of the frame's 72 - with its backgrounds on the same rect: every plate read on Serg's PC up to
+// D2RLoader 1.3.1 was 58 tall (Quill Rat 203x58, an evil force 258x58 and 264x58, Cloud Stalker 275x58), as wide as its name. Under D2RLoader 1.4 some
+// runs build another plate (the panel HUDMonsterHealth at -500,101, not 0,80 or 0,103; Quill Rat 368x160, Zakarumite 407x160): it holds more than the bar,
+// and our frame took the whole of it - some 2.7 times too tall, wider too ("the plates over the monsters have become big", Serg and martin039383 on
+// 0.228.0, 2026-12-03). So the rect times the interface scale s only while it is the bar's height; another rect: the bar's own height, as wide as the
+// game's name on it (the game's own bar is: Quill Rat 203 units x 0.711 = 144 px, its name 148). False: neither known (our own stack then).
+constexpr float kBarUnits = kBarBottom - kBarTop;   // 58
+inline bool PlateIsBar(int32_t rectH) { return rectH >= kBarUnits * 0.9f && rectH <= kBarUnits * 1.1f; }
+inline bool GameBar(const int32_t rect[4], float s, float nameBoxW, float* barW, float* barH) {
+    if (!(s > 0.05f && s < 20.0f)) return false;
+    if (PlateIsBar(rect[3])) {
+        *barW = rect[2] * s;
+        *barH = rect[3] * s;
+        return true;
+    }
+    if (!(nameBoxW > 0.0f) || !std::isfinite(nameBoxW)) return false;
+    *barW = nameBoxW;
+    *barH = kBarUnits * s;
+    return true;
+}
 
 // How much of the bar is red at life `frac` (0..1) - px of its room.
 inline float FillWidth(const PlateLayout& p, float frac) { return (p.fill[2] - p.fill[0]) * std::clamp(frac, 0.0f, 1.0f); }

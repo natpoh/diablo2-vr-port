@@ -57,6 +57,10 @@ void SetBandWithoutSize(bool on);
 // [frontend] scene_3d: the menu scenes asked the size picked as soon as they have stood a while (as in a game); a render size in force now
 void SetMenusAtPickedSize(bool on);
 bool RenderSizeInForce();
+// The size requests sent again because the game's window procedure did not answer one (render_window.h Request) - hud/window.cpp CheckOurWndProc.
+uint32_t SizeUnanswered();
+// Our window procedure went in again: the size in force asked for anew (a request stuck in flight dropped, the retries begun again).
+void AskAgain();
 // [frontend] band_all: while the main menu is laid out in the 16:9 band, the client-size query's interface <-> client helpers answered the band too
 void SetBandForHelpers(bool on);
 bool BandForHelpers();

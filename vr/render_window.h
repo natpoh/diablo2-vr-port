@@ -32,6 +32,10 @@ struct Win32Env {
     }
     bool IsWindow(HWND h) const { return ::IsWindow(h) != FALSE; }
     bool Post(HWND h, UINT m) const { return PostMessageW(h, m, 0, 0) != FALSE; }
+    // A sent message from another thread, not waited for: the window's thread takes it inside its next GetMessage / PeekMessage, straight to the
+    // window's procedure - a loop that takes posted messages off its queue without dispatching them does not lose it.
+    bool Send(HWND h, UINT m) const { return SendNotifyMessageW(h, m, 0, 0) != FALSE; }
+    uint64_t Now() const { return GetTickCount64(); }
     bool Client(HWND h, Size* out) const {
         RECT rc{};
         if (!GetClientRect(h, &rc) || rc.right < 1 || rc.bottom < 1) return false;
@@ -53,6 +57,13 @@ class RenderWindowT {
     std::atomic<HWND> target_{nullptr};
     std::atomic<uint64_t> desired_{0}, logical_{0};
     std::atomic<bool> queued_{false}, reapply_{false};
+    // A request in flight that the window's procedure never answered (urzhya 2026-12-03, 0.228.0: the first post of 2048x2048 never reached
+    // Handle, `queued_` stayed set, and every "asked again" after it posted nothing - the game kept 1920x1080 for the whole session, its
+    // interface, the hand's map and the big map drawn for the wrong picture). Past kUnansweredMs it is sent again (Env::Send), at most
+    // kMaxResends times for one wish.
+    std::atomic<uint64_t> queuedAt_{0};
+    std::atomic<int> resends_{0};
+    std::atomic<uint32_t> unanswered_{0};   // resends made, for the log
     bool inFollow_ = false, sizeSeen_ = false;   // (the window's thread only) the window being made the new size's square / a WM_SIZE came in it
 
     static bool IsMouse(UINT m) {   // the wheel's position is in screen pixels, every other button/move message's in the client's
@@ -60,6 +71,9 @@ class RenderWindowT {
     }
 
 public:
+    static constexpr uint64_t kUnansweredMs = 1000;
+    static constexpr int kMaxResends = 5;
+
     explicit RenderWindowT(Env env = Env{}) : env_(std::move(env)) {}
     Env& Environment() { return env_; }
 
@@ -71,16 +85,30 @@ public:
     // last (the game's options reset its render state without a WM_SIZE).
     bool Request(HWND h, Size size, bool force = false) {
         if (!h || !env_.IsWindow(h) || !env_.Message()) return false;
-        if (target_.load() != h) { target_.store(h); logical_.store(0); queued_.store(false); reapply_.store(false); }
-        desired_.store(Pack(size));
+        if (target_.load() != h) { target_.store(h); logical_.store(0); queued_.store(false); reapply_.store(false); resends_.store(0); }
+        if (desired_.exchange(Pack(size)) != Pack(size)) resends_.store(0);   // a new wish: its own resends
         if (!size) reapply_.store(false);
         else if (force) reapply_.store(true);
         if (logical_.load() == desired_.load() && !reapply_.load()) return true;
-        if (queued_.exchange(true)) return true;
+        const uint64_t now = env_.Now();
+        if (queued_.exchange(true)) {
+            // in flight: answered within kUnansweredMs as a rule (the window's thread idle in its loop, or busy loading a while)
+            if (now - queuedAt_.load() < kUnansweredMs || resends_.load() >= kMaxResends) return true;
+            queuedAt_.store(now);
+            resends_.fetch_add(1);
+            unanswered_.fetch_add(1);
+            env_.Send(h, env_.Message());   // (the post may still come too: Handle takes a second one as nothing to do)
+            return true;
+        }
+        queuedAt_.store(now);
         if (env_.Post(h, env_.Message())) return true;
         queued_.store(false);
         return false;
     }
+    // How many requests were sent again because the window's procedure had not answered one (Request): for the log.
+    uint32_t Unanswered() const { return unanswered_.load(); }
+    // A request in flight forgotten (our procedure went in again: what was sent before never reached it) - the next Request posts anew.
+    void Unstick() { queued_.store(false); resends_.store(0); }
     void Restore() { if (HWND h = Window()) Request(h, {}); }
 
     // A point of the window's client area <-> the game's picture (a native ScreenToClient / ClientToScreen
@@ -100,6 +128,7 @@ public:
         if (!h || h != Window()) return false;
         if (message == env_.Message()) {
             queued_.store(false);
+            resends_.store(0);
             Size client;
             if (!env_.Client(h, &client) || env_.Iconic(h)) return true;   // asked for again by the next Request
             const Size next = Unpack(desired_.load());

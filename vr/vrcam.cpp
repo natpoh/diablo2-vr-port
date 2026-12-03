@@ -874,6 +874,14 @@ uint64_t HookClientSize() {
     if (vrres::BandForHelpers()) asker = vrres::Asker::Ui;
     return asker == vrres::Asker::Other ? native : vrres::ClientSizeAnswer(asker, native, g_clientSizeOn.load());
 }
+// The client-size query's answer to the interface now (width | height << 32): the picture the interface is laid out on ([render]
+// vr_resolution_ui's canvas; without the hook, the game's own answer - the window). [hud] npc_dialog_box_middle centres the NPC's talk box
+// on it (vr/npc_box.cpp), on the game's UI thread as the game's own interface callers ask.
+uint64_t UiClientSizeNow() {
+    if (OrigClientSize) return vrres::ClientSizeAnswer(vrres::Asker::Ui, OrigClientSize(), g_clientSizeOn.load());
+    const uintptr_t fn = d2rsig::Addr(RVA_CLIENT_SIZE);
+    return fn ? reinterpret_cast<ClientSizeFn>(fn)() : 0;
+}
 // The target of a relative CALL (E8) or JMP (E9) at `site` when it is one (0 otherwise).
 uintptr_t BranchTarget(uintptr_t site, uint8_t op) {
     uint8_t b[5];
@@ -1106,7 +1114,7 @@ int D2rvrWristUnitsState() { return engitem::WristUnitsState(); }   // (xr.cpp: 
 
 // The start without ReShade (LoadReShade: no ReShade loaded or joined since 0.203): vr/plugin/reshade_load.cpp
 
-static const char g_info_version[] = "0.228.0";
+static const char g_info_version[] = "0.229.0";
 
 // Who this is. D2RLoader prints "<name> <version> by <author>" for every plugin, and d2r-pcvr (a fork of our 0.152) carries the
 // same id, name and author as we did - "vrcam ... by BodyWalkVR" told a support log nothing. The id stays (the log file

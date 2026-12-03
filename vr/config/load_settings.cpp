@@ -25,6 +25,8 @@
 #include "../debug_press.h"   // [debug] replay_scan_take: a press, never the start
 #include "../fence_gate.h"   // [stereo] replay_fence_gate
 #include "../apply_keep_size.h"   // [render] apply_keep_size
+#include "../loot_beams.h"   // [hud] loot_beams_by_type: the tick boxes' keys and defaults (lootbeams::kGroupKeys)
+#include "../npc_box_place.h"   // [hud] npc_dialog_box_x / _y: their default and range
 
 using namespace D2RL;
 
@@ -232,6 +234,10 @@ void LoadSettings() {
     // the toolbar; 0 = the whole interface with it, as before
     g_set.npcDialogNoBar.store(IniB(L"hud", L"npc_dialog_no_bar", true));
     g_set.npcDialogKeepView.store(IniB(L"hud", L"npc_dialog_keep_view", false));   // VR F1-F3 native: an NPC's dialogue keeps the stereo view (vr/npc_dialog_view.h), live
+    g_set.npcDialogBoxMiddle.store(IniB(L"hud", L"npc_dialog_box_middle", false));   // ... its talk box in the view's middle (vr/npc_box_place.h), live
+    g_set.npcDialogBoxX.store(npcbox::ClampPct(IniF(L"hud", L"npc_dialog_box_x", npcbox::kPctDefault)));   // ... its middle, percent across, live
+    g_set.npcDialogBoxY.store(npcbox::ClampPct(IniF(L"hud", L"npc_dialog_box_y", npcbox::kPctDefault)));   // ... and percent down, live
+    g_set.npcDialogBoxDepth.store(npcbox::ClampDepth(IniF(L"hud", L"npc_dialog_box_depth", npcbox::kDepthDefault)));   // ... nearer / farther, live
     {   // [hud] hand_vitals (vr/hand_vitals.h): life and mana on the hand when the palm turns to the face, VR F4 on native OpenXR only
         handvitals::Config hv;
         // The toolbar's placement list has a fifth entry, "Wrists" ([hud] bar_place = 5): life on the left wrist, mana on the right, drawn by the plugin
@@ -1216,6 +1222,16 @@ void LoadSettings() {
     g_set.lootBeams.store(IniB(L"hud", L"loot_beams", false));
     g_set.lootBeamsShow.store(std::clamp((int)IniF(L"hud", L"loot_beams_show", 1.0f), 0, 1));
     g_set.lootBeamsWhich.store(std::clamp((int)IniF(L"hud", L"loot_beams_which", 0.0f), 0, 1));
+    g_set.lootBeamsByType.store(IniB(L"hud", L"loot_beams_by_type", false));   // (a player, 2026-12-03: "a checkbox for every item type"; 0 = loot_beams_which as before)
+    {
+        uint32_t groups = 0;
+        for (const lootbeams::GroupKey& g : lootbeams::kGroupKeys) {
+            wchar_t key[64];
+            swprintf(key, 64, L"loot_beams_%hs", g.key);
+            if (IniB(L"hud", key, g.on)) groups |= g.group;
+        }
+        g_set.lootBeamsGroups.store(groups);
+    }
     g_set.lootBeamsRuneMin.store(std::clamp((int)IniF(L"hud", L"loot_beams_rune_min", 1.0f), 1, 33));
     g_set.lootBeamsBrightness.store(std::clamp(IniF(L"hud", L"loot_beams_brightness", 100.0f), 10.0f, 100.0f));
     // [input] flat_potion_arc / flat_potion_max_cells / flat_potion_aim_enemy (vr/flat_lob.h; Serg 2026-12-01: a thrown potion flew off the edge of the picture)

@@ -607,6 +607,10 @@ inline constexpr Def kDefs[] = {
      0.0f, 0.0f, 4.0f, 1.0f, "%.0f", "", "", kPageMap, false, DefType::Derived},
     {L"hud", L"map_big_keep", "Big map stays while you attack", "Attacks keep it up; point at it and click to close",
      0.0f, 0.0f, 1.0f, 1.0f, "", "Off", "On", kPageMap, true},
+    // [hud] map_rotate (Serg 2026-12-03: "где настраивается поворачивать карту или нет" - the in-game panel had no row for it): the map in the hand
+    // turned so the way you look is up; D2R VR Settings > UI: F4 body > "Map in the hand: turns with you" writes the same key. Live (vr/xr.cpp).
+    {L"hud", L"map_rotate", "Map turns with you", "The way you look is up; off = as the game draws it",
+     0.0f, 0.0f, 1.0f, 1.0f, "", "Off", "On", kPageMap, true},
     // -- no row: the map mode's keys (shared/map_mode.h Keys; the defaults the plugin's for a key missing from the file). Live.
     {L"hud", L"map", "Corner map out of the picture", "0 in the picture, 1 in the hand",
      0.0f, 0.0f, 1.0f, 1.0f, "", "Off", "On", kNoPage, true},

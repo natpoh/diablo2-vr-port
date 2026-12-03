@@ -633,6 +633,27 @@ static void TestMonsterNames() {
         Expect(LayOutGamePlate(39.0f, wide, lh, &gl) && std::fabs(gl.plate.frameW - 300.0f) < 1e-3f, "a shorter name: the game's bar as it is");
         Expect(std::fabs(gl.plate.frameH - 60.0f) < 1e-3f, "the height stays the game's bar's");
     }
+    {   // the bar our frame takes (GameBar): the game's own plate is its bar alone, 58 tall; D2RLoader 1.4's plate holds more (Serg + martin039383, 2026-12-03)
+        float bw = 0.0f, bh = 0.0f;
+        const int32_t classic[4] = {-52, 1050, 264, 58};   // an evil force under 1.3.1 (and 1.4's first run)
+        Expect(GameBar(classic, 0.711f, 188.0f, &bw, &bh) && std::fabs(bw - 264.0f * 0.711f) < 1e-3f && std::fabs(bh - 58.0f * 0.711f) < 1e-3f,
+               "the game's own plate: its rect times the interface scale, as before");
+        const int32_t quill[4] = {-207, 905, 368, 160};    // Serg's Quill Rat under 1.4 (HUDMonsterHealth at -500,101), its name 148x24 px
+        Expect(GameBar(quill, 0.711f, 148.0f, &bw, &bh) && std::fabs(bh - 58.0f * 0.711f) < 1e-3f && std::fabs(bw - 148.0f) < 1e-3f,
+               "D2RLoader 1.4's plate: the bar's own 58 tall (not 160), as wide as the name (not 368)");
+        const int32_t zak[4] = {-357, 1198, 407, 160};     // martin039383's Zakarumite
+        Expect(GameBar(zak, 0.719f, 210.0f, &bw, &bh) && std::fabs(bh - 58.0f * 0.719f) < 1e-3f, "martin's 407x160: the bar's height too");
+        Expect(!GameBar(quill, 0.711f, 0.0f, &bw, &bh) && !GameBar(classic, 0.0f, 188.0f, &bw, &bh), "no name width or no scale: not laid out from the game (our own stack)");
+        Expect(PlateIsBar(58) && PlateIsBar(55) && !PlateIsBar(160) && !PlateIsBar(74) && !PlateIsBar(30), "only the bar's height reads as the bar alone");
+        // the frame it makes: a 24 px name on the eye over the game's 24 px name - 1.4's plate as tall as the game's own (Serg's log: 75 px tall before, 28 with 1.3.1)
+        GamePlate g;
+        g.nameBoxH = 24.0f;
+        Expect(GameBar(quill, 0.711f, 148.0f, &g.barW, &g.barH), "the 1.4 bar read");
+        const float lh[3] = {16.0f, 0.0f, 0.0f};
+        GameLayout gl;
+        Expect(LayOutGamePlate(16.0f, g, lh, &gl) && std::fabs(gl.plate.frameH - 58.0f * 0.711f * 16.0f / 24.0f) < 1e-3f && gl.plate.frameH < 30.0f,
+               "our frame for 1.4's plate: some 27 px tall for a 16 px name (it was 75)");
+    }
     {   // one copy of the plate: the game draws its lines twice (the top place and over the head) - the name in the plate's box, each line nearest it
         Text tt[kMax];
         const int32_t topName[4] = {793, 219, 207, 26}, topLine[4] = {852, 254, 89, 22}, headName[4] = {443, 1321, 169, 22}, headLine[4] = {470, 1348, 80, 20};

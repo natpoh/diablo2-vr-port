@@ -485,13 +485,13 @@ sky.game_sky_radius_m.tip = How far round you the game's sky dome is laid, in me
 fog.enabled.label = Distance fog
 fog.enabled.tip = A distance fog. Who draws it: the Sky tab's "Fog drawn by" (our effect, or the game itself). With the sky on, it fades into the sky.
 fog.game_fog_start.label = Fog start
-fog.game_fog_start.tip = Where the fog begins. World units (the hero is ~7.5 tall).
+fog.game_fog_start.tip = Where the fog begins. World units (the hero is ~7.5 tall). In VR F3, "F3 draw distance" (Camera tab) sets the fog instead unless it is 0.
 fog.game_fog_end.label = Full fog
-fog.game_fog_end.tip = Where the fog is complete. World units (the hero is ~7.5 tall). Near fog hides what a short render distance leaves out. With the game's fog, below Fog start the two are taken the other way round (our effect's fog: full just past Fog start).
+fog.game_fog_end.tip = Where the fog is complete. World units (the hero is ~7.5 tall). Near fog hides what a short render distance leaves out. With the game's fog, below Fog start the two are taken the other way round (our effect's fog: full just past Fog start). In VR F3, "F3 draw distance" (Camera tab) sets the fog instead unless it is 0.
 fog.game_fog_caves_start.label = Fog start in caves
-fog.game_fog_caves_start.tip = Where the fog begins in caves, dungeons and crypts. World units (the hero is ~7.5 tall).
+fog.game_fog_caves_start.tip = Where the fog begins in caves, dungeons and crypts. World units (the hero is ~7.5 tall). In VR F3, "F3 draw distance" (Camera tab) sets the fog instead unless it is 0.
 fog.game_fog_caves_end.label = Full fog in caves
-fog.game_fog_caves_end.tip = Where the fog is complete in caves, dungeons and crypts. World units (the hero is ~7.5 tall).
+fog.game_fog_caves_end.tip = Where the fog is complete in caves, dungeons and crypts. World units (the hero is ~7.5 tall). In VR F3, "F3 draw distance" (Camera tab) sets the fog instead unless it is 0.
 sky.game_dome_caves.label = A black dome round you in caves
 sky.game_dome_caves.tip = Underground the game draws a black dome round your head at the models' visibility radius: no void past a ceiling's rim, the game's fog fades into black walls - no glow behind the fires. The sky dome's own files (made by this program at its start). VR F4. Live.
 sky.arcane_no_cave_dome.label = No black dome in the Arcane Sanctuary
@@ -516,7 +516,7 @@ camera.flat_shift_x.tip = Flat mode, third and first person: the whole picture m
 camera.flat_shift_y.label = Move the picture down, % (F2, F3)
 camera.flat_shift_y.tip = Flat mode, third and first person: the whole picture moved down by this share of its height (minus = up). The log says where the hero stands on the picture ("flat picture") and the values that would put his feet in the middle. 0 = as before. Live.
 camera.smooth_follow.label = Smooth camera over bumps and steps
-camera.smooth_follow.tip = When the hero jerks over a bump, a step or a stair, or the game shoves him aside, the camera glides up, down or aside to him instead of jumping, its height follows the uneven ground smoothly and its run across it is made even - in VR F4 and F5 (first person), VR F2 (behind), and on the monitor in F3 (inside) and F2 (behind). From inside, your body glides with the camera - all of it across the ground, only down to the waist up and down (the legs stay on the ground). Your head still moves the view at once; walking and running are followed exactly; a teleport, a waypoint, a town portal and a recentre still jump at once. The game's own view from above (F1) and VR F3 (the game on your floor) are not changed. Live.
+camera.smooth_follow.tip = When the hero jerks over a bump, a step or a stair, or the game shoves him aside, the camera glides up, down or aside to him instead of jumping, its height follows the uneven ground smoothly; your walking forward and back is never smoothed - in VR F4 and F5 (first person), VR F2 (behind), and on the monitor in F3 (inside) and F2 (behind). From inside, your body glides with the camera - all of it across the ground, only down to the waist up and down (the legs stay on the ground). Your head still moves the view at once; walking and running are followed exactly; a teleport, a waypoint, a town portal and a recentre still jump at once. The game's own view from above (F1) and VR F3 (the game on your floor) are not changed. Live.
 camera.smooth_follow_ms.label = Smooth camera: glide time, ms
 camera.smooth_follow_ms.tip = How long the camera takes to catch up after a jerk. Longer = softer, but the world lags the hero for longer.
 camera.entry_facing.label = Face into the area on arrival (F4)
@@ -1055,17 +1055,57 @@ input.flat_potion_bottle.tip = A glass bottle in the potion's colour flies the a
 group.loot_beams = Loot beams
 group.loot_beams.help = A pillar of light over the items on the floor, in the colour of the item's name, so loot dropped in a fight is found again.
 hud.loot_beams.label = Loot beams: a pillar of light over the loot (new)
-hud.loot_beams.tip = NEW. A pillar of light stands over items lying on the floor near you, in the colour the game writes the item's name in - unique gold, set green, rare yellow, magic blue, crafted and runes orange, ethereal and socketed grey, white - with a soft glow on the floor round it. Walls, monsters and hills in front of it hide it. It fades in when the item lands and out when it is picked up. Up to 16 at a time, within 40 cells of the hero: the most valuable first, then the nearest. From your own game's items, so in a TCP/IP game every player with the mod sees them, the host and those who joined. Hidden while a menu is open and in VR F1 (from above). Only drawn: nothing in the game changes. The monitor needs D2R_DepthFog.fx on in ReShade. Unticked: no beams. Live.
+hud.loot_beams.tip = NEW. A pillar of light stands over items lying on the floor near you, in the colour the game writes the item's name in - unique gold, set green, rare yellow, magic blue, crafted and runes orange, ethereal and socketed grey, white - with a soft glow on the floor round it. Walls, monsters and hills in front of it hide it. It fades in when the item lands and out when it is picked up. Up to 16 at a time, within 40 cells of the hero: the most valuable first, then the nearest. From your own game's items, so in a TCP/IP game every player with the mod sees them, the host and those who joined. Hidden while a menu is open and in VR F1 (from above). Only drawn: nothing in the game changes. The mod draws them itself, in the headset and on the monitor - no ReShade needed. Unticked: no beams. Live.
 hud.loot_beams_show.label = Loot beams: show
 hud.loot_beams_show.tip = Always: the beams stand as long as the items lie there. While the items' names show: only while the game shows the names of the items on the floor - Alt, or the controller button bound to "Show items" (with the game's option set to toggle, until it is pressed again). Live.
 hud.loot_beams_show.choice0 = Always
 hud.loot_beams_show.choice1 = While the items' names show (Alt)
 hud.loot_beams_which.label = Loot beams: which items
-hud.loot_beams_which.tip = Only the valuable ones: not every coloured item is valuable, and not every valuable one is coloured. A beam for: unique, set, rare, crafted; every rune (from the rune below); anything with sockets, whatever its colour; ethereal items; white exceptional and elite weapons and armour (a runeword's base, or Larzuk's sockets in act 5); charms and jewels; the perfect gems; keys, essences, the token, the organs and the Standard of Heroes; the quest's items. No beam for a plain magic item or a white normal one. All: every item, the valuable ones still first. Never a beam for gold, potions, scrolls, tomes, arrows and bolts. Live.
+hud.loot_beams_which.tip = Only the valuable ones: not every coloured item is valuable, and not every valuable one is coloured. A beam for: unique, set, rare, crafted; every rune (from the rune below); anything with sockets, whatever its colour; ethereal items; white exceptional and elite weapons and armour (a runeword's base, or Larzuk's sockets in act 5); charms and jewels; the perfect gems; keys, essences, the token, the organs and the Standard of Heroes; the quest's items. No beam for a plain magic item or a white normal one. All: every item, the valuable ones still first. Never a beam for gold, potions, scrolls, tomes, arrows and bolts. With "Choose by item type" ticked the boxes below decide instead. Live.
 hud.loot_beams_which.choice0 = Only the valuable ones
 hud.loot_beams_which.choice1 = All
 hud.loot_beams_rune_min.label = Loot beams: least valuable rune (1 El .. 33 Zod)
-hud.loot_beams_rune_min.tip = Runes from this one up count as valuable. 1 (El): every rune. 20 (Lem), 26 (Vex) and so on: lower runes get a beam only with All. Live.
+hud.loot_beams_rune_min.tip = Runes from this one up count as valuable. 1 (El): every rune. 20 (Lem), 26 (Vex) and so on: lower runes get a beam only with All. With "Choose by item type": the Runes box takes runes from this one up, lower ones get none. Live.
+hud.loot_beams_by_type.label = Loot beams: choose by item type (new)
+hud.loot_beams_by_type.tip = NEW. One box per kind of item below decides which items get a beam, in place of "Which items". An item gets one when any of its boxes is ticked: a unique charm by Unique or by Charms, a socketed white armour by "Anything with sockets" or by its base. The item types are the game's own (a data mod's new items join their type's box). When more than 16 are near, the most valuable still come first. Unticked: "Which items" as before. Live.
+hud.loot_beams_unique.label = Loot beams: unique items
+hud.loot_beams_unique.tip = Unique items (gold name). Live.
+hud.loot_beams_set.label = Loot beams: set items
+hud.loot_beams_set.tip = Set items (green name). Live.
+hud.loot_beams_rare.label = Loot beams: rare items
+hud.loot_beams_rare.tip = Rare items (yellow name). Live.
+hud.loot_beams_crafted.label = Loot beams: crafted items
+hud.loot_beams_crafted.tip = Crafted and tempered items (orange name). Live.
+hud.loot_beams_magic.label = Loot beams: magic items
+hud.loot_beams_magic.tip = Magic items (blue name): rings, amulets, charms and jewels with a blue name too. Live.
+hud.loot_beams_runes.label = Loot beams: runes
+hud.loot_beams_runes.tip = Runes, from the least rune set above (the game's rune type, so a data mod's new runes too). Live.
+hud.loot_beams_gems.label = Loot beams: gems
+hud.loot_beams_gems.tip = Every gem and skull, chipped to perfect (the game's gem type). Live.
+hud.loot_beams_charms.label = Loot beams: charms
+hud.loot_beams_charms.tip = Small, large and grand charms, whatever their colour (the game's charm type). Live.
+hud.loot_beams_jewels.label = Loot beams: jewels
+hud.loot_beams_jewels.tip = Jewels, whatever their colour (the game's jewel type). Live.
+hud.loot_beams_quest.label = Loot beams: quest items
+hud.loot_beams_quest.tip = The quest's items: the Horadric Cube, the staff and its parts, Khalim's parts, the scrolls and books, and what else the game marks as a quest item. Live.
+hud.loot_beams_gold.label = Loot beams: gold
+hud.loot_beams_gold.tip = Gold on the floor. Live.
+hud.loot_beams_potions.label = Loot beams: potions
+hud.loot_beams_potions.tip = Potions: healing, mana, rejuvenation, stamina, antidote, thawing, and the throwing potions. Live.
+hud.loot_beams_scrolls.label = Loot beams: scrolls, tomes, keys, arrows
+hud.loot_beams_scrolls.tip = Scrolls and tomes, the plain key, arrows and bolts. Live.
+hud.loot_beams_socketed.label = Loot beams: anything with sockets
+hud.loot_beams_socketed.tip = Any item with sockets, whatever its colour. Live.
+hud.loot_beams_ethereal.label = Loot beams: ethereal items
+hud.loot_beams_ethereal.tip = Ethereal items, whatever their colour. Live.
+hud.loot_beams_bases_elite.label = Loot beams: white exceptional and elite bases
+hud.loot_beams_bases_elite.tip = White (normal or superior) exceptional and elite weapons and armour: a runeword's base, or Larzuk's sockets in act 5. Live.
+hud.loot_beams_bases_normal.label = Loot beams: white normal bases
+hud.loot_beams_bases_normal.tip = White (normal or superior) normal-tier weapons and armour. Live.
+hud.loot_beams_low.label = Loot beams: low quality items
+hud.loot_beams_low.tip = Low quality items: crude, cracked, damaged, low quality. Live.
+hud.loot_beams_other.label = Loot beams: other items
+hud.loot_beams_other.tip = Anything in none of the boxes above that is not a weapon or armour and has no coloured name - essences, tokens, organs and such, as the game types them. Live.
 hud.loot_beams_brightness.label = Loot beams: brightness, %
 hud.loot_beams_brightness.tip = How bright the beams and their glow on the floor are. Live.
 
@@ -1457,6 +1497,14 @@ hud_third.monster_depth.label = Monster plate: at its monster, %
 hud_third.monster_depth.tip = The name and health bar the game hangs over the monster you target, in third person (F2): in stereo the game draws it on the same spot in both eyes, so it floats at the screen's depth and looks doubled when you look at the monster. Here it is moved to its monster's own depth, by the point over the monster's head: 100 = exactly there, 0 = where the game leaves it. Our own plate (Name over a monster: our own, in every view) stands there by itself; this is for the game's. Live.
 hud.npc_dialog_keep_view.label = Talking to an NPC keeps the view (test)
 hud.npc_dialog_keep_view.tip = In the headset (native OpenXR), talking to an NPC opened its small Talk / Trade / Cancel box as a menu, and in F1, F2 and F3 a menu puts up the flat picture of the game far ahead: the view flew away. On: while that box (or its speech scroll) is the only menu open, the view stays as it was, the box drawn in the game's picture as the toolbar is; pick Talk / Trade with the controller. Trade, the stash and every other screen still go to the flat picture. F1, F2, F3; F4 keeps its own way (Menus as a panel). Live. Off: the flat picture, as before.
+hud.npc_dialog_box_middle.label = NPC's talk box in the middle of the view (test)
+hud.npc_dialog_box_middle.tip = With the view kept for an NPC's talk, the game puts the Talk / Trade / Cancel box where the NPC would stand in the flat game - high up in the view, over the sky in F3. On: the box goes where the two sliders below put it (the middle of the view at first); the game draws it there and takes its clicks there, so the mouse, the laser and the controller all work on it. F1, F2, F3. Live. Off: where the game puts it, as before.
+hud.npc_dialog_box_x.label = NPC's talk box: left / right, %
+hud.npc_dialog_box_x.tip = Where the middle of the box is, percent across the view: 50 = the middle, less = further left, more = further right. The box always stays on the screen. Live.
+hud.npc_dialog_box_y.label = NPC's talk box: up / down, %
+hud.npc_dialog_box_y.tip = Where the middle of the box is, percent down the view: 50 = the middle, less = higher, more = lower. The box always stays on the screen. Live.
+hud.npc_dialog_box_depth.label = NPC's talk box nearer / farther
+hud.npc_dialog_box_depth.tip = How far away the box looks, in stereo: - pushes it farther, + brings it nearer; 0 = as it was. Only the box moves: the toolbar, the map and the rest stay where they are. Clicks still work on it as before. F1, F2, F3. Live.
 
 # ===== Tab: UI: F3 floor =====
 tab.ui_f3_floor = UI: F3 floor
@@ -1974,7 +2022,7 @@ hud.map_rotate.tip = The map in your hand, VR F4: turned so that the way you loo
 hud.map_compass.label = Compass over the map in the hand
 hud.map_compass.tip = The map in your hand, VR F4: a compass strip over it shows which way you look - N is the game map's up, as on the map itself. Unticked: no compass. Live.
 hud.map_click_big.label = Map in the hand: laser click makes it big
-hud.map_click_big.tip = The map in your hand, VR F4: point the right controller at it and its laser dot shows; pull the trigger and the game's own big map (its whole-screen automap) comes up big in front of you, with a Rotate map button under it (turns the map in the hand with you, or not; saved). Another click - on the big map or pointing away - puts the map back in your hand. While the laser points at the map the trigger is the laser's, not an attack. Unticked: no laser on the map. Live.
+hud.map_click_big.tip = The map in your hand, VR F4: point the right controller at it and its laser dot shows; pull the trigger and the game's own big map (its whole-screen automap) comes up big in front of you, with a small Rotate icon in its top left corner (turns the map with you, or not; saved). Another click - on the big map or pointing away - puts the map back in your hand. While the laser points at the map the trigger is the laser's, not an attack. Unticked: no laser on the map. Live.
 hud.map_stick_zoom.label = Zoom the map: laser on it + right stick up / down
 hud.map_stick_zoom.tip = VR F4: with the right controller's laser on the map - the map in your hand, or the big map - push the right stick up to zoom in and down to zoom out. While it zooms the stick does nothing else (no turn) until you let it back to the middle; a push you began elsewhere stays the game's. The map in the hand is magnified (the game draws nothing past its corner map); the big map is drawn closer or wider by the game itself. Not kept: each big map opens at the game's own zoom. Unticked: the stick as before. Live.
 hud.map_two_sizes.label = Map: two sizes only (small in the hand, big in front)
@@ -2616,6 +2664,7 @@ sky.dome_fog_baked_top_deg.tip = How far above the horizon the sky's low part is
 
 # --- Old fog (our effect) ---
 group.old_fog_our_effect.help = Our own effect's distance fog, as it was (frozen) - with "Fog drawn by: Old fog" only, greyed otherwise. Its own sliders.
+fog.start.tip = Where the fog begins. World units (the hero is ~7.5 tall).
 fog.end.tip = Where the fog is complete. World units (the hero is ~7.5 tall). With the game's fog, below Fog start the two are taken the other way round (our effect's fog: full just past Fog start).
 fog.light.label = Light fog (weak graphics cards)
 fog.light.tip = Our effect's fog the short way: the depth read once a pixel, the fog by it, the sky still drawn in the void - no depth blur, no fog over glows and sparks against the sky, no cave ceiling. A fraction of the full fog's cost on the graphics card (the log's 10 s line says it). Off: the full fog, as before.
@@ -2630,6 +2679,8 @@ fog.spare_effects.tip = Fire, spells, smoke and glows are fogged only as much as
 render.fog_in_frame.label = Fog drawn inside the game's frame (test)
 render.fog_in_frame.tip = The fog is drawn into the game's own picture before its fire, spells and smoke, and the game lays them over the fogged scene: a torch, a Fire Bolt or an Inferno in front of a far wall is not fogged like the wall. The sky and the black beyond the world keep the fog as before. With an act's own fog colour (World > Sky); VR F4 only. Applies when the game is started again; off = the fog as before. Over "Fog spares fire" when both are on.
 fog.caves.tip = Off: no fog underground (every area that is not outdoors) - neither our effect's nor the game's own fog, and nothing laid before the smoke and fire there; the open air keeps it. The Arcane Sanctuary has its own switch (Sky > Arcane Sanctuary: fog fades into its sky): on, it keeps its fog with either fog. Live.
+fog.caves_start.tip = Where the fog begins in caves, dungeons and crypts. World units (the hero is ~7.5 tall).
+fog.caves_end.tip = Where the fog is complete in caves, dungeons and crypts. World units (the hero is ~7.5 tall).
 group.fog_colour_of_each_act = Fog colour of each act
 fog.color_act1.label = Fog colour: Act 1 (night, storm)
 fog.color_act1.tip = The fog colour of this act, its caves included; the low part of the sky sinks into it. Empty (x) = the sky's horizon colour, or dark without a sky.
@@ -5060,6 +5111,8 @@ vr.hset.@mapmode.mode.label = Map mode
 vr.hset.@mapmode.mode.detail = Orb, flat, big / whole map on the left hand, in view
 vr.hset.hud.map_big_keep.label = Big map stays while you attack
 vr.hset.hud.map_big_keep.detail = Attacks keep it up; point at it and click to close
+vr.hset.hud.map_rotate.label = Map turns with you
+vr.hset.hud.map_rotate.detail = The way you look is up; off = as the game draws it
 vr.hset.hud.map.label = Corner map out of the picture
 vr.hset.hud.map.detail = 0 in the picture, 1 in the hand
 vr.hset.hud.map_orb.label = A magic orb
@@ -6383,6 +6436,3 @@ vr.compass.s = S
 vr.compass.sw = SW
 vr.compass.w = W
 vr.compass.nw = NW
-vr.map.rotate = ROTATE MAP
-vr.map.on = On
-vr.map.off = Off

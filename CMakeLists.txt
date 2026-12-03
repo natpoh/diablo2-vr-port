@@ -1745,6 +1745,9 @@ endif()
 # [hud] ordinary_mob_bars (vr/mob_bars.h): the plate of an ordinary monster out. Its logic is pure and has a test
 # against a fake game (mob_bars_test); the hook is vr/mob_bars.cpp.
 target_sources(d2rl-vrcam PRIVATE vr/mob_bars.cpp)
+# [hud] npc_dialog_box_middle (vr/npc_box_place.h): the NPC's talk box placed in the view's middle by the game's own SetPosition.
+# Run: npc_box_place_test [dump_loader/D2R_image.bin]
+target_sources(d2rl-vrcam PRIVATE vr/npc_box.cpp)
 # [render] roofs_two_sided (vr/roof_sides.h): roof materials built double-sided. The name rule, the answer to change and the
 # expected bytes (and on the game's snapshot when it is here). Run: roof_sides_test [dump_loader/D2R_image.bin]
 target_sources(d2rl-vrcam PRIVATE vr/roof_sides.cpp)
@@ -1774,6 +1777,8 @@ target_compile_options(plate_look_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
 # [hud] npc_dialog_keep_view (vr/npc_dialog_view.h): an NPC's talk keeps the stereo view in VR F1 - F3, every other menu the flat picture
 add_executable(npc_dialog_view_test cleanroom/tests/npc_dialog_view_test.cpp)
 target_compile_options(npc_dialog_view_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
+add_executable(npc_box_place_test cleanroom/tests/npc_box_place_test.cpp)
+target_compile_options(npc_box_place_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
 add_executable(own_plate_why_test cleanroom/tests/own_plate_why_test.cpp)
 target_compile_options(own_plate_why_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
 # The places in xr.cpp's render-target heap (vr/rtv_slots.h): taken, given back, never somebody else's - the monster bar's chain made again and again wrapped it
@@ -2732,6 +2737,9 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/laser_tooltip_test.cpp")
     add_executable(laser_tooltip_test tools/laser_tooltip_test.cpp)
     target_compile_options(laser_tooltip_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
 endif()
+# The focus code's snap with no pad cursor (vr/focus_snap_guard.h, the 0.228.0 crash at 0x867C97): focus_snap_guard_test
+add_executable(focus_snap_guard_test cleanroom/tests/focus_snap_guard_test.cpp)
+target_compile_options(focus_snap_guard_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
 # An entry another hooked before us (D2RLoader 1.4 on the UI dispatch) and a refused hook's tries (cleanroom/sigscan/foreign_hook.h): foreign_hook_test
 add_executable(foreign_hook_test cleanroom/tests/foreign_hook_test.cpp)
 target_compile_options(foreign_hook_test PRIVATE /utf-8 /W4 /EHsc /permissive-)

@@ -5,6 +5,7 @@
 #include "../../vrcam_headers.h"
 #include "../../loot_beams.h"   // [hud] loot_beams
 #include "../../flatvr_feed.h"   // [render] flatvr_feed: FlatVR's picture and depth without ReShade
+#include "../../npc_box_place.h"   // [hud] npc_dialog_box_depth: the slider's shift (DepthShiftUv)
 #include "../../resize_drain.h"   // [render] resize_drain: the GPU drained before the game resizes or releases DLSS, no stale replay
 #include "../../apply_keep_size.h"   // [render] apply_keep_size: the game's Apply does not resize its swap chain inside its frame
 #include "../../vram_guard.h"   // [render] vram_guard: the render size lowered when the game runs over its video memory budget
@@ -200,6 +201,7 @@ void Install() {
 
 // The views of the toolbar's and the map's copies bound to the effect (hud::PictureNow), 0 = none yet.
 uint64_t g_pieceBound[4] = {};   // the toolbar, the map, the labels' layer, the wrists' globes
+uint64_t g_talkBound = 0;        // [hud] npc_dialog_box_depth: the NPC's talk box cut out (hud::TalkBoxNow)
 uint64_t g_madeBound = 0;         // eyes by turns: the made eye's depth bound as D2RVR_DEPTH_MADE (0 after the effects reload)
 uint32_t g_madeBoundGen = 0;      // ... which of the textures made (turnwarp::Gpu::MadeDepthGen: a new one may sit at the old one's address)
 
@@ -209,7 +211,7 @@ int g_iconUpSkill = -1, g_iconTry = -1;
 uint32_t g_iconUpRev = 0;
 uint64_t g_iconUpVar = 0;
 
-void Forget(reshade::api::effect_runtime*) { g_tech[0] = g_tech[1] = {0}; replay::g_rightTech = {0}; replay::g_ovTech[0][0] = replay::g_ovTech[0][1] = replay::g_ovTech[1][0] = replay::g_ovTech[1][1] = {0}; g_pieceBound[0] = g_pieceBound[1] = g_pieceBound[2] = g_pieceBound[3] = 0; g_madeBound = 0; replay::g_depthBound = 0; g_iconUpSkill = g_iconTry = -1; }
+void Forget(reshade::api::effect_runtime*) { g_tech[0] = g_tech[1] = {0}; replay::g_rightTech = {0}; replay::g_ovTech[0][0] = replay::g_ovTech[0][1] = replay::g_ovTech[1][0] = replay::g_ovTech[1][1] = {0}; g_pieceBound[0] = g_pieceBound[1] = g_pieceBound[2] = g_pieceBound[3] = 0; g_talkBound = 0; g_madeBound = 0; replay::g_depthBound = 0; g_iconUpSkill = g_iconTry = -1; }
 
 // The effect's uniforms by name. RT: ReShade's effect_runtime, or [render] no_reshade's fxnative::Runtime (the same names and types).
 template <class RT> void SetFloats(RT* rt, const char* name, const float* v, size_t n) {
@@ -792,10 +794,20 @@ template <class RT> void OwnNamesUniforms(RT* rt, uint64_t layerSrv, const float
                     plateworld::Follow fNow;
                     if (plateworld::GetFollow(&fNow, GetTickCount64())) unitNow = fNow.unit;
                     const bool rectOfTarget = !unitNow || (gamestate::PlateReadAt(&readUnit, readAt) && readUnit == unitNow);
-                    if (nameAt >= 0 && s > 0.05f && rectOfTarget && gamestate::PlateRect(pr) && plateworld::SanePlate(pr)) {
+                    if (nameAt >= 0 && s > 0.05f && rectOfTarget && gamestate::PlateRect(pr) && plateworld::SanePlate(pr) &&
+                        ownnames::GameBar(pr, s, (float)t[nameAt].box[2], &gp.barW, &gp.barH)) {   // (a plate of D2RLoader 1.4's: the bar alone)
                         gp.nameBoxH = (float)t[nameAt].box[3];
-                        gp.barW = pr[2] * s;
-                        gp.barH = pr[3] * s;
+                        static int toldBar = 0;
+                        static bool lastBar = true;
+                        const bool isBar = ownnames::PlateIsBar(pr[3]);
+                        if (toldBar < 4 && (toldBar == 0 || isBar != lastBar)) {
+                            ++toldBar;
+                            lastBar = isBar;
+                            LogF("vrcam: [hud] monster_names_own - the game's plate %dx%d (layout) %s: our frame on a bar %.0fx%.0f px (its name %dx%d px, "
+                                 "interface scale %.3f)", pr[2], pr[3],
+                                 isBar ? "is its bar alone" : "holds more than its bar (another layout - D2RLoader 1.4's) - the bar's own 58 tall, as wide as the name",
+                                 gp.barW, gp.barH, t[nameAt].box[2], t[nameAt].box[3], s);
+                        }
                         for (int j = 0; j < m; ++j) {
                             const ownnames::Text& tx = t[idx[j]];
                             if (tx.which < 1 || tx.which > 2) continue;
@@ -1409,6 +1421,7 @@ template <class RT> void EffectsFinish(RT* rt) {
     {
         const bool effects = rt->get_effects_state(), fresh = rt->find_uniform_variable("D2R_DepthFog.fx", "GameBarOn").handle != 0;
         hud::SetPictureReady(want && effects && fresh);
+        hud::SetTalkBoxFx(rt->find_uniform_variable("D2R_DepthFog.fx", "GameTalkOn").handle != 0);   // [hud] npc_dialog_box_depth: an older effect, nothing cut
         static int told = -1;   // why the toolbar can or cannot be moved in the picture, once per change
         const int now = !hud::PictureWanted() ? 0 : !effects ? 1 : !fresh ? 2 : 3;
         if (now != told) {
@@ -2430,7 +2443,7 @@ void Install() {
         o.log = &Log;
         o.reloaded = [] { Forget(nullptr); };
         o.keepPass = [](const char* entry) {   // a pass into the picture that would give it as it is: not drawn (vr/fx_pass_keep.h)
-            return fxpasskeep::Keep(
+            const bool keep = fxpasskeep::Keep(
                 entry,
                 [](const char* n, bool* v) {
                     const reshade::api::effect_uniform_variable u = g_fx->find_uniform_variable("D2R_DepthFog.fx", n);
@@ -2442,6 +2455,15 @@ void Install() {
                     if (u.handle) g_fx->get_uniform_value_float(u, v, 1);
                     return u.handle != 0;
                 });
+            // [hud] npc_dialog_box_depth: the pass that draws the talk box back is drawn now, with the box on - only then may the box be
+            // emptied in the interface (vr/hud.cpp CutTalkBox; until then the copy lies over it, never a box gone)
+            if (keep && entry && strstr(entry, "GameHud")) {
+                const reshade::api::effect_uniform_variable t = g_fx->find_uniform_variable("D2R_DepthFog.fx", "GameTalkOn");
+                bool talk = false;
+                if (t.handle) g_fx->get_uniform_value_bool(t, &talk, 1);
+                if (talk) hud::TalkBoxDrawn();
+            }
+            return keep;
         };
         // [render] phantom_rects (vr/phantom_rect.h, Serg 2026-11-08 "давай пофиксим отрисовку амулетов"): the vignette pass - the wrist orbs, the
         // quiver's, the arrow's glow, the merc tint - drawn only in the rectangles they can reach; full screen while a vignette, the point arc
@@ -3194,6 +3216,22 @@ template <class RT> void EffectsBegin(RT* rt, reshade::api::command_list* cl) {
     }
     SetFloat(rt, "GameBarShift", BarNearWanted() ? BarNearNow() * 0.005f : 0.0f);
     SetFloat(rt, "GameMapShift", MapNearWanted() ? MapNearNow() * 0.005f : 0.0f);   // (the floor's map_near, VR F5's f5_map_near)
+    {   // [hud] npc_dialog_box_depth (vr/npc_box_place.h): the NPC's talk box drawn back nearer / farther, alone
+        float box[4];
+        uint64_t srv = 0;
+        const bool on = hud::TalkBoxNow(box, &srv);
+        if (srv && srv != g_talkBound) {
+            rt->update_texture_bindings("D2R_GAME_TALK", reshade::api::resource_view{srv}, reshade::api::resource_view{srv});
+            g_talkBound = srv;
+        }
+        SetBool(rt, "GameTalkOn", on && srv == g_talkBound);
+        // ReShade's runtime draws every pass of a technique that is on: the box is drawn back whenever it is on (the native runtime says so
+        // from the pass itself: o.keepPass)
+        if constexpr (std::is_same_v<RT, reshade::api::effect_runtime>) if (on && srv == g_talkBound && ((g_tech[0].handle && rt->get_technique_state(g_tech[0])) || (g_tech[1].handle && rt->get_technique_state(g_tech[1]))))
+                hud::TalkBoxDrawn();
+        if (on) SetFloats(rt, "GameTalkBox", box, 4);
+        SetFloat(rt, "GameTalkShift", npcbox::DepthShiftUv(g_set.npcDialogBoxDepth.load()));
+    }
     for (int i = 0; i < 2; ++i) {   // the toolbar and the map back in the picture, at their own size and depth (classic views)
         float box[4];
         uint64_t srv = 0;

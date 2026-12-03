@@ -38,5 +38,12 @@ struct Where {
 };
 // The pair kept while an NPC's talk is the only menu open.
 inline bool KeepsView(const Where& w) { return w.on && w.vr && !w.firstPerson && w.nativeView && w.inWorld && w.talkOnly; }
+// [hud] npc_dialog_box_middle (vr/npc_box_place.h): the talk box placed in the view's middle wherever the pair is kept for it. The panel list
+// is not asked - the game places the box as it opens, before the list says the talk is the only menu; a box placed while another menu is
+// open goes to the flat picture with the rest, where its place does not matter.
+inline bool BoxToMiddle(Where w, bool middle) {
+    w.talkOnly = true;
+    return middle && KeepsView(w);
+}
 
 }  // namespace npcview

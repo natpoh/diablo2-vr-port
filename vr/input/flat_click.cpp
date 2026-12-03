@@ -415,6 +415,8 @@ void LootBeamsUiRead() {
         const float floorY = look[1], gx = look[0] - floorY * flatground::kShear, gz = look[2] - floorY * flatground::kShear;
         const lb::Which which = g_set.lootBeamsWhich.load() == lb::kAll ? lb::kAll : lb::kValuable;
         const int runeMin = g_set.lootBeamsRuneMin.load();
+        const bool byType = g_set.lootBeamsByType.load();   // [hud] loot_beams_by_type: the tick boxes (lootbeams::PriorityByType)
+        const uint32_t groups = g_set.lootBeamsGroups.load();
         auto read = [](void* d, uintptr_t src, size_t len) { return src >= 0x10000 && SafeRead(d, (const void*)src, len); };
         unitscan::EachUnit(read, table, 4, [&](uintptr_t addr, const unitscan::Unit& u) {
             if (!unleashed::lootaim::OnFloor(unitscan::Field32(u, unitscan::kOffType), unitscan::Field32(u, unitscan::kOffMode))) return true;
@@ -429,7 +431,8 @@ void LootBeamsUiRead() {
             const uint32_t cls = unitscan::Field32(u, unitscan::kOffClass);
             f.code = gamestate::CodeOfItemClass(cls);
             f.tier = gamestate::TierOfItemClass(cls);
-            const int pr = lb::Priority(f, which, runeMin);
+            f.kinds = gamestate::LootKindsOfItemClass(cls);
+            const int pr = byType ? lb::PriorityByType(f, groups, runeMin) : lb::Priority(f, which, runeMin);
             if (pr <= 0) return true;
             lb::Lying& it = lying[n++];
             it.id = unitscan::Field32(u, unitscan::kOffId);
@@ -448,8 +451,12 @@ void LootBeamsUiRead() {
     ReleaseSRWLockExclusive(&g_lbLock);
     if (k != toldCount) {
         toldCount = k;
-        LogF("vrcam: loot beams - %d over the floor's items (%d worth one within %.0f cells; [hud] loot_beams_which %s)", k, n, lb::kRangeCells,
-             g_set.lootBeamsWhich.load() == lb::kAll ? "all" : "valuable");
+        if (g_set.lootBeamsByType.load())
+            LogF("vrcam: loot beams - %d over the floor's items (%d worth one within %.0f cells; [hud] loot_beams_by_type, groups 0x%X)", k, n,
+                 lb::kRangeCells, (unsigned)g_set.lootBeamsGroups.load());
+        else
+            LogF("vrcam: loot beams - %d over the floor's items (%d worth one within %.0f cells; [hud] loot_beams_which %s)", k, n, lb::kRangeCells,
+                 g_set.lootBeamsWhich.load() == lb::kAll ? "all" : "valuable");
     }
 }
 // The render thread: the beams to draw now (faded), at most lootbeams::kMaxBeams; 0 when none. Hidden (faded out) while a menu is open, in VR F1

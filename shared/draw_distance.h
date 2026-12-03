@@ -131,6 +131,17 @@ inline int FromAboveRings(const Stop& s) {
 // ring r round the hero, seen from `heightAbove` over him, is this far from the eye: the stop's ring kept round the hero, as in F4.
 inline float FromEyeAbove(float heightAbove, float r) { return std::sqrt(heightAbove * heightAbove + r * r); }
 
+// Where the game's fog takes its start and end from now (vr/sky/sky_choice.cpp GameFogNumbersNow), for the game fog's log line: a player
+// on 0.228.0 (martin039383, F3) moved Fog start / Full fog and saw no change - his F3 draw distance (stop 2: fog 45 - 160) had them. `f3Stop`:
+// VR F3's own stop now (1 ... kCount), 0 = the shared keys.
+inline const char* FogSource(bool arcaneOwn, bool underground, int f3Stop) {
+    if (arcaneOwn) return "[fog] arcane_start / arcane_end";
+    if (ViewStop(f3Stop))
+        return underground ? "VR F3's own draw distance ([table] draw_distance) - [fog] game_fog_caves_start / _end not used in F3"
+                           : "VR F3's own draw distance ([table] draw_distance) - [fog] game_fog_start / _end not used in F3";
+    return underground ? "[fog] game_fog_caves_start / game_fog_caves_end" : "[fog] game_fog_start / game_fog_end";
+}
+
 // The two domes' radii are set in metres (Serg, 2026-10-31: "тут радиус в метрах, а не единицах"): [sky] game_sky_radius_m and
 // game_dome_caves_radius_m, the game's world units at kUnitsPerMetre - the mod's own world units a metre at the hero's size (melee_touch's
 // and melee_boxes' upm; Serg's live scale, the hero's 7.05-unit eyes over his 1.76 m, is 4.0). One number for both keys and the slider's

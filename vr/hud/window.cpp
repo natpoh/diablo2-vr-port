@@ -447,6 +447,53 @@ void LaserFitTick() {
              f.resized ? " (a render size is in force: the game's picture keeps its size)" : "");
 }
 
+// The module an address lies in, for the log ("not in a module": memory someone allocated - a loader's thunk).
+const char* ModuleOf(const void* p, char* out, size_t n) {
+    HMODULE m = nullptr;
+    char path[MAX_PATH] = "";
+    if (!p || !GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)p, &m) ||
+        !GetModuleFileNameA(m, path, sizeof path)) {
+        snprintf(out, n, "not in a module");
+        return out;
+    }
+    const char* name = strrchr(path, '\\');
+    snprintf(out, n, "%s+%llX", name ? name + 1 : path, (unsigned long long)((uintptr_t)p - (uintptr_t)m));
+    return out;
+}
+
+// [render] vr_resolution (urzhya 2026-12-03, 0.228.0 under D2RLoader 1.4: the size asked for never reached our procedure, the game kept its
+// window's 1920x1080 all game). Every 2 s: is our procedure still the window's first? Another put in place of ours is said once. When it is
+// not ours and the size requests sent past the message loop went unanswered too (render_window.h: a procedure that hands messages on to ours
+// would have answered them), ours goes in again on top - once a game - and the size is asked for anew.
+void CheckOurWndProc() {
+    static ULONGLONG at = 0;
+    static bool toldOther = false, again = false;
+    const ULONGLONG now = GetTickCount64();
+    if (!g_gameWnd || now - at < 2000) return;
+    at = now;
+    if (!IsWindow(g_gameWnd)) {
+        static bool toldGone = false;
+        if (!toldGone) { toldGone = true; LogF("vrcam: the game's window %p we hooked is gone", (void*)g_gameWnd); }
+        return;
+    }
+    const WNDPROC now_ = (WNDPROC)GetWindowLongPtrW(g_gameWnd, GWLP_WNDPROC);
+    if (now_ == &GameWndProc) return;
+    char where[160];
+    if (!toldOther) {
+        toldOther = true;
+        LogF("vrcam: the game's window procedure is no longer ours first: %p (%s) - another program or the loader put its own in", (void*)now_,
+             ModuleOf((const void*)now_, where, sizeof where));
+    }
+    if (again || vrres::SizeUnanswered() < 2) return;
+    again = true;
+    const WNDPROC before = (WNDPROC)SetWindowLongPtrW(g_gameWnd, GWLP_WNDPROC, (LONG_PTR)&GameWndProc);
+    if (!before) { Log("vrcam: our window procedure could not go in again (SetWindowLongPtr refused)"); return; }
+    g_gameWndProc = before;
+    LogF("vrcam: our window procedure in again on top of %p (%s): the size asked for went unanswered under it ([render] vr_resolution)", (void*)before,
+         ModuleOf((const void*)before, where, sizeof where));
+    vrres::AskAgain();
+}
+
 void HookGameWindow() {
     if (!g_menusUp.load()) {   // (latched: once up, up)
         const bool frontend = FrontendSettled();
@@ -461,7 +508,10 @@ void HookGameWindow() {
     vrres::SetHeroReady(HeroSettled());
     vrres::SetFrontendReady(FrontendSettled());
     vrres::SetReShade(!g_noReShade);   // [render] menu_wide only without ReShade (vr/vr_resolution.h MenuWideApplies)
-    if (g_gameWndProc) return;
+    if (g_gameWndProc) {
+        CheckOurWndProc();
+        return;
+    }
     HWND h = nullptr;
     EnumWindows(FindGameWindow, (LPARAM)&h);
     RECT rc{};
@@ -471,6 +521,9 @@ void HookGameWindow() {
         g_gameWnd = h;
         const uint64_t seen = GetTickCount64();
         g_gameWndSeenAt.store(seen ? seen : 1);
+        char where[160];
+        LogF("vrcam: the game's window %p (client %ldx%ld) has our procedure first; the one before it %p (%s)", (void*)h, rc.right, rc.bottom,
+             (void*)g_gameWndProc, ModuleOf((const void*)g_gameWndProc, where, sizeof where));
         vrres::Attach(h);   // [render] vr_resolution: a size may be asked for this window now
         vrres::g_windowFollow.store(&SquareFollowNow);   // [openxr] square_window_one_step: the square made with the render size, one freeze
     }

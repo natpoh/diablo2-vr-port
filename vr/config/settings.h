@@ -373,6 +373,8 @@ struct Settings {
     std::atomic<bool>  lootBeams{false};             // [hud] loot_beams: a pillar of light over the items on the floor, in their names' colour (vr/loot_beams.h)
     std::atomic<int>   lootBeamsShow{1};             // [hud] loot_beams_show: 0 always, 1 while the game shows the items' names (Alt)
     std::atomic<int>   lootBeamsWhich{0};            // [hud] loot_beams_which: 0 the valuable ones, 1 every item but the consumables
+    std::atomic<bool>  lootBeamsByType{false};       // [hud] loot_beams_by_type: one tick box per item group instead of loot_beams_which (vr/loot_beams.h)
+    std::atomic<uint32_t> lootBeamsGroups{0};        // [hud] loot_beams_unique .. loot_beams_other: the ticked groups, lootbeams::Group bits
     std::atomic<int>   lootBeamsRuneMin{1};          // [hud] loot_beams_rune_min: the least rune that counts as valuable, 1 (El) .. 33 (Zod)
     std::atomic<float> lootBeamsBrightness{100.0f};  // [hud] loot_beams_brightness: 10 .. 100 %
     std::atomic<bool>  flatPotionArc{false};         // [input] flat_potion_arc: flat F2 / F3, a throwing potion aimed with an arc and a circle, stopped by a monster on the way (vr/flat_lob.h)
@@ -653,6 +655,10 @@ struct Settings {
     std::atomic<bool>  weightMonsterRagdoll{false}; // [weight] monster_ragdoll (probe): ... and their limbs give way to it by their weight (the doll library, vr/doll_lib.h)
     std::atomic<bool>  npcDialogNoBar{true};        // [hud] npc_dialog_no_bar: an NPC's dialogue box's panel without the toolbar (0 = with it, as before)
     std::atomic<bool>  npcDialogKeepView{false};    // [hud] npc_dialog_keep_view: VR F1-F3 native, an NPC's dialogue keeps the stereo view (vr/npc_dialog_view.h)
+    std::atomic<bool>  npcDialogBoxMiddle{false};   // [hud] npc_dialog_box_middle: ... and its talk box goes to the view's middle (vr/npc_box_place.h)
+    std::atomic<float> npcDialogBoxX{50.0f};        // [hud] npc_dialog_box_x: the box's middle, percent across the picture (0 - 100)
+    std::atomic<float> npcDialogBoxY{50.0f};        // [hud] npc_dialog_box_y: the box's middle, percent down the picture (0 - 100)
+    std::atomic<float> npcDialogBoxDepth{0.0f};     // [hud] npc_dialog_box_depth: the box nearer (+) / farther (-) in stereo, bar_near's units (0 = as before)
     std::atomic<bool>  weightGrabBodies{false};     // [weight] grab_bodies: an empty hand's grip holds a monster's or an NPC's body (vr/grab_bodies.h, grab_wire.cpp)
     std::atomic<float> weightGrabReachCm{8.0f};     // [weight] grab_reach_cm: the palm this near a body's surface takes it
     std::atomic<float> weightGrabBreakCm{80.0f};    // [weight] grab_break_cm: the controller this far off the held hand lets go

@@ -538,7 +538,7 @@ maplaser::Quad g_bigQuad, g_bigButton;
 maplaser::Quad g_bigFrontBtn;   // [hud] map_big_on_hand: the button to the front / back on the hand (the inventory's), as HangBigMap hung it
 // [hud] ally_portraits (vr/xr_ally_portraits.h): the map this frame's portraits hang under - the map in the hand as HangHud hung it, or the big map
 // as HangBigMap did (that one wins); `widthM` its visible width (the orb: its ball), `halfHM` from its middle down to its visible bottom (the big map in
-// front: to its Rotate button's). Used and cleared by HangAllyPortraits.
+// front too: its Rotate button is a small icon in its corner now). Used and cleared by HangAllyPortraits.
 struct AllyAnchor {
     bool ok = false, big = false;
     XrCompositionLayerQuad map{XR_TYPE_COMPOSITION_LAYER_QUAD};
@@ -581,8 +581,8 @@ struct MapBeam { bool drawn = false, hit = false; XrVector3f from{}, dir{}, at{}
 MapBeam g_mapBeam;
 XrCompositionLayerQuad g_mapBeamLayer[2] = {{XR_TYPE_COMPOSITION_LAYER_QUAD}, {XR_TYPE_COMPOSITION_LAYER_QUAD}};
 XrCompositionLayerQuad g_bigLayer[2] = {{XR_TYPE_COMPOSITION_LAYER_QUAD}, {XR_TYPE_COMPOSITION_LAYER_QUAD}};
-Sticker g_rotButton;   // the big map's button, both states (the stickers)
-bool g_rotButtonFailed = false;
+Sticker g_rotIcon;   // the big map's Rotate icon, both states (the stickers)
+bool g_rotIconFailed = false;
 std::atomic<int> g_rotateSaveWant{-1};   // [hud] map_rotate to write (0 / 1), -1 none
 std::atomic<bool> g_rotateSaving{false};
 HudOut g_bigTurnOut;  // [hud] map_click_big + map_rotate / map_top_down: the big map turned, a square of its own
@@ -2524,7 +2524,7 @@ void Teardown() {   // under g_lock or before the session exists
     g_bigTurnOut = HudOut{};
     DestroyChain(g_film3d.sc);   // [cinema] video_3d: the 3D film's (here, or unused for a while: FreeIdle)
     g_film3d = HudOut{};
-    g_rotButtonFailed = false;
+    g_rotIconFailed = false;
     if (g_mapClick.Big()) { hud::SetMapBig(false); gamestate::SetMapBig(false); }
     g_mapClick.Reset();
     g_mapQuadRoom = g_bigQuad = g_bigButton = maplaser::Quad{};
@@ -3260,7 +3260,7 @@ void StickersTeardown() {   // with the session (Teardown): painted again in the
     QuadAtlasDestroy(g_kbAtlas); g_kbUploaded = false;   // [openxr] name_keyboard
     g_stickerPx.Clear();
     g_stickersUp = 0;
-    g_compass = g_rotButton = Sticker{};
+    g_compass = g_rotIcon = Sticker{};
 }
 
 bool MakePointerImage(HCURSOR cur) {
@@ -4943,53 +4943,49 @@ uint32_t HangLaser(const XrCompositionLayerBaseHeader** layers, uint32_t nl, uin
 }
 
 // -- [hud] map_click_big: the right laser on the map in the hand, a click makes it big (vr/map_laser.h) ------------------------------
-// The button under the big map: "ROTATE MAP" over "On" / "Off" ([hud] map_rotate), the two states one above the other in one static image.
-constexpr int kRotBtnW = 320, kRotBtnH = 80;
-std::vector<uint32_t> PaintRotateButton() {
-    std::vector<uint32_t> out;
-    const int W = kRotBtnW, H = 2 * kRotBtnH;
-    BITMAPINFO bi{};
-    bi.bmiHeader = {sizeof(BITMAPINFOHEADER), W, -H, 1, 32, BI_RGB};
-    HDC dc = CreateCompatibleDC(nullptr);
-    void* bits = nullptr;
-    HBITMAP dib = dc ? CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0) : nullptr;
-    if (!dc || !dib || !bits) { if (dib) DeleteObject(dib); if (dc) DeleteDC(dc); return out; }
-    HGDIOBJ old = SelectObject(dc, dib);
-    memset(bits, 0, (size_t)W * H * 4);
-    auto fill = [&](RECT r, COLORREF c) { HBRUSH b = CreateSolidBrush(c); FillRect(dc, &r, b); DeleteObject(b); };
-    HFONT caption = CreateFontW(26, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, uitext::Face(L"Georgia"));
-    HFONT value = CreateFontW(34, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, uitext::Face(L"Georgia"));
-    const std::wstring rotate = uitext::TrW("vr.map.rotate", "ROTATE MAP"), onText = uitext::TrW("vr.map.on", "On"), offText = uitext::TrW("vr.map.off", "Off");
-    HGDIOBJ oldFont = SelectObject(dc, caption);
-    SetBkMode(dc, TRANSPARENT);
-    for (int i = 0; i < 2; ++i) {   // 0 off, 1 on (bearstonem/d2r-pcvr's map buttons' colours)
-        const int y = i * kRotBtnH;
-        const bool on = i == 1;
-        fill({0, y, W, y + kRotBtnH}, on ? RGB(170, 128, 58) : RGB(122, 94, 51));
-        fill({4, y + 4, W - 4, y + kRotBtnH - 4}, on ? RGB(46, 36, 20) : RGB(17, 16, 14));
-        SelectObject(dc, caption);
-        SetTextColor(dc, RGB(170, 157, 128));
-        RECT top{0, y + 4, W, y + 36};
-        DrawTextW(dc, rotate.c_str(), -1, &top, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-        SelectObject(dc, value);
-        SetTextColor(dc, on ? RGB(240, 209, 139) : RGB(229, 218, 191));
-        RECT bottom{0, y + 34, W, y + kRotBtnH - 6};
-        DrawTextW(dc, (on ? onText : offText).c_str(), -1, &bottom, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+// The big map's Rotate button ([hud] map_rotate; Serg, 2026-12-03: "a small half-transparent one with a rotation icon, up in the corner"): a
+// see-through rounded square with a turning arrow, the two states side by side in one static image - left off (a dim grey arrow), right on (a
+// warm gold arrow and rim, as the inventory's button beside its panel). No words: nothing to translate.
+constexpr int kRotIcon = 64;
+std::vector<uint32_t> PaintRotateIcon() {
+    constexpr int n = kRotIcon, W = 2 * n;
+    std::vector<uint32_t> px((size_t)W * n);
+    const float c15 = 0.96592583f, s15 = 0.25881905f;   // the arrow's head at 15 degrees, the ring open from there to 70 (top right)
+    const float P[2] = {0.24f * c15, 0.24f * s15}, t[2] = {-s15, c15}, u[2] = {c15, s15};   // its foot on the ring, the way round, outward
+    const float tri[3][2] = {{P[0] + 0.15f * t[0], P[1] + 0.15f * t[1]},
+                             {P[0] - 0.01f * t[0] + 0.11f * u[0], P[1] - 0.01f * t[1] + 0.11f * u[1]},
+                             {P[0] - 0.01f * t[0] - 0.11f * u[0], P[1] - 0.01f * t[1] - 0.11f * u[1]}};
+    const float area = (tri[1][0] - tri[0][0]) * (tri[2][1] - tri[0][1]) - (tri[1][1] - tri[0][1]) * (tri[2][0] - tri[0][0]);
+    const float turn = area > 0.0f ? 1.0f : -1.0f;
+    for (int k = 0; k < 2; ++k) {
+        const bool on = k == 1;
+        const float cr = on ? 240.0f : 150.0f, cg = on ? 209.0f : 145.0f, cb = on ? 139.0f : 135.0f, ca = on ? 1.0f : 0.8f;
+        for (int y = 0; y < n; ++y)
+            for (int x = 0; x < n; ++x) {
+                const float fx = ((float)x + 0.5f) / n, fy = ((float)y + 0.5f) / n;   // 0..1, y down
+                const float ex = fabsf(fx - 0.5f) - 0.40f, ey = fabsf(fy - 0.5f) - 0.40f;   // the rounded square
+                const float d = sqrtf(std::max(ex, 0.0f) * std::max(ex, 0.0f) + std::max(ey, 0.0f) * std::max(ey, 0.0f)) + std::min(std::max(ex, ey), 0.0f) - 0.08f;
+                const float inSq = std::clamp(0.5f - d * n, 0.0f, 1.0f);
+                const float bgA = inSq * 0.45f;   // dark, half see-through: the map shows through
+                const float X = fx - 0.5f, Y = 0.5f - fy;   // from the middle, y up
+                const float deg = atan2f(Y, X) * 57.2957795f;
+                float m = (deg > 15.0f && deg < 70.0f) ? 0.0f : std::clamp(0.5f - (fabsf(sqrtf(X * X + Y * Y) - 0.24f) - 0.035f) * n, 0.0f, 1.0f);
+                float inTri = 1e9f;
+                for (int e = 0; e < 3; ++e) {
+                    const float* a = tri[e];
+                    const float* b = tri[(e + 1) % 3];
+                    const float ux = b[0] - a[0], uy = b[1] - a[1], len = sqrtf(ux * ux + uy * uy);
+                    inTri = std::min(inTri, turn * (ux * (Y - a[1]) - uy * (X - a[0])) / len);
+                }
+                m = std::max(m, std::clamp(0.5f + inTri * n, 0.0f, 1.0f));
+                if (on && d > -0.035f) m = std::max(m, inSq);   // the rim, lit
+                const float am = std::min(m * ca, inSq);
+                const float A = am + bgA * (1.0f - am);
+                const float R = cr * am + 22.0f * bgA * (1.0f - am), G = cg * am + 18.0f * bgA * (1.0f - am), B = cb * am + 14.0f * bgA * (1.0f - am);
+                px[(size_t)y * W + (size_t)k * n + x] = (uint32_t)R | (uint32_t)G << 8 | (uint32_t)B << 16 | (uint32_t)(255.0f * A) << 24;
+            }
     }
-    GdiFlush();
-    const uint8_t* b = (const uint8_t*)bits;
-    out.resize((size_t)W * H);
-    for (size_t i = 0; i < out.size(); ++i) {
-        const uint32_t B = b[4 * i], G = b[4 * i + 1], R = b[4 * i + 2], A = (R | G | B) ? 255u : 0u;
-        out[i] = R | G << 8 | B << 16 | A << 24;
-    }
-    SelectObject(dc, oldFont);
-    DeleteObject(caption);
-    DeleteObject(value);
-    SelectObject(dc, old);
-    DeleteObject(dib);
-    DeleteDC(dc);
-    return out;
+    return px;
 }
 
 // [hud] map_rotate flipped by the button: written on a thread of its own (shared/ini_txn), as the menu zoom's distance.
@@ -5312,7 +5308,7 @@ uint32_t HangBigMap(const XrCompositionLayerBaseHeader** layers, uint32_t nl, ui
     bool onHand = false;
     if (maplaser::BigOnHand(g_cfg.mapBigOnHand, g_cfg.mapTwoSizes, g_bigFront, g_cfg.mapHandFull) && g_viewsOk) {
         // [hud] map_big_on_hand: held over the left controller like the inventory ([openxr] hand_inventory's place, hand_inventory_width_m wide),
-        // turned to the eyes; the Rotate button over its top edge. The controller not located: in front this frame. [hud] map_two_sizes: never.
+        // turned to the eyes; the Rotate icon in its top left corner. The controller not located: in front this frame. [hud] map_two_sizes: never.
         XrSpaceLocation grip{XR_TYPE_SPACE_LOCATION};
         const XrSpaceLocationFlags need = XR_SPACE_LOCATION_POSITION_VALID_BIT | XR_SPACE_LOCATION_ORIENTATION_VALID_BIT;
         if (g_gripSpace[0] && XR_SUCCEEDED(xrLocateSpace(g_gripSpace[0], g_space, g_fs.predictedDisplayTime, &grip)) && (grip.locationFlags & need) == need) {
@@ -5326,8 +5322,6 @@ uint32_t HangBigMap(const XrCompositionLayerBaseHeader** layers, uint32_t nl, ui
                 q = {hq[0], hq[1], hq[2], hq[3]};
                 pl.at = {hand.center.x, hand.center.y, hand.center.z};
                 pl.w = hand.w; pl.h = hand.h;
-                pl.bw = 0.5f * hand.w; pl.bh = 0.25f * pl.bw;
-                pl.button = maplaser::ButtonAbove(pl.at, {hand.up.x, hand.up.y, hand.up.z}, pl.h, pl.bh);
                 onHand = true;
             }
         }
@@ -5352,28 +5346,26 @@ uint32_t HangBigMap(const XrCompositionLayerBaseHeader** layers, uint32_t nl, ui
     quad(g_bigLayer[0], o.sc, turned ? XrRect2Di{{0, 0}, {(int32_t)side, (int32_t)side}} : XrRect2Di{{0, 0}, {(int32_t)src.w, (int32_t)rows}}, pl.at, pl.w, pl.h);
     layers[nl++] = (const XrCompositionLayerBaseHeader*)&g_bigLayer[0];
     keep(g_bigQuad, pl.at, pl.w, pl.h);
-    if (allyportraits::UnderMapWanted())   // [hud] allies_place=1 / skill_under_map: under the big map - in front under its Rotate button too (maplaser::PlaceAt: 4 cm under it), on the hand the button is over it
-        g_allyAnchor = AllyAnchor{true, true, g_bigLayer[0], pl.w, onHand ? 0.5f * pl.h : 0.5f * pl.h + 0.04f + pl.bh};
-    if (g_cfg.mapCompass && headingKnown) {   // [hud] map_compass over the big map too, at most half a metre wide; on the hand the Rotate button over it
+    if (allyportraits::UnderMapWanted())   // [hud] allies_place=1 / skill_under_map: under the big map, from its bottom edge (in front and on the hand)
+        g_allyAnchor = AllyAnchor{true, true, g_bigLayer[0], pl.w, 0.5f * pl.h};
+    if (g_cfg.mapCompass && headingKnown) {   // [hud] map_compass over the big map too, at most half a metre wide
         XrCompositionLayerQuad cq = g_bigLayer[0];
         cq.size.width = std::min(pl.w, 0.5f);
-        const uint32_t before = nl;
         nl = HangCompass(layers, nl, max, cq, bearing, false);
-        if (nl > before && onHand) {
-            const float ch = cq.size.width * (float)mapturn::kStripH / (float)mapturn::kWindow;
-            const XrVector3f up = Rot(q, {0.0f, 1.0f, 0.0f});
-            pl.button = {pl.button.x + up.x * 1.3f * ch, pl.button.y + up.y * 1.3f * ch, pl.button.z + up.z * 1.3f * ch};
-        }
     }
-    if (!g_rotButton.state && !g_rotButtonFailed) {
-        const std::vector<uint32_t> px = PaintRotateButton();
-        if (!px.empty()) StickerPut(g_rotButton, kRotBtnW, 2 * kRotBtnH, px.data(), "the big map's button");
-        if (px.empty() || g_rotButton.state < 0) { g_rotButtonFailed = true; Log("vrcam: openxr - the big map's button: its image could not be made - no button this session"); }
+    if (!g_rotIcon.state && !g_rotIconFailed) {
+        const std::vector<uint32_t> px = PaintRotateIcon();
+        StickerPut(g_rotIcon, 2 * kRotIcon, kRotIcon, px.data(), "the big map's Rotate icon");
+        if (g_rotIcon.state < 0) { g_rotIconFailed = true; Log("vrcam: openxr - the big map's Rotate icon: no room for its image - no icon this session"); }
     }
-    if (StickerShown(g_rotButton) && nl < max) {
-        quad(g_bigLayer[1], g_stickers.sc, StickerRect(g_rotButton, 0, g_cfg.mapRotate ? kRotBtnH : 0, kRotBtnW, kRotBtnH), pl.button, pl.bw, pl.bh);
+    if (StickerShown(g_rotIcon) && nl < max) {   // the Rotate button: a small icon in the top left corner (maplaser::IconCorner), 2 mm nearer
+        const XrVector3f rx = Rot(q, {1.0f, 0.0f, 0.0f}), ry = Rot(q, {0.0f, 1.0f, 0.0f}), rz = Rot(q, {0.0f, 0.0f, 1.0f});
+        const float side = maplaser::IconSide(pl.w);
+        const maplaser::V3 at = maplaser::Add(maplaser::IconCorner(pl.at, {rx.x, rx.y, rx.z}, {ry.x, ry.y, ry.z}, pl.w, pl.h, side),
+                                              maplaser::Mul({rz.x, rz.y, rz.z}, 0.002f));
+        quad(g_bigLayer[1], g_stickers.sc, StickerRect(g_rotIcon, g_cfg.mapRotate ? kRotIcon : 0, 0, kRotIcon, kRotIcon), at, side, side);
         layers[nl++] = (const XrCompositionLayerBaseHeader*)&g_bigLayer[1];
-        keep(g_bigButton, pl.button, pl.bw, pl.bh);
+        keep(g_bigButton, at, side, side);
     }
     g_bigFrontBtn = maplaser::Quad{};
     if (maplaser::FrontButton(g_cfg.mapBigOnHand, g_cfg.mapTwoSizes, g_cfg.mapHandFull) && nl < max) {   // the inventory's own button beside its top right corner: to the front, or back on the hand
@@ -5387,8 +5379,8 @@ uint32_t HangBigMap(const XrCompositionLayerBaseHeader** layers, uint32_t nl, ui
     if (told != ((int)onHand | (int)turned << 1)) {
         told = (int)onHand | (int)turned << 1;
         LogF("vrcam: openxr - the big map %s: the game's whole-screen map, %ux%u of the interface's %ux%u (above the toolbar's strip), %.2f m wide, %s, its "
-             "Rotate button %s", onHand ? "on the left hand" : "in front", src.w, rows, src.w, src.h, pl.w,
-             turned ? "from above about the hero (canvas middle)" : "as the game draws it", onHand ? "over it" : "under it");
+             "Rotate icon in its top left corner", onHand ? "on the left hand" : "in front", src.w, rows, src.w, src.h, pl.w,
+             turned ? "from above about the hero (canvas middle)" : "as the game draws it");
     }
     return nl;
 }

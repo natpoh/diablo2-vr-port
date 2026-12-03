@@ -430,9 +430,9 @@ static void TestDefs() {
     }
     {   // Map (Serg 2026-11-18): the HUD tab's second page - the map's mode on top (shared/map_mode.h), the big map's keep under it; F4 only;
         // the bottom bar's Map / HUD; a step of the mode writes its keys into the draft, all of them live (written by themselves)
-        CHECK(RowsOn(kPageMap) == 2 && KeyAt(kPageMap, 0) == kKeyMapMode && KeyAt(kPageMap, 1) == kKeyMapBigKeep && TabOf(kPageMap) == TabOf(kPageHud) &&
+        CHECK(RowsOn(kPageMap) == 3 && KeyAt(kPageMap, 0) == kKeyMapMode && KeyAt(kPageMap, 1) == kKeyMapBigKeep && KeyAt(kPageMap, 2) == IndexOf(L"hud", L"map_rotate") && TabOf(kPageMap) == TabOf(kPageHud) &&
                   !StartsTab(kPageMap) && LeadOf(kPageMap) == kPageHud && IsDerived(kKeyMapMode),
-              "Map: the mode and the keep under the HUD tab");
+              "Map: the mode, the keep and the map turning (2026-12-03) under the HUD tab");
         CHECK(!PageShown(kPageMap, 1) && !PageShown(kPageMap, 2) && !PageShown(kPageMap, 3) && PageShown(kPageMap, 4) && PageShown(kPageMap, 0), "F4 only (and Settings' own)");
         float u = (kPreviewBtn.x + 0.5f * kPreviewBtn.w) / kW, v = (kPreviewBtn.y + 0.5f * kPreviewBtn.h) / kH;
         CHECK((HitTest(kPageHud, u, v, 4) == Hit{Kind::Tab, kPageMap, 0}) && (HitTest(kPageMap, u, v, 4) == Hit{Kind::Tab, kPageHud, 0}), "HUD's Map button, Map's HUD button");
@@ -2788,8 +2788,8 @@ static void TestBelt() {
     CHECK(kDefs[kKeyBeltOn].page == kNoPage && !kDefs[kKeyBeltOn].live && IsToggle(kDefs[kKeyBeltOn]), "belt_models: the Belt page's note, not live");
     int live = 0;
     for (int i = 0; i < kCount; ++i) live += kDefs[i].live ? 1 : 0;
-    CHECK(live == 88 && kLiveMask != 0 && (kLiveMask & Bit(KeyOf(L"brightness"))) == 0 && (kLiveMask & Bit(kKeySmooth)) == 0,
-          "the live keys: the World pages' 22, the belt's, the Melee tab's (the skill arming's two, quick blow and the faster attack, Direct hit's three, the swing timer and its reasons), the Body page's standing / seated and its Arm span's three (use, version, arm_span_m) and the HUD page's three of our names and its medallions' look, the F1 page's five, the F2 page's three, the F3 page's two, the Left page's Left-handed, the Map page's keep and the map mode's seven keys and the Walk page's six (its source since 2026-11-22) and the F5 page's seven - not the others");
+    CHECK(live == 89 && kLiveMask != 0 && (kLiveMask & Bit(KeyOf(L"brightness"))) == 0 && (kLiveMask & Bit(kKeySmooth)) == 0,
+          "the live keys: the World pages' 22, the belt's, the Melee tab's (the skill arming's two, quick blow and the faster attack, Direct hit's three, the swing timer and its reasons), the Body page's standing / seated and its Arm span's three (use, version, arm_span_m) and the HUD page's three of our names and its medallions' look, the F1 page's five, the F2 page's three, the F3 page's two, the Left page's Left-handed, the Map page's keep and map turning and the map mode's seven keys and the Walk page's six (its source since 2026-11-22) and the F5 page's seven - not the others");
     CHECK(kCount <= 256 && kCount > 128, "the masks are 256 bits, and the table is past 128 keys (the Quality preset's)");
     {   // the 256-bit mask: a key past 64, 128 or 192 has its own bit, sets and tests as the first ones do
         const Mask a = Bit(3), b = Bit(70), c = Bit(140), d = Bit(200), ab = a | b, all4 = a | b | c | d;

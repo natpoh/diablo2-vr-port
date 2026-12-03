@@ -480,13 +480,13 @@ sky.game_sky_radius_m.tip = À quelle distance autour de vous le dôme de ciel d
 fog.enabled.label = Brouillard de distance
 fog.enabled.tip = Un brouillard de distance. Qui le dessine : « Brouillard dessiné par » de l'onglet Ciel (notre effet, ou le jeu lui-même). Avec le ciel activé, il se fond dans le ciel.
 fog.game_fog_start.label = Début du brouillard
-fog.game_fog_start.tip = Où le brouillard commence. Unités du monde (le héros mesure ~7,5).
+fog.game_fog_start.tip = Où le brouillard commence. Unités du monde (le héros mesure ~7,5). En VR F3, « Distance d'affichage F3 » (onglet Caméra) règle le brouillard à la place, sauf si elle vaut 0.
 fog.game_fog_end.label = Brouillard total
-fog.game_fog_end.tip = Où le brouillard est total. Unités du monde (le héros mesure ~7,5). Un brouillard proche cache ce qu'une courte distance de rendu laisse de côté. Avec le brouillard du jeu, en dessous de Début du brouillard les deux sont pris à l'envers (le brouillard de notre effet : total juste après Début du brouillard).
+fog.game_fog_end.tip = Où le brouillard est total. Unités du monde (le héros mesure ~7,5). Un brouillard proche cache ce qu'une courte distance d'affichage laisse de côté. Avec le brouillard du jeu, en dessous de Début du brouillard les deux valeurs sont prises à l'envers (le brouillard de notre effet : total juste après Début du brouillard). En VR F3, « Distance d'affichage F3 » (onglet Caméra) règle le brouillard à la place, sauf si elle vaut 0.
 fog.game_fog_caves_start.label = Début du brouillard dans les grottes
-fog.game_fog_caves_start.tip = Où le brouillard commence dans les grottes, donjons et cryptes. Unités du monde (le héros mesure ~7,5).
+fog.game_fog_caves_start.tip = Où le brouillard commence dans les grottes, donjons et cryptes. Unités du monde (le héros mesure ~7,5). En VR F3, « Distance d'affichage F3 » (onglet Caméra) règle le brouillard à la place, sauf si elle vaut 0.
 fog.game_fog_caves_end.label = Brouillard total dans les grottes
-fog.game_fog_caves_end.tip = Où le brouillard est total dans les grottes, donjons et cryptes. Unités du monde (le héros mesure ~7,5).
+fog.game_fog_caves_end.tip = Où le brouillard est total dans les grottes, donjons et cryptes. Unités du monde (le héros mesure ~7,5). En VR F3, « Distance d'affichage F3 » (onglet Caméra) règle le brouillard à la place, sauf si elle vaut 0.
 sky.game_dome_caves.label = Un dôme noir autour de vous dans les grottes
 sky.game_dome_caves.tip = Sous terre, le jeu dessine un dôme noir autour de votre tête au rayon de visibilité des modèles : pas de vide au-delà du bord d'un plafond, le brouillard du jeu se fond dans des murs noirs - aucune lueur derrière les feux. Les fichiers propres du dôme de ciel (faits par ce programme à son démarrage). VR F4. En direct.
 sky.arcane_no_cave_dome.label = Pas de dôme noir dans le Sanctuaire des Arcanes
@@ -511,7 +511,7 @@ camera.flat_shift_x.tip = Mode plat, troisième et première personne : toute l'
 camera.flat_shift_y.label = Déplacer l'image vers le bas, % (F2, F3)
 camera.flat_shift_y.tip = Mode plat, troisième et première personne : toute l'image est décalée vers le bas de cette part de sa hauteur (moins = vers le haut). Le journal indique où le héros se tient dans l'image ("flat picture") et les valeurs qui mettraient ses pieds au milieu. 0 = comme avant. En direct.
 camera.smooth_follow.label = Caméra douce sur les bosses et les marches
-camera.smooth_follow.tip = Quand le héros sursaute sur une bosse, une marche ou un escalier, ou que le jeu le pousse de côté, la caméra glisse vers lui en haut, en bas ou de côté au lieu de sauter, sa hauteur suit en douceur le sol inégal et sa course dessus est régularisée - en VR F4 et F5 (première personne), VR F2 (de dos) et sur le moniteur en F3 (de l'intérieur) et F2 (de dos). De l'intérieur, votre corps glisse avec la caméra - entièrement sur le sol, et en haut et en bas seulement au-dessus de la taille (les jambes restent au sol). Votre tête bouge toujours la vue tout de suite ; la marche et la course sont suivies exactement ; une téléportation, un point de passage, un portail de ville et un recentrage sautent toujours tout de suite. La vue propre du jeu d'en haut (F1) et VR F3 (le jeu sur votre sol) ne changent pas. Effet immédiat.
+camera.smooth_follow.tip = Quand le héros est secoué par une bosse, une marche ou un escalier, ou que le jeu le pousse de côté, la caméra glisse vers le haut, le bas ou le côté jusqu'à lui au lieu de sauter ; sa hauteur suit doucement le sol irrégulier ; votre marche avant et arrière n'est jamais lissée - en VR F4 et F5 (première personne), VR F2 (derrière), et sur l'écran en F3 (dedans) et F2 (derrière). De l'intérieur, votre corps glisse avec la caméra - en entier sur le sol, seulement de la taille vers le haut en montée et en descente (les jambes restent au sol). Votre tête déplace toujours la vue aussitôt ; la marche et la course sont suivies exactement ; une téléportation, un point de passage, un portail de ville et un recentrage sautent toujours aussitôt. La vue du jeu depuis le dessus (F1) et VR F3 (le jeu sur votre sol) ne changent pas. Immédiat.
 camera.smooth_follow_ms.label = Caméra douce : durée du glissement, ms
 camera.smooth_follow_ms.tip = Le temps que met la caméra à rattraper le héros après un sursaut. Plus long = plus doux, mais le monde reste en retard sur le héros plus longtemps.
 camera.entry_facing.label = Regarder vers l'intérieur de la zone à l'arrivée (F4)
@@ -1050,17 +1050,57 @@ input.flat_potion_bottle.tip = Une bouteille de verre de la couleur de la potion
 group.loot_beams = Colonnes de lumière sur le butin
 group.loot_beams.help = Une colonne de lumière au-dessus des objets au sol, de la couleur du nom de l'objet, pour retrouver le butin tombé pendant un combat.
 hud.loot_beams.label = Colonnes de lumière : une colonne de lumière au-dessus du butin (nouveau)
-hud.loot_beams.tip = NOUVEAU. Une colonne de lumière se dresse au-dessus des objets posés au sol près de vous, de la couleur dans laquelle le jeu écrit le nom de l'objet - unique or, ensemble vert, rare jaune, magique bleu, fabriqué et runes orange, éthéré et à châsses gris, blanc - avec une douce lueur au sol autour. Les murs, les monstres et les collines devant la cachent. Elle apparaît en fondu quand l'objet tombe et disparaît quand il est ramassé. Jusqu'à 16 à la fois, à moins de 40 cases du héros : les plus précieux d'abord, puis les plus proches. D'après les objets de votre propre partie, donc dans une partie TCP/IP chaque joueur ayant le mod les voit, l'hôte comme ceux qui ont rejoint. Masquées quand un menu est ouvert et en VR F1 (vue de dessus). Seulement dessinées : rien ne change dans le jeu. L'écran a besoin de D2R_DepthFog.fx activé dans ReShade. Décoché : pas de colonnes. Immédiat.
+hud.loot_beams.tip = NOUVEAU. Une colonne de lumière se dresse au-dessus des objets posés au sol près de vous, de la couleur dans laquelle le jeu écrit le nom de l'objet - unique or, ensemble vert, rare jaune, magique bleu, fabriqué et runes orange, éthéré et à châsses gris, blanc - avec une douce lueur au sol autour. Les murs, les monstres et les collines devant la cachent. Elle apparaît en fondu quand l'objet tombe et disparaît quand il est ramassé. Jusqu'à 16 à la fois, à moins de 40 cases du héros : les plus précieux d'abord, puis les plus proches. D'après les objets de votre propre partie, donc dans une partie TCP/IP chaque joueur ayant le mod les voit, l'hôte comme ceux qui ont rejoint. Masquées quand un menu est ouvert et en VR F1 (vue de dessus). Seulement dessinées : rien ne change dans le jeu. Le mod les dessine lui-même, dans le casque et sur l'écran - sans ReShade. Décoché : pas de colonnes. Immédiat.
 hud.loot_beams_show.label = Colonnes de lumière : afficher
 hud.loot_beams_show.tip = Toujours : les colonnes restent tant que les objets sont au sol. Pendant que les noms des objets s'affichent : seulement quand le jeu affiche les noms des objets au sol - Alt, ou le bouton de manette associé à "Afficher les objets" (avec l'option du jeu en bascule, jusqu'à un nouvel appui). Immédiat.
 hud.loot_beams_show.choice0 = Toujours
 hud.loot_beams_show.choice1 = Pendant que les noms des objets s'affichent (Alt)
 hud.loot_beams_which.label = Colonnes de lumière : quels objets
-hud.loot_beams_which.tip = Seulement les précieux : tout objet coloré n'est pas précieux, et tout objet précieux n'est pas coloré. Une colonne pour : unique, ensemble, rare, fabriqué ; chaque rune (à partir de la rune ci-dessous) ; tout objet à châsses, quelle que soit sa couleur ; les objets éthérés ; les armes et armures blanches exceptionnelles et élites (base d'un mot runique, ou les châsses de Larzuk à l'acte 5) ; charmes et joyaux ; les gemmes parfaites ; clés, essences, le jeton, les organes et l'Étendard des héros ; les objets de quête. Pas de colonne pour un simple objet magique ou un objet blanc normal. Tous : chaque objet, les précieux toujours d'abord. Jamais de colonne pour l'or, les potions, les parchemins, les tomes, les flèches et les carreaux. Immédiat.
+hud.loot_beams_which.tip = Seulement les précieux : tout objet coloré n'est pas précieux, et tout objet précieux n'est pas coloré. Une colonne pour : unique, ensemble, rare, fabriqué ; chaque rune (à partir de la rune ci-dessous) ; tout objet à châsses, quelle que soit sa couleur ; les objets éthérés ; les armes et armures blanches exceptionnelles et élites (base d'un mot runique, ou les châsses de Larzuk à l'acte 5) ; charmes et joyaux ; les gemmes parfaites ; clés, essences, le jeton, les organes et l'Étendard des héros ; les objets de quête. Pas de colonne pour un simple objet magique ou un objet blanc normal. Tous : chaque objet, les précieux toujours d'abord. Jamais de colonne pour l'or, les potions, les parchemins, les tomes, les flèches et les carreaux. Avec « Choisir par type d'objet » coché, les cases ci-dessous décident à la place. Immédiat.
 hud.loot_beams_which.choice0 = Seulement les précieux
 hud.loot_beams_which.choice1 = Tous
 hud.loot_beams_rune_min.label = Colonnes de lumière : rune précieuse la plus basse (1 El .. 33 Zod)
-hud.loot_beams_rune_min.tip = Les runes à partir de celle-ci comptent comme précieuses. 1 (El) : chaque rune. 20 (Lem), 26 (Vex) et ainsi de suite : les runes inférieures n'ont une colonne qu'avec Tous. Immédiat.
+hud.loot_beams_rune_min.tip = Les runes à partir de celle-ci comptent comme précieuses. 1 (El) : chaque rune. 20 (Lem), 26 (Vex) et ainsi de suite : les runes inférieures n'ont une colonne qu'avec Tous. Avec « Choisir par type d'objet » : la case Runes prend les runes à partir de celle-ci, les inférieures n'en ont pas. Immédiat.
+hud.loot_beams_by_type.label = Colonnes de lumière : choisir par type d'objet (nouveau)
+hud.loot_beams_by_type.tip = NOUVEAU. Une case par type d'objet ci-dessous décide quels objets ont une colonne, à la place de « Quels objets ». Un objet en a une quand l'une de ses cases est cochée : un charme unique par Uniques ou par Charmes, une armure blanche à châsses par « Tout objet à châsses » ou par sa base. Les types d'objets sont ceux du jeu lui-même (les nouveaux objets d'un mod de données rejoignent la case de leur type). Quand plus de 16 sont proches, les plus précieux passent toujours d'abord. Décoché : « Quels objets » comme avant. Immédiat.
+hud.loot_beams_unique.label = Colonnes de lumière : objets uniques
+hud.loot_beams_unique.tip = Objets uniques (nom doré). Immédiat.
+hud.loot_beams_set.label = Colonnes de lumière : objets d'ensemble
+hud.loot_beams_set.tip = Objets d'ensemble (nom vert). Immédiat.
+hud.loot_beams_rare.label = Colonnes de lumière : objets rares
+hud.loot_beams_rare.tip = Objets rares (nom jaune). Immédiat.
+hud.loot_beams_crafted.label = Colonnes de lumière : objets fabriqués
+hud.loot_beams_crafted.tip = Objets fabriqués et trempés (nom orange). Immédiat.
+hud.loot_beams_magic.label = Colonnes de lumière : objets magiques
+hud.loot_beams_magic.tip = Objets magiques (nom bleu) : aussi les bagues, amulettes, charmes et joyaux au nom bleu. Immédiat.
+hud.loot_beams_runes.label = Colonnes de lumière : runes
+hud.loot_beams_runes.tip = Runes, à partir de la rune la plus basse réglée ci-dessus (le type rune du jeu, donc aussi les nouvelles runes d'un mod de données). Immédiat.
+hud.loot_beams_gems.label = Colonnes de lumière : gemmes
+hud.loot_beams_gems.tip = Chaque gemme et crâne, d'ébréchée à parfaite (le type gemme du jeu). Immédiat.
+hud.loot_beams_charms.label = Colonnes de lumière : charmes
+hud.loot_beams_charms.tip = Petits, grands et énormes charmes, quelle que soit leur couleur (le type charme du jeu). Immédiat.
+hud.loot_beams_jewels.label = Colonnes de lumière : joyaux
+hud.loot_beams_jewels.tip = Joyaux, quelle que soit leur couleur (le type joyau du jeu). Immédiat.
+hud.loot_beams_quest.label = Colonnes de lumière : objets de quête
+hud.loot_beams_quest.tip = Les objets de quête : le Cube Horadrim, le bâton et ses parties, les parties de Khalim, les parchemins et livres, et ce que le jeu marque d'autre comme objet de quête. Immédiat.
+hud.loot_beams_gold.label = Colonnes de lumière : or
+hud.loot_beams_gold.tip = L'or au sol. Immédiat.
+hud.loot_beams_potions.label = Colonnes de lumière : potions
+hud.loot_beams_potions.tip = Potions : soin, mana, régénération, endurance, antidote, dégel, et les potions à lancer. Immédiat.
+hud.loot_beams_scrolls.label = Colonnes de lumière : parchemins, tomes, clés, flèches
+hud.loot_beams_scrolls.tip = Parchemins et tomes, la clé simple, flèches et carreaux. Immédiat.
+hud.loot_beams_socketed.label = Colonnes de lumière : tout objet à châsses
+hud.loot_beams_socketed.tip = Tout objet à châsses, quelle que soit sa couleur. Immédiat.
+hud.loot_beams_ethereal.label = Colonnes de lumière : objets éthérés
+hud.loot_beams_ethereal.tip = Objets éthérés, quelle que soit leur couleur. Immédiat.
+hud.loot_beams_bases_elite.label = Colonnes de lumière : bases blanches exceptionnelles et élites
+hud.loot_beams_bases_elite.tip = Armes et armures blanches (normales ou supérieures) exceptionnelles et élites : la base d'un mot runique, ou les châsses de Larzuk à l'acte 5. Immédiat.
+hud.loot_beams_bases_normal.label = Colonnes de lumière : bases blanches normales
+hud.loot_beams_bases_normal.tip = Armes et armures blanches (normales ou supérieures) du niveau normal. Immédiat.
+hud.loot_beams_low.label = Colonnes de lumière : objets de mauvaise qualité
+hud.loot_beams_low.tip = Objets de mauvaise qualité : brut, fissuré, endommagé, de mauvaise qualité. Immédiat.
+hud.loot_beams_other.label = Colonnes de lumière : autres objets
+hud.loot_beams_other.tip = Tout ce qui n'est dans aucune des cases ci-dessus, n'est ni arme ni armure et n'a pas de nom coloré - essences, jetons, organes et autres, tels que le jeu les classe. Immédiat.
 hud.loot_beams_brightness.label = Colonnes de lumière : luminosité, %
 hud.loot_beams_brightness.tip = Luminosité des colonnes et de leur lueur au sol. Immédiat.
 
@@ -1452,6 +1492,14 @@ hud_third.monster_depth.label = Plaque de monstre : à son monstre, %
 hud_third.monster_depth.tip = Le nom et la barre de vie que le jeu accroche au-dessus du monstre ciblé, en troisième personne (F2) : en stéréo le jeu les dessine au même endroit dans les deux yeux, donc ils flottent à la profondeur de l'écran et paraissent doublés quand vous regardez le monstre. Ici ils sont déplacés à la profondeur propre de leur monstre, d'après le point au-dessus de la tête du monstre : 100 = exactement là, 0 = là où le jeu les laisse. Notre propre plaque (Nom au-dessus d'un monstre : le nôtre, dans toutes les vues) s'y place d'elle-même ; ceci est pour celle du jeu. Immédiat.
 hud.npc_dialog_keep_view.label = Parler à un PNJ garde la vue (test)
 hud.npc_dialog_keep_view.tip = Dans le casque (OpenXR natif), parler à un PNJ ouvrait sa petite boîte Parler / Commercer / Annuler comme un menu, et en F1, F2 et F3 un menu place l'image à plat du jeu loin devant : la vue s'envolait. Activé : tant que cette boîte (ou son parchemin de dialogue) est le seul menu ouvert, la vue reste comme elle était, la boîte dessinée dans l'image du jeu comme la barre d'outils ; choisissez Parler / Commercer avec la manette. Commerce, le coffre et tout autre écran vont toujours à l'image à plat. F1, F2, F3 ; F4 garde sa propre voie (Menus en panneau). Immédiat. Désactivé : l'image à plat, comme avant.
+hud.npc_dialog_box_middle.label = Boîte de dialogue du PNJ au milieu de la vue (test)
+hud.npc_dialog_box_middle.tip = Avec la vue gardée pour parler à un PNJ, le jeu met la boîte Parler / Commercer / Annuler là où le PNJ serait dans le jeu à plat - haut dans la vue, au-dessus du ciel en F3. Activé : la boîte va là où les deux curseurs ci-dessous la mettent (le milieu de la vue au début) ; le jeu la dessine là et y reçoit ses clics, donc la souris, le laser et la manette fonctionnent dessus. F1, F2, F3. Immédiat. Désactivé : là où le jeu la met, comme avant.
+hud.npc_dialog_box_x.label = Boîte de dialogue du PNJ : gauche / droite, %
+hud.npc_dialog_box_x.tip = Où se trouve le milieu de la boîte, en pourcentage de la largeur de la vue : 50 = le milieu, moins = plus à gauche, plus = plus à droite. La boîte reste toujours à l'écran. Immédiat.
+hud.npc_dialog_box_y.label = Boîte de dialogue du PNJ : haut / bas, %
+hud.npc_dialog_box_y.tip = Où se trouve le milieu de la boîte, en pourcentage de la hauteur de la vue depuis le haut : 50 = le milieu, moins = plus haut, plus = plus bas. La boîte reste toujours à l'écran. Immédiat.
+hud.npc_dialog_box_depth.label = Boîte de dialogue du PNJ plus près / plus loin
+hud.npc_dialog_box_depth.tip = À quelle distance la boîte paraît être, en stéréo : - l'éloigne, + la rapproche ; 0 = comme avant. Seule la boîte bouge : la barre d'outils, la carte et le reste restent où ils sont. Les clics y fonctionnent toujours comme avant. F1, F2, F3. Immédiat.
 
 # ===== Tab: UI: F3 floor =====
 tab.ui_f3_floor = Interface : F3 sol
@@ -1969,7 +2017,7 @@ hud.map_rotate.tip = La carte dans votre main, VR F4 : tournée pour que la dire
 hud.map_compass.label = Boussole au-dessus de la carte dans la main
 hud.map_compass.tip = La carte dans votre main, VR F4 : une bande de boussole au-dessus indique dans quelle direction vous regardez - N est le haut de la carte du jeu, comme sur la carte elle-même. Décoché : pas de boussole. En direct.
 hud.map_click_big.label = Carte dans la main : un clic laser l'agrandit
-hud.map_click_big.tip = La carte dans votre main, VR F4 : pointez la manette droite vers elle et son point laser apparaît ; pressez la gâchette et la grande carte du jeu lui-même (sa carte automatique plein écran) apparaît en grand devant vous, avec un bouton Tourner la carte en dessous (fait tourner la carte dans la main avec vous, ou non ; enregistré). Un autre clic - sur la grande carte ou en pointant ailleurs - remet la carte dans votre main. Tant que le laser pointe sur la carte, la gâchette appartient au laser, ce n'est pas une attaque. Décoché : pas de laser sur la carte. En direct.
+hud.map_click_big.tip = La carte dans votre main, VR F4 : pointez la manette droite vers elle et son point laser apparaît ; pressez la gâchette et la grande carte du jeu lui-même (sa carte automatique plein écran) apparaît en grand devant vous, avec une petite icône Tourner dans son coin supérieur gauche (fait tourner la carte avec vous, ou non ; enregistré). Un autre clic - sur la grande carte ou en pointant ailleurs - remet la carte dans votre main. Tant que le laser pointe sur la carte, la gâchette appartient au laser, ce n'est pas une attaque. Décoché : pas de laser sur la carte. Immédiat.
 hud.map_stick_zoom.label = Zoom de la carte : laser dessus + stick droit haut / bas
 hud.map_stick_zoom.tip = VR F4 : avec le laser de la manette droite sur la carte - la carte dans votre main ou la grande carte - poussez le stick droit vers le haut pour zoomer et vers le bas pour dézoomer. Pendant le zoom, le stick ne fait rien d'autre (pas de rotation) jusqu'à ce que vous le laissiez revenir au centre ; une poussée commencée ailleurs reste au jeu. La carte dans la main est agrandie (le jeu ne dessine rien au-delà de sa carte en coin) ; la grande carte, c'est le jeu lui-même qui la dessine plus proche ou plus large. Pas gardé : chaque grande carte s'ouvre au zoom propre du jeu. Décoché : le stick comme avant. En direct.
 hud.map_two_sizes.label = Carte : deux tailles seulement (petite en main, grande devant)
@@ -2611,6 +2659,7 @@ sky.dome_fog_baked_top_deg.tip = Jusqu'à quelle hauteur au-dessus de l'horizon 
 
 # --- Old fog (our effect) ---
 group.old_fog_our_effect.help = Le brouillard de distance de notre propre effet, tel qu'il était (figé) - seulement avec « Brouillard dessiné par : Ancien brouillard », grisé sinon. Ses propres curseurs.
+fog.start.tip = Là où le brouillard commence. Unités du monde (le héros mesure ~7,5).
 fog.end.tip = Où le brouillard est total. Unités du monde (le héros mesure ~7,5). Avec le brouillard du jeu, en dessous de Début du brouillard les deux sont pris à l'envers (le brouillard de notre effet : total juste après Début du brouillard).
 fog.light.label = Brouillard léger (cartes graphiques faibles)
 fog.light.tip = Le brouillard de notre effet par le court chemin : la profondeur lue une fois par pixel, le brouillard d'après elle, le ciel toujours dessiné dans le vide - sans flou de profondeur, sans brouillard sur les lueurs et étincelles devant le ciel, sans plafond des grottes. Une fraction du coût du brouillard complet sur la carte graphique (la ligne de 10 s du journal le dit). Désactivé : le brouillard complet, comme avant.
@@ -2625,6 +2674,8 @@ fog.spare_effects.tip = Le feu, les sorts, la fumée et les lueurs ne sont embru
 render.fog_in_frame.label = Brouillard dessiné dans l'image du jeu (test)
 render.fog_in_frame.tip = Le brouillard est dessiné dans l'image propre du jeu avant son feu, ses sorts et sa fumée, et le jeu les pose par-dessus la scène embrumée : une torche, un Trait de feu ou un Brasier devant un mur lointain n'est pas embrumé comme le mur. Le ciel et le noir au-delà du monde gardent le brouillard comme avant. Avec la couleur de brouillard propre à un acte (Monde > Ciel) ; RV F4 seulement. S'applique au prochain démarrage du jeu ; désactivé = le brouillard comme avant. Prioritaire sur « Le brouillard épargne feu, sorts et fumée (test) » quand les deux sont activés.
 fog.caves.tip = Désactivé : pas de brouillard sous terre (toute zone qui n'est pas en extérieur) - ni celui de notre effet ni le brouillard propre au jeu, et rien n'est posé avant la fumée et le feu là-bas ; le plein air le garde. Le Sanctuaire des Arcanes a son propre interrupteur (Ciel > Sanctuaire des Arcanes : le brouillard se fond dans son ciel) : activé, il garde son brouillard avec l'un ou l'autre brouillard. Immédiat.
+fog.caves_start.tip = Là où le brouillard commence dans les grottes, donjons et cryptes. Unités du monde (le héros mesure ~7,5).
+fog.caves_end.tip = Là où le brouillard est total dans les grottes, donjons et cryptes. Unités du monde (le héros mesure ~7,5).
 group.fog_colour_of_each_act = Couleur du brouillard de chaque acte
 fog.color_act1.label = Couleur du brouillard : acte 1 (nuit, orage)
 fog.color_act1.tip = La couleur de brouillard de cet acte, grottes comprises ; la partie basse du ciel s'y enfonce. Vide (x) = la couleur d'horizon du ciel, ou sombre sans ciel.
@@ -5055,6 +5106,8 @@ vr.hset.@mapmode.mode.label = Mode de carte
 vr.hset.@mapmode.mode.detail = Orbe, plate, grande / entière sur la main gauche, dans la vue
 vr.hset.hud.map_big_keep.label = La grande carte reste pendant l'attaque
 vr.hset.hud.map_big_keep.detail = Les attaques la gardent ; pointez-la et cliquez pour la fermer
+vr.hset.hud.map_rotate.label = La carte tourne avec vous
+vr.hset.hud.map_rotate.detail = Votre regard est le haut ; désactivé = comme le jeu la dessine
 vr.hset.hud.map.label = Carte en coin hors de l'image
 vr.hset.hud.map.detail = 0 dans l'image, 1 dans la main
 vr.hset.hud.map_orb.label = Un orbe magique
@@ -6378,11 +6431,11 @@ vr.compass.s = S
 vr.compass.sw = SO
 vr.compass.w = O
 vr.compass.nw = NO
+
+# ===== Keys of this file that en.txt does not list (an English used under several keys, worded here for one of them) =====
 vr.map.rotate = TOURNER LA CARTE
 vr.map.on = Activée
 vr.map.off = Désactivée
-
-# ===== Keys of this file that en.txt does not list (an English used under several keys, worded here for one of them) =====
 hud.skill_under_map.choice1 = Toujours
 shield.heads_hang_cone_deg.label = Jusqu'où la tête peut se balancer depuis le poing, °
 shield.heads_hang_cone_deg.tip = Moins : tenue plus raide dans la main. Plus : pend plus librement. En direct.
@@ -6420,12 +6473,9 @@ fog.game_fog.label = Qui dessine le brouillard
 fog.game_fog.tip = Qui dessine le brouillard de distance. Le brouillard du jeu (nouveau) : la passe de brouillard propre au jeu avec nos valeurs (Début du brouillard / Brouillard total ci-dessous) - aucun temps d'image de notre part, dessiné que « Brouillard de distance » soit coché ou non (RV F4 ; le jeu plat aussi avec « Le jeu les dessine aussi en jeu plat » ; ses propres options dans l'onglet Monde). Notre effet (ancien) : le shader de brouillard pose le brouillard selon la profondeur. L'un ou l'autre va avec l'un ou l'autre ciel (« Ciel dessiné par »). Effet immédiat.
 fog.game_fog.choice1 = Le brouillard du jeu (nouveau)
 fog.start.label = Début du brouillard
-fog.start.tip = Là où le brouillard commence. Unités du monde (le héros mesure ~7,5).
 fog.end.label = Brouillard total
 fog.caves_start.label = Début du brouillard en grotte
-fog.caves_start.tip = Là où le brouillard commence dans les grottes, donjons et cryptes. Unités du monde (le héros mesure ~7,5).
 fog.caves_end.label = Brouillard total en grotte
-fog.caves_end.tip = Là où le brouillard est total dans les grottes, donjons et cryptes. Unités du monde (le héros mesure ~7,5).
 fog.enabled.tip#2 = Un brouillard de distance. Qui le dessine : « Qui dessine le brouillard » de l'onglet Ciel (notre effet, ou le jeu lui-même). Avec le ciel activé, il se fond dans le ciel.
 group.fog = Brouillard
 group.fog.help = Le brouillard de distance, et des corrections pour les effets de profondeur du jeu vus depuis notre caméra. Réglez où le brouillard est total, son atténuation, le brouillard dans les grottes et sa couleur, si le feu et les sorts sont épargnés, ainsi que les corrections pour les brouillards propres du jeu, les murs devant le héros, les toits et l'éclairage avec une fenêtre carrée.

@@ -191,6 +191,20 @@ inline V3 BesideLeft(V3 at, V3 right, V3 up, float panelW, float panelH, float w
 // [hud] map_big_on_hand: the Rotate button over the big map held on the hand (under it the controller): centred, a gap above its top edge.
 inline V3 ButtonAbove(V3 at, V3 up, float panelH, float bh, float gap = 0.02f) { return Add(at, Mul(up, 0.5f * panelH + gap + 0.5f * bh)); }
 
+// The Rotate button as a small icon in the big map's top left corner (Serg, 2026-12-03: "a small half-transparent one with a rotation icon, up
+// in the corner" instead of the big plate under the map). Inside the map, in its plane: the turned map is round in its square, so the corner is
+// empty there; the game's own text on its whole-screen map sits top right, and the to-front button hangs beside the top right corner.
+// Its side: a share of the map's width, held to 3.5 - 10 cm (the map in front 1.2 m wide: 8.4 cm; on the hand: 3.5 cm).
+inline float IconSide(float mapW) {
+    const float s = 0.07f * mapW;
+    return s < 0.035f ? 0.035f : s > 0.10f ? 0.10f : s;
+}
+// Its middle: `at`, `right`, `up` the map's middle and axes, w x h its size, `side` the icon's (IconSide); a gap of a fifth of it in from both edges.
+inline V3 IconCorner(V3 at, V3 right, V3 up, float w, float h, float side) {
+    const float in = 0.5f * side + 0.2f * side;
+    return Add(Add(at, Mul(right, -(0.5f * w - in))), Mul(up, 0.5f * h - in));
+}
+
 // -- [hud] map_two_sizes: the map's two sizes only (Serg, 2026-11-04, 0.202) ------------------------------------------------------------
 // "The medium map on the hand is not needed, leave only two: a small one - a click on it brings the big one in front at once; take the
 // reduce button off it, a click on it makes it small in the hand's sphere again." With map_big_on_hand the click on the orb opened the

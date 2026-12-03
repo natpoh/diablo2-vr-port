@@ -30,27 +30,34 @@ int main() {
         Check(!t.Any(), "both keys off: no turn");
         Check(!MapFor(t, W, H, 1.0f).ok, "both keys off: no map");
     }
-    {   // rotate needs a heading; without one it is the view from above, north up
+    {   // rotate needs a heading; without one it is the view from above, the game's up up
         const Turn t = For(false, true, false, 1.0f);
         Check(t.topDown && !t.turning, "rotate with no heading: from above, not turning");
         const Turn u = For(false, true, true, 1.0f);
         Check(u.topDown && u.turning && Near(u.heading, 1.0f - kTopDownTurn), "rotate: from above, turning, the heading 45 off the bearing");
     }
-    {   // from above, north up: the tile edges square and upright, the map's own up at the up-left diagonal
+    {   // from above, not turning (map_rotate 0): the game's own way up - the map's up is the picture's up, its right the picture's right
+        // (Serg 2026-12-03: unticked, the map as the game has it; it was 45 degrees off, rooms upright and the map's up at the picture's up-left)
         const Turn t = For(true, false, true, 0.0f);
         const Map m = MapFor(t, W, H, 1.0f);
         Check(m.ok, "top-down: a map");
         Check(Near(m.hero[0], 0.5f) && Near(m.hero[1], 0.5f - mapdir::kMarkerUp), "the hero's marker in the middle of the picture");
+        float ux, uy, rx, ry;
+        ToMapPx(m, 0.0f, -1.0f, W, H, 1.0f, &ux, &uy);   // the picture's up
+        ToMapPx(m, 1.0f, 0.0f, W, H, 1.0f, &rx, &ry);    // its right
+        Check(Near(ux, 0.0f, 1e-2f) && uy < 0.0f, "top-down, not turning: the picture's up is the map's up (the game's way)");
+        Check(Near(ry, 0.0f, 1e-2f) && rx > 0.0f, "top-down, not turning: the picture's right is the map's right");
+        // the tile edges (1, 1/2) and (-1, 1/2) on the map come from the picture's diagonals, as long as each other (rooms square, a diamond)
         float ax, ay, bx, by;
-        ToMapPx(m, 1.0f, 0.0f, W, H, 1.0f, &ax, &ay);   // the picture's right
-        ToMapPx(m, 0.0f, 1.0f, W, H, 1.0f, &bx, &by);   // its down
-        // on the map: tile edges, (1, 1/2) and (-1, 1/2) times something - a diamond's sides
-        Check(Near(ay / ax, 0.5f) && Near(by / bx, -0.5f), "top-down: the picture's right and down are the map's tile edges");
-        Check(Near((ax * ax + ay * ay) / (bx * bx + by * by), 1.0f), "top-down: both edges as long (rooms square)");
-        // the map's up (0, -1) comes from the picture's up-left diagonal
-        float ux, uy;
-        ToMapPx(m, -0.70710678f, -0.70710678f, W, H, 1.0f, &ux, &uy);
-        Check(Near(ux, 0.0f, 1e-2f) && uy < 0.0f, "top-down, north up: the map's up is the picture's up-left");
+        ToMapPx(m, 0.70710678f, -0.70710678f, W, H, 1.0f, &ax, &ay);
+        ToMapPx(m, 0.70710678f, 0.70710678f, W, H, 1.0f, &bx, &by);
+        Check(Near(ay / ax, -0.5f) && Near(by / bx, 0.5f), "top-down, not turning: the picture's diagonals are the map's tile edges");
+        Check(Near((ax * ax + ay * ay) / (bx * bx + by * by), 1.0f), "top-down, not turning: both edges as long (rooms square)");
+        // the same as a turning map whose bearing is the map's up; and a map_rotate with no heading yet shows it so too
+        const Map b = MapFor(For(false, true, true, 0.0f), W, H, 1.0f), n = MapFor(For(false, true, false, 1.3f), W, H, 1.0f);
+        bool same = true;
+        for (int i = 0; i < 4; ++i) same = same && Near(m.m[i], b.m[i]) && Near(m.m[i], n.m[i]);
+        Check(same, "not turning = turning to the map's up = no heading yet");
     }
     {   // turning: the way one looks comes out up, for every bearing, wider maps too
         const float stretches[] = {1.0f, 1.3f, 0.8f};
@@ -120,6 +127,15 @@ int main() {
         }
         Check(inside, "the big map: the ellipse to the nearer edges inside the circle");
         Check(!MapAround(For(true, false, true, 0.0f), w, h, 1.0f, hu, hv, 0.0f, halfH).ok, "no room about the hero: no map");
+        {   // map_rotate 0: the big map from above, not turning, at the game's own angle - its up up, its right right (Serg 2026-12-03)
+            float u, v;
+            Apply(m, 0.0f, -1.0f, &u, &v);
+            const float ux = (u - hu) * w / 1.04f, uy = (v - hv) * h;
+            Apply(m, 1.0f, 0.0f, &u, &v);
+            const float rx = (u - hu) * w / 1.04f, ry = (v - hv) * h;
+            Check(std::fabs(ux) < 1e-2f * std::fabs(uy) && uy < 0.0f, "the big map, not turning: the picture's up is the map's up");
+            Check(std::fabs(ry) < 1e-2f * std::fabs(rx) && rx > 0.0f, "the big map, not turning: the picture's right is the map's right");
+        }
     }
     {   // [hud] map_rotate_flat: the corner map on the screen, round about the hero - the camera's way up, the circle on the hero's marker, round
         // in screen pixels (a 1920 x 1080 screen, the 640 x 400 box at 1.3 times its size), the map's own scale, all of it inside the box
@@ -130,7 +146,7 @@ int main() {
         Check(!RoundOnScreen(For(false, true, true, 0.0f), noBox, w, h).ok, "flat round: a box with no width, nothing");
         Check(!RoundOnScreen(For(false, true, true, 0.0f), box, 0.0f, h).ok, "flat round: no share, nothing");
         const Round n = RoundOnScreen(For(false, true, false, 0.0f), box, w, h);
-        Check(n.ok && !For(false, true, false, 0.0f).turning, "flat round, no heading yet: from above, north up");
+        Check(n.ok && !For(false, true, false, 0.0f).turning, "flat round, no heading yet: from above, the game's up up");
         int badUp = 0, badIn = 0, badRound = 0;
         for (int deg = -180; deg < 180; deg += 15) {
             const float b = (float)deg * kPi / 180.0f;

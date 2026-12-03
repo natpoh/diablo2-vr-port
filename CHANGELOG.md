@@ -1,5 +1,30 @@
 # What's new in D2R VR
 
+## 0.229.0
+
+Loot beams on with a filter per item type, the NPC's talk box in front of you, and a smooth camera that no longer rolls back.
+
+- **Loot beams on, with a tick box per item type** (`[hud] loot_beams`, on; `loot_beams_by_type`, on; Mechanics, "Loot beams"): a pillar of
+  light over the items on the floor near you, in the colour of the item's name. Each group can be ticked on its own: uniques, sets, rares,
+  crafted, magic, runes, gems, charms, jewels, quest items, gold, potions, scrolls, socketed, ethereal, elite and normal bases, low quality,
+  the rest. The groups come from the game's own item types. An update over 0.228 turns the beams on once; switched off after that, they
+  stay off. From your ideas (urzhya) - thank you.
+- **An NPC's talk box in the middle of the view, VR F1-F3** (`[hud] npc_dialog_box_middle`, on; F2 / F3 tabs): with "Talking to an NPC keeps
+  the view" the game hung the Talk / Trade / Cancel box where the NPC would stand in the flat game - high up, over the sky in F3. It is now
+  placed by the game's own call in the middle of the view, so the mouse, the laser and the controller all work on it. Three live sliders:
+  left / right and up / down (`npc_dialog_box_x` / `_y`, percent of the view) and nearer / farther (`npc_dialog_box_depth`, only the box
+  moves in depth). From your reports (martin039383) - thank you.
+- **Smooth camera: forward and back exact** (`[camera] smooth_follow`): stopping no longer rolls the camera back past the hero. While he
+  walks or runs, his own move is followed exactly; only the game's jerks aside and up / down (bumps, stairs, a shove, a knockback) glide.
+- **Big map (VR F4): the Rotate button is a small icon**: a see-through square with a turning arrow in the map's top left corner, gold when the
+  map turns. The in-game panel's Map page has "Map turns with you" (`[hud] map_rotate`) too. With turning off, the map from above now keeps
+  the game's own up (it was 45 degrees off).
+- **Fixed under D2RLoader 1.4**: a render size request that never reached the game is sent again, so the render size takes effect (the game
+  could stay at the window's 1920 x 1080 for the whole game, and the corner map was not found); our monster plate's bar is sized from the bar
+  itself, not from the loader's whole plate. From your reports (urzhya) - thank you.
+- **Fixed: a crash in the game's menu focus** when the game had no pad cursor (an access violation in its focus update, D2RLoader 1.4, VR F3).
+- **F3 fog**: the fog sliders' tips say that in VR F3 a non-zero "F3 draw distance" sets the fog instead (martin039383).
+
 ## 0.228.0
 
 D2R VR moves to D2RLoader 1.4.0-beta: the laser works in the menus under it again.

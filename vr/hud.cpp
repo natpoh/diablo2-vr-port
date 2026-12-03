@@ -88,6 +88,7 @@
 #include "map_turn.h"        // [hud] map_rotate_flat: the corner map on the screen, round about the hero and turned (RoundOnScreen)
 #include "hud_native.h"
 #include "plate_world.h"   // [hud] monster_bar_room: where the plate stands in the layer (BoxOf)
+#include "npc_box_place.h"   // [hud] npc_dialog_box_depth: the talk box's pixels to cut (CutRectPx)
 
 #include "flatvr_menu_shared.h"   // FlatVR's menu piece, whichever FlatVR header the build sees
 
@@ -731,6 +732,75 @@ void CutNotice(command_list* cl, resource layer, const resource_view& rtv, uint3
     if (cut) g_noticeAt.store(GetTickCount64());
 }
 
+// [hud] npc_dialog_box_depth (vr/npc_box_place.h): an NPC's Talk / Trade / Cancel box - placed by vr/npc_box.cpp, its uv from there - cut out of
+// the interface layer and drawn back by D2R_DepthFog.fx (GameTalk*) moved apart per eye, nearer or farther: only while vrcam says (the box
+// placed, the slider off 0), the effect runs and has GameTalkOn, and no menu's panel takes the interface. Otherwise nothing is cut: as before.
+// Never a box gone (Serg on 0.228.4: "the talk box just disappears at any value but 0" - the native effects left the pass that draws it
+// back out, fx_pass_keep.h): the box is copied for the effect every frame, but EMPTIED in the layer only while the effect's pass that draws it
+// back has run with it in the last 100 ms (TalkBoxDrawn) - until then, or once that stops, the copy lies over the box left in place.
+// Under g_lock.
+std::atomic<bool> g_talkWant{false};
+std::atomic<float> g_talkUv[4] = {};
+std::atomic<bool> g_talkFx{false};             // the running effect knows GameTalkOn (an older D2R_DepthFog.fx: nothing cut - it would vanish)
+std::atomic<ULONGLONG> g_talkDrawnAt{0};       // the effect's pass that draws it back last ran with it on (TalkBoxDrawn)
+bool g_talkEmptied = false;                    // the last cut emptied the box in the layer (for the log, at a change)
+struct TalkTex { resource tex{}; resource_view srv{}; uint32_t w = 0, h = 0; bool fresh = true; };
+TalkTex g_talkTex;
+struct TalkPic { bool on = false; float box[4] = {}; ULONGLONG at = 0; };
+TalkPic g_talkPic;
+void CutTalkBox(command_list* cl, resource layer, const resource_view& rtv, uint32_t w, uint32_t h, bool panel) {
+    g_talkPic.on = false;
+    if (!g_talkWant.load() || !g_talkFx.load() || !g_picReady.load() || panel || g_menuScene.load()) return;
+    const float uv[4] = {g_talkUv[0].load(), g_talkUv[1].load(), g_talkUv[2].load(), g_talkUv[3].load()};
+    int32_t px[4];
+    if (!npcbox::CutRectPx(uv, w, h, 4, px)) return;
+    const rect r{px[0], px[1], px[2], px[3]};
+    const uint32_t bw = (uint32_t)(r.right - r.left), bh = (uint32_t)(r.bottom - r.top);
+    device* dev = cl->get_device();
+    if (!g_talkTex.tex.handle || g_talkTex.w != bw || g_talkTex.h != bh) {
+        if (g_talkTex.tex.handle) g_retired.push_back({g_talkTex.tex, g_talkTex.srv, nullptr, g_frames});   // the effect may still read it
+        g_talkTex = TalkTex{};
+        const resource_desc d(bw, bh, 1, 1, format::r16g16b16a16_float, 1, memory_heap::default_, resource_usage::copy_dest | resource_usage::shader_resource);
+        static bool toldFail = false;
+        if (!dev->create_resource(d, nullptr, resource_usage::copy_dest, &g_talkTex.tex) ||
+            !dev->create_resource_view(g_talkTex.tex, resource_usage::shader_resource, resource_view_desc(format::r16g16b16a16_float), &g_talkTex.srv)) {
+            if (g_talkTex.tex.handle) dev->destroy_resource(g_talkTex.tex);
+            g_talkTex = TalkTex{};
+            if (!toldFail) { toldFail = true; Log("hud: an NPC's talk box - its texture could not be made: it stays in the picture at the interface's depth"); }
+            return;
+        }
+        g_talkTex.w = bw; g_talkTex.h = bh;
+        char line[220];
+        snprintf(line, sizeof line, "hud: an NPC's talk box cut out of the interface to be drawn back nearer / farther ([hud] npc_dialog_box_depth): %ux%u from %d,%d of a %ux%u layer",
+                 bw, bh, r.left, r.top, w, h);
+        Log(line);
+    }
+    const subresource_box from{(uint32_t)r.left, (uint32_t)r.top, 0, (uint32_t)r.right, (uint32_t)r.bottom, 1};
+    const subresource_box to{0, 0, 0, bw, bh, 1};
+    cl->barrier(layer, resource_usage::render_target, resource_usage::copy_source);
+    if (!g_talkTex.fresh) cl->barrier(g_talkTex.tex, resource_usage::shader_resource, resource_usage::copy_dest);
+    cl->copy_texture_region(layer, 0, &from, g_talkTex.tex, 0, &to, filter_mode::min_mag_mip_point);
+    cl->barrier(g_talkTex.tex, resource_usage::copy_dest, resource_usage::shader_resource);
+    cl->barrier(layer, resource_usage::copy_source, resource_usage::render_target);
+    g_talkTex.fresh = false;
+    const ULONGLONG now = GetTickCount64(), drawn = g_talkDrawnAt.load();
+    const bool empty = drawn && now >= drawn && now - drawn <= 100;
+    if (empty) cl->clear_render_target_view(rtv, kEmpty, 1, &r);
+    if (empty != g_talkEmptied) {
+        g_talkEmptied = empty;
+        static int told = 0;
+        if (told < 20) {
+            ++told;
+            Log(empty ? "hud: an NPC's talk box - drawn back by the effect: emptied in the interface, seen at its own depth ([hud] npc_dialog_box_depth)"
+                      : "hud: an NPC's talk box - the effect has not drawn it back lately: left in the interface as it is (seen at the interface's depth)");
+        }
+    }
+    g_talkPic.on = true;
+    g_talkPic.box[0] = (float)r.left / (float)w; g_talkPic.box[1] = (float)r.top / (float)h;
+    g_talkPic.box[2] = (float)r.right / (float)w; g_talkPic.box[3] = (float)r.bottom / (float)h;
+    g_talkPic.at = GetTickCount64();
+}
+
 // The game's own life and mana globes, cut out of the interface layer for the wrists (vr/hud_globes.h): ONE texture, the life globe's square on the
 // left and the mana globe's on the right, copied while vrcam asks for them (SetGlobes) and the effect runs. Local: FlatVR never sees it. Under g_lock.
 std::atomic<bool> g_globesWant{false};
@@ -981,6 +1051,7 @@ void OnBind(command_list* cl, uint32_t count, const resource_view* rtvs, resourc
         if (it->second.mapRun) ArrowOnMap(cl, it->second);
         else if (g_dirFull.load() && !g_mapDrawn && !g_menu.load() && !g_panelOut.load()) ArrowOnWholeMap(cl, it->second);   // (the big map too)
         CutNotice(cl, dev->get_resource_from_view(layerRtv), layerRtv, it->second.w, it->second.h);   // [hud] notice_card: before the toolbar's strip takes it
+        CutTalkBox(cl, dev->get_resource_from_view(layerRtv), layerRtv, it->second.w, it->second.h, panel);   // [hud] npc_dialog_box_depth
         {
             const resource_desc d = dev->get_resource_desc(dev->get_resource_from_view(layerRtv));
             Publish(cl, dev->get_resource_from_view(layerRtv), d.texture.width, d.texture.height, hideNow);
@@ -1166,7 +1237,23 @@ void SetPictureMapOffset(float x, float y) { g_mapOffX.store(std::clamp(x, -1.0f
 void SetPictureMapInward(bool inward) { g_mapInward.store(inward); }
 void SetPictureMapKeepOn(bool on) { g_mapKeepOn.store(on); }
 // Some piece is to be drawn back at another size: vrcam keeps the effect on for it.
-bool PictureWanted() { return (g_classic.load() && ((BarZoomed() && !g_viewBar.load()) || MapZoomed())) || g_labels.load(); }
+bool PictureWanted() { return (g_classic.load() && ((BarZoomed() && !g_viewBar.load()) || MapZoomed())) || g_labels.load() || g_talkWant.load(); }
+// [hud] npc_dialog_box_depth: vrcam's tick says whether the talk box is to be cut (placed, the slider off 0) and where (uv l, t, r, b).
+void SetTalkBoxCut(bool want, const float uv[4]) {
+    if (want && uv) for (int i = 0; i < 4; ++i) g_talkUv[i].store(uv[i]);
+    g_talkWant.store(want && uv);
+}
+// ... and whether the running effect can draw it back (GameTalkOn found)
+void SetTalkBoxFx(bool known) { g_talkFx.store(known); }
+// The effect's pass that draws the box back ran with it on (vr/render/effects/effects.cpp): the box may be emptied in the layer.
+void TalkBoxDrawn() { g_talkDrawnAt.store(GetTickCount64()); }
+// For D2R_DepthFog.fx: the cut box - whether to draw it, where (uv l, t, r, b), from which view.
+bool TalkBoxNow(float box[4], uint64_t* srv) {
+    std::lock_guard<std::mutex> g(g_lock);
+    *srv = g_talkTex.srv.handle;
+    for (int k = 0; k < 4; ++k) box[k] = g_talkPic.box[k];
+    return g_talkPic.on && *srv && GetTickCount64() - g_talkPic.at < 250;
+}
 // From above in stereo, with a tilt or a depth for them: the labels on their plane (vrcam decides when).
 void SetLabels(bool on) { g_labels.store(on); }
 // The interface copied as the fog's mask (left in the picture) while the labels are not out.

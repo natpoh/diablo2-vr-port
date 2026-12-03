@@ -480,13 +480,13 @@ sky.game_sky_radius_m.tip = A que distância ao seu redor a cúpula de céu do j
 fog.enabled.label = Neblina de distância
 fog.enabled.tip = Uma neblina de distância. Quem a desenha: "Neblina desenhada por" da aba Céu (o nosso efeito ou o próprio jogo). Com o céu ligado, ela se dissolve no céu.
 fog.game_fog_start.label = Início da neblina
-fog.game_fog_start.tip = Onde a neblina começa. Unidades do mundo (o herói tem ~7,5 de altura).
+fog.game_fog_start.tip = Onde a neblina começa. Unidades do mundo (o herói tem ~7,5 de altura). No VR F3, "Distância de desenho do F3" (aba Câmera) define a neblina, a menos que seja 0.
 fog.game_fog_end.label = Neblina total
-fog.game_fog_end.tip = Onde a neblina é completa. Unidades do mundo (o herói tem ~7,5 de altura). Uma neblina próxima esconde o que uma distância de renderização curta deixa de fora. Com a neblina do jogo, abaixo de Início da neblina os dois são tomados ao contrário (a neblina do nosso efeito: total logo depois de Início da neblina).
+fog.game_fog_end.tip = Onde a neblina é completa. Unidades do mundo (o herói tem ~7,5 de altura). Uma neblina próxima esconde o que uma distância de renderização curta deixa de fora. Com a neblina do jogo, abaixo de Início da neblina os dois são tomados ao contrário (a neblina do nosso efeito: total logo depois de Início da neblina). No VR F3, "Distância de desenho do F3" (aba Câmera) define a neblina, a menos que seja 0.
 fog.game_fog_caves_start.label = Início da neblina nas cavernas
-fog.game_fog_caves_start.tip = Onde a neblina começa em cavernas, masmorras e criptas. Unidades do mundo (o herói tem ~7,5 de altura).
+fog.game_fog_caves_start.tip = Onde a neblina começa em cavernas, masmorras e criptas. Unidades do mundo (o herói tem ~7,5 de altura). No VR F3, "Distância de desenho do F3" (aba Câmera) define a neblina, a menos que seja 0.
 fog.game_fog_caves_end.label = Neblina total nas cavernas
-fog.game_fog_caves_end.tip = Onde a neblina é completa em cavernas, masmorras e criptas. Unidades do mundo (o herói tem ~7,5 de altura).
+fog.game_fog_caves_end.tip = Onde a neblina é completa em cavernas, masmorras e criptas. Unidades do mundo (o herói tem ~7,5 de altura). No VR F3, "Distância de desenho do F3" (aba Câmera) define a neblina, a menos que seja 0.
 sky.game_dome_caves.label = Uma cúpula preta ao seu redor nas cavernas
 sky.game_dome_caves.tip = No subsolo o jogo desenha uma cúpula preta ao redor da sua cabeça no raio de visibilidade dos modelos: sem vazio além da borda do teto, a neblina do jogo se apaga em paredes pretas - sem brilho atrás das fogueiras. Os arquivos próprios da cúpula de céu (criados por este programa ao iniciar). VR F4. Ao vivo.
 sky.arcane_no_cave_dome.label = Sem cúpula preta no Santuário Arcano
@@ -511,7 +511,7 @@ camera.flat_shift_x.tip = Modo plano, terceira e primeira pessoa: a imagem intei
 camera.flat_shift_y.label = Mover a imagem para baixo, % (F2, F3)
 camera.flat_shift_y.tip = Modo plano, terceira e primeira pessoa: a imagem inteira deslocada para baixo por esta fração da altura dela (menos = para cima). O log diz onde o herói está na imagem ("flat picture") e os valores que poriam os pés dele no meio. 0 = como antes. Ao vivo.
 camera.smooth_follow.label = Câmera suave em desníveis e degraus
-camera.smooth_follow.tip = Quando o herói dá um tranco num desnível, num degrau ou numa escada, ou o jogo o empurra para o lado, a câmera desliza até ele para cima, para baixo ou para o lado em vez de pular, a altura dela acompanha o chão irregular com suavidade e o avanço sobre ele fica uniforme - em VR F4 e F5 (primeira pessoa), VR F2 (por trás) e no monitor em F3 (por dentro) e F2 (por trás). Por dentro, o seu corpo desliza com a câmera - inteiro pelo chão, e para cima e para baixo só acima da cintura (as pernas ficam no chão). A sua cabeça continua movendo a visão na hora; andar e correr são acompanhados com exatidão; um teletransporte, um Ponto de Passagem, um Portal da Cidade e uma recentralização continuam pulando na hora. A visão do próprio jogo de cima (F1) e VR F3 (o jogo no seu chão) não mudam. Ao vivo.
+camera.smooth_follow.tip = Quando o herói dá um solavanco numa irregularidade, num degrau ou numa escada, ou o jogo o empurra para o lado, a câmera desliza para cima, para baixo ou para o lado até ele em vez de pular, e sua altura acompanha suavemente o chão irregular; o seu andar para a frente e para trás nunca é suavizado - no VR F4 e F5 (primeira pessoa), no VR F2 (atrás) e no monitor em F3 (por dentro) e F2 (atrás). Por dentro, o seu corpo desliza com a câmera - todo ele pelo chão, só da cintura para cima ao subir e descer (as pernas ficam no chão). Sua cabeça ainda move a vista na hora; andar e correr são seguidos exatamente; um teletransporte, um waypoint, um portal da cidade e um recentrar ainda pulam na hora. A vista de cima do próprio jogo (F1) e o VR F3 (o jogo no seu chão) não mudam. Ao vivo.
 camera.smooth_follow_ms.label = Câmera suave: tempo de deslize, ms
 camera.smooth_follow_ms.tip = Quanto tempo a câmera leva para alcançar o herói depois de um tranco. Mais longo = mais suave, mas o mundo fica atrás do herói por mais tempo.
 camera.entry_facing.label = Olhar para dentro da área ao chegar (F4)
@@ -1050,17 +1050,57 @@ input.flat_potion_bottle.tip = Uma garrafa de vidro na cor da poção voa pelo a
 group.loot_beams = Feixes de luz sobre o saque
 group.loot_beams.help = Uma coluna de luz sobre os itens no chão, na cor do nome do item, para reencontrar o saque que caiu numa luta.
 hud.loot_beams.label = Feixes de luz: uma coluna de luz sobre o saque (novo)
-hud.loot_beams.tip = NOVO. Sobre os itens caídos no chão perto de você ergue-se uma coluna de luz na cor em que o jogo escreve o nome do item - único dourado, conjunto verde, raro amarelo, mágico azul, criado e runas laranja, etéreo e com soquetes cinza, branco - com um brilho suave no chão em volta. Paredes, monstros e morros na frente a escondem. Ela aparece quando o item cai e some quando ele é pego. Até 16 de uma vez, a até 40 casas do herói: os mais valiosos primeiro, depois os mais próximos. A partir dos itens do seu próprio jogo, então numa partida TCP/IP todo jogador com o mod as vê, o anfitrião e quem entrou. Escondidas enquanto um menu está aberto e no VR F1 (de cima). Só desenhadas: nada muda no jogo. O monitor precisa do D2R_DepthFog.fx ligado no ReShade. Desmarcado: sem feixes. Ao vivo.
+hud.loot_beams.tip = NOVO. Um pilar de luz fica sobre os itens caídos no chão perto de você, na cor em que o jogo escreve o nome do item - único dourado, conjunto verde, raro amarelo, mágico azul, criado e runas laranja, etéreo e com engastes cinza, branco - com um brilho suave no chão ao redor. Paredes, monstros e colinas na frente dele o escondem. Ele surge aos poucos quando o item cai e some quando é pego. Até 16 de uma vez, a até 40 células do herói: os mais valiosos primeiro, depois os mais próximos. Vem dos itens do seu próprio jogo, então num jogo TCP/IP todo jogador com o mod os vê, o anfitrião e quem entrou. Escondido com um menu aberto e no VR F1 (de cima). Só desenhado: nada muda no jogo. O mod os desenha por conta própria, no headset e no monitor - sem precisar do ReShade. Desmarcado: sem feixes. Ao vivo.
 hud.loot_beams_show.label = Feixes de luz: mostrar
 hud.loot_beams_show.tip = Sempre: os feixes ficam enquanto os itens estiverem no chão. Enquanto os nomes dos itens aparecem: só enquanto o jogo mostra os nomes dos itens no chão - Alt, ou o botão do controle ligado a "Mostrar itens" (com a opção do jogo em alternar, até apertar de novo). Ao vivo.
 hud.loot_beams_show.choice0 = Sempre
 hud.loot_beams_show.choice1 = Enquanto os nomes dos itens aparecem (Alt)
 hud.loot_beams_which.label = Feixes de luz: quais itens
-hud.loot_beams_which.tip = Só os valiosos: nem todo item colorido é valioso, e nem todo valioso é colorido. Um feixe para: único, conjunto, raro, criado; toda runa (a partir da runa abaixo); qualquer coisa com soquetes, de qualquer cor; itens etéreos; armas e armaduras brancas excepcionais e de elite (base de uma palavra rúnica, ou os soquetes de Larzuk no ato 5); amuletos e joias; as gemas perfeitas; chaves, essências, o símbolo, os órgãos e o Estandarte dos Heróis; os itens de missão. Sem feixe para um item mágico comum ou um branco normal. Todos: todo item, os valiosos ainda primeiro. Nunca um feixe para ouro, poções, pergaminhos, tomos, flechas e virotes. Ao vivo.
+hud.loot_beams_which.tip = Só os valiosos: nem todo item colorido é valioso, e nem todo valioso é colorido. Um feixe para: único, conjunto, raro, criado; toda runa (a partir da runa abaixo); qualquer coisa com engastes, seja qual for a cor; itens etéreos; armas e armaduras brancas excepcionais e de elite (a base de uma palavra rúnica, ou os engastes de Larzuk no ato 5); talismãs e joias; as gemas perfeitas; chaves, essências, o token, os órgãos e o Estandarte dos Heróis; os itens de missão. Nenhum feixe para um item mágico comum nem para um branco normal. Todos: todo item, com os valiosos ainda primeiro. Nunca um feixe para ouro, poções, pergaminhos, tomos, flechas e virotes. Com "Escolher por tipo de item" marcado, as caixas abaixo decidem. Ao vivo.
 hud.loot_beams_which.choice0 = Só os valiosos
 hud.loot_beams_which.choice1 = Todos
 hud.loot_beams_rune_min.label = Feixes de luz: runa valiosa mais baixa (1 El .. 33 Zod)
-hud.loot_beams_rune_min.tip = Runas a partir desta contam como valiosas. 1 (El): toda runa. 20 (Lem), 26 (Vex) e assim por diante: runas menores só ganham feixe com Todos. Ao vivo.
+hud.loot_beams_rune_min.tip = Runas a partir desta contam como valiosas. 1 (El): toda runa. 20 (Lem), 26 (Vex) e assim por diante: runas mais baixas ganham feixe só com Todos. Com "Escolher por tipo de item": a caixa Runas pega as runas a partir desta, as mais baixas não ganham nenhum. Ao vivo.
+hud.loot_beams_by_type.label = Feixes de loot: escolher por tipo de item (novo)
+hud.loot_beams_by_type.tip = NOVO. Uma caixa por tipo de item abaixo decide quais itens ganham feixe, no lugar de "Quais itens". Um item ganha um quando qualquer uma de suas caixas está marcada: um talismã único por Únicos ou por Talismãs, uma armadura branca com engastes por "Qualquer coisa com engastes" ou pela sua base. Os tipos de item são os do próprio jogo (os itens novos de um mod de dados entram na caixa do seu tipo). Com mais de 16 por perto, os mais valiosos ainda vêm primeiro. Desmarcado: "Quais itens" como antes. Ao vivo.
+hud.loot_beams_unique.label = Feixes de loot: itens únicos
+hud.loot_beams_unique.tip = Itens únicos (nome dourado). Ao vivo.
+hud.loot_beams_set.label = Feixes de loot: itens de conjunto
+hud.loot_beams_set.tip = Itens de conjunto (nome verde). Ao vivo.
+hud.loot_beams_rare.label = Feixes de loot: itens raros
+hud.loot_beams_rare.tip = Itens raros (nome amarelo). Ao vivo.
+hud.loot_beams_crafted.label = Feixes de loot: itens criados
+hud.loot_beams_crafted.tip = Itens criados e temperados (nome laranja). Ao vivo.
+hud.loot_beams_magic.label = Feixes de loot: itens mágicos
+hud.loot_beams_magic.tip = Itens mágicos (nome azul): anéis, amuletos, talismãs e joias de nome azul também. Ao vivo.
+hud.loot_beams_runes.label = Feixes de loot: runas
+hud.loot_beams_runes.tip = Runas, a partir da menor runa definida acima (o tipo runa do jogo, então as runas novas de um mod de dados também). Ao vivo.
+hud.loot_beams_gems.label = Feixes de loot: gemas
+hud.loot_beams_gems.tip = Toda gema e caveira, de lascada a perfeita (o tipo gema do jogo). Ao vivo.
+hud.loot_beams_charms.label = Feixes de loot: talismãs
+hud.loot_beams_charms.tip = Talismãs pequenos, grandes e enormes, seja qual for a cor (o tipo talismã do jogo). Ao vivo.
+hud.loot_beams_jewels.label = Feixes de loot: joias
+hud.loot_beams_jewels.tip = Joias, seja qual for a cor (o tipo joia do jogo). Ao vivo.
+hud.loot_beams_quest.label = Feixes de loot: itens de missão
+hud.loot_beams_quest.tip = Os itens de missão: o Cubo Horádrico, o cajado e suas partes, as partes de Khalim, os pergaminhos e livros, e o que mais o jogo marca como item de missão. Ao vivo.
+hud.loot_beams_gold.label = Feixes de loot: ouro
+hud.loot_beams_gold.tip = Ouro no chão. Ao vivo.
+hud.loot_beams_potions.label = Feixes de loot: poções
+hud.loot_beams_potions.tip = Poções: de cura, de mana, de rejuvenescimento, de vigor, antídoto, de descongelamento e as poções de arremesso. Ao vivo.
+hud.loot_beams_scrolls.label = Feixes de loot: pergaminhos, tomos, chaves, flechas
+hud.loot_beams_scrolls.tip = Pergaminhos e tomos, a chave comum, flechas e virotes. Ao vivo.
+hud.loot_beams_socketed.label = Feixes de loot: qualquer coisa com engastes
+hud.loot_beams_socketed.tip = Qualquer item com engastes, seja qual for a cor. Ao vivo.
+hud.loot_beams_ethereal.label = Feixes de loot: itens etéreos
+hud.loot_beams_ethereal.tip = Itens etéreos, seja qual for a cor. Ao vivo.
+hud.loot_beams_bases_elite.label = Feixes de loot: bases brancas excepcionais e de elite
+hud.loot_beams_bases_elite.tip = Armas e armaduras excepcionais e de elite brancas (normais ou superiores): a base de uma palavra rúnica, ou os engastes de Larzuk no ato 5. Ao vivo.
+hud.loot_beams_bases_normal.label = Feixes de loot: bases brancas normais
+hud.loot_beams_bases_normal.tip = Armas e armaduras brancas (normais ou superiores) do nível normal. Ao vivo.
+hud.loot_beams_low.label = Feixes de loot: itens de baixa qualidade
+hud.loot_beams_low.tip = Itens de baixa qualidade: grosseiro, rachado, danificado, baixa qualidade. Ao vivo.
+hud.loot_beams_other.label = Feixes de loot: outros itens
+hud.loot_beams_other.tip = Qualquer coisa que não esteja em nenhuma das caixas acima, que não seja arma nem armadura e não tenha nome colorido - essências, tokens, órgãos e afins, como o jogo os classifica. Ao vivo.
 hud.loot_beams_brightness.label = Feixes de luz: brilho, %
 hud.loot_beams_brightness.tip = O quão brilhantes são os feixes e seu brilho no chão. Ao vivo.
 
@@ -1452,6 +1492,14 @@ hud_third.monster_depth.label = Placa de monstro: no monstro, %
 hud_third.monster_depth.tip = O nome e a barra de vida que o jogo pendura sobre o monstro que você mira, em terceira pessoa (F2): em estéreo o jogo os desenha no mesmo ponto nos dois olhos, então flutuam na profundidade da tela e parecem duplos quando você olha para o monstro. Aqui são movidos para a profundidade própria do monstro, pelo ponto sobre a cabeça dele: 100 = exatamente ali, 0 = onde o jogo os deixa. Nossa própria placa (Nome sobre um monstro: o nosso, em todas as visões) fica ali por conta própria; isto é para a do jogo. Ao vivo.
 hud.npc_dialog_keep_view.label = Falar com um NPC mantém a visão (teste)
 hud.npc_dialog_keep_view.tip = No headset (OpenXR nativo), falar com um NPC abria a caixinha Falar / Negociar / Cancelar como um menu, e em F1, F2 e F3 um menu põe a imagem plana do jogo bem à frente: a visão saía voando. Ligado: enquanto essa caixa (ou o pergaminho de fala dela) é o único menu aberto, a visão fica como estava, a caixa desenhada na imagem do jogo como a barra de ferramentas; escolha Falar / Negociar com o controle. Negociar, o baú e qualquer outra tela continuam indo para a imagem plana. F1, F2, F3; F4 tem o seu próprio jeito (Menus como painel). Ao vivo. Desligado: a imagem plana, como antes.
+hud.npc_dialog_box_middle.label = Caixa de fala do NPC no meio da vista (teste)
+hud.npc_dialog_box_middle.tip = Com a vista mantida para a fala de um NPC, o jogo põe a caixa Falar / Comerciar / Cancelar onde o NPC estaria no jogo plano - no alto da vista, sobre o céu no F3. Ligado: a caixa vai para onde os dois controles deslizantes abaixo a põem (o meio da vista no início); o jogo a desenha ali e recebe seus cliques ali, então o mouse, o laser e o controle funcionam nela. F1, F2, F3. Ao vivo. Desligado: onde o jogo a põe, como antes.
+hud.npc_dialog_box_x.label = Caixa de fala do NPC: esquerda / direita, %
+hud.npc_dialog_box_x.tip = Onde fica o meio da caixa, em porcentagem ao longo da vista: 50 = o meio, menos = mais à esquerda, mais = mais à direita. A caixa sempre fica na tela. Ao vivo.
+hud.npc_dialog_box_y.label = Caixa de fala do NPC: cima / baixo, %
+hud.npc_dialog_box_y.tip = Onde fica o meio da caixa, em porcentagem para baixo na vista: 50 = o meio, menos = mais alto, mais = mais baixo. A caixa sempre fica na tela. Ao vivo.
+hud.npc_dialog_box_depth.label = Caixa de fala do NPC mais perto / mais longe
+hud.npc_dialog_box_depth.tip = A que distância a caixa parece estar, em estéreo: - a afasta, + a aproxima; 0 = como era. Só a caixa se move: a barra de ferramentas, o mapa e o resto ficam onde estão. Os cliques continuam funcionando nela como antes. F1, F2, F3. Ao vivo.
 
 # ===== Tab: UI: F3 floor =====
 tab.ui_f3_floor = IU: F3 chão
@@ -1969,7 +2017,7 @@ hud.map_rotate.tip = O mapa na sua mão, VR F4: girado para que a direção para
 hud.map_compass.label = Bússola sobre o mapa na mão
 hud.map_compass.tip = O mapa na sua mão, VR F4: uma faixa de bússola sobre ele mostra para que lado você olha - N é o lado de cima do mapa do jogo, como no próprio mapa. Desmarcado: sem bússola. Ao vivo.
 hud.map_click_big.label = Mapa na mão: clique do laser o deixa grande
-hud.map_click_big.tip = O mapa na sua mão, VR F4: aponte o controle direito para ele e o ponto do laser aparece; puxe o gatilho e o próprio mapa grande do jogo (o automapa de tela inteira dele) aparece grande na sua frente, com um botão Girar mapa embaixo (gira o mapa na mão com você, ou não; salvo). Outro clique - no mapa grande ou apontando para longe - põe o mapa de volta na sua mão. Enquanto o laser aponta para o mapa o gatilho é do laser, não um ataque. Desmarcado: sem laser no mapa. Ao vivo.
+hud.map_click_big.tip = O mapa na sua mão, VR F4: aponte o controle direito para ele e o ponto do laser aparece; aperte o gatilho e o grande mapa do próprio jogo (o automapa em tela cheia) surge grande à sua frente, com um pequeno ícone Girar no canto superior esquerdo (gira o mapa com você, ou não; salvo). Outro clique - no mapa grande ou apontando para fora - devolve o mapa à sua mão. Enquanto o laser aponta para o mapa, o gatilho é do laser, não um ataque. Desmarcado: sem laser no mapa. Ao vivo.
 hud.map_stick_zoom.label = Zoom do mapa: laser nele + analógico direito para cima / baixo
 hud.map_stick_zoom.tip = VR F4: com o laser do controle direito no mapa - o mapa na sua mão ou o mapa grande - empurre o analógico direito para cima para aproximar e para baixo para afastar. Enquanto o zoom acontece, o analógico não faz mais nada (sem giro) até você deixá-lo voltar ao centro; um empurrão que você começou em outro lugar continua sendo do jogo. O mapa na mão é ampliado (o jogo não desenha nada além do mapa de canto dele); o mapa grande o próprio jogo desenha mais perto ou mais amplo. Não é guardado: cada mapa grande abre com o zoom do próprio jogo. Desmarcado: o analógico como antes. Ao vivo.
 hud.map_two_sizes.label = Mapa: só dois tamanhos (pequeno na mão, grande à frente)
@@ -2611,6 +2659,7 @@ sky.dome_fog_baked_top_deg.tip = Até quantos graus acima do horizonte a parte b
 
 # --- Old fog (our effect) ---
 group.old_fog_our_effect.help = A neblina de distância do nosso próprio efeito, como era (congelada) - só com "Neblina desenhada por: Neblina antiga", esmaecida nos outros casos. Controles deslizantes próprios.
+fog.start.tip = Onde a neblina começa. Unidades do mundo (o herói tem cerca de 7.5 de altura).
 fog.end.tip = Onde a neblina é completa. Unidades do mundo (o herói tem ~7,5 de altura). Com a neblina do jogo, abaixo de Início da neblina os dois são tomados ao contrário (a neblina do nosso efeito: total logo depois de Início da neblina).
 fog.light.label = Neblina leve (placas de vídeo fracas)
 fog.light.tip = A neblina do nosso efeito pelo caminho curto: a profundidade lida uma vez por pixel, a neblina por ela, o céu no vazio ainda desenhado - sem desfoque de profundidade, sem neblina sobre brilhos e faíscas contra o céu, sem teto das cavernas. Uma fração do custo da neblina completa na placa de vídeo (a linha de 10 s do log mostra). Desligado: a neblina completa, como antes.
@@ -2625,6 +2674,8 @@ fog.spare_effects.tip = Fogo, magias, fumaça e brilhos recebem neblina só na m
 render.fog_in_frame.label = Neblina desenhada dentro do quadro do jogo (teste)
 render.fog_in_frame.tip = A neblina é desenhada na própria imagem do jogo antes do seu fogo, magias e fumaça, e o jogo os põe sobre a cena com neblina: uma tocha, um Raio de Fogo ou um Inferno diante de uma parede distante não fica com neblina como a parede. O céu e o preto além do mundo mantêm a neblina como antes. Com a cor de neblina própria de um ato (Mundo > Céu); só VR F4. Aplica-se quando o jogo é iniciado de novo; desligado = a neblina como antes. Tem precedência sobre "A neblina poupa fogo, magias e fumaça" quando as duas estão ligadas.
 fog.caves.tip = Desligado: sem neblina no subsolo (toda área que não é ao ar livre) - nem a do nosso efeito nem a própria neblina do jogo, e nada posto antes da fumaça e do fogo ali; o ar livre a mantém. O Santuário Arcano tem o próprio interruptor (Céu > Santuário Arcano: a neblina se dissolve no céu dele): ligado, ele mantém a neblina com qualquer uma das neblinas. Ao vivo.
+fog.caves_start.tip = Onde a neblina começa em cavernas, masmorras e criptas. Unidades do mundo (o herói tem cerca de 7.5 de altura).
+fog.caves_end.tip = Onde a neblina é total em cavernas, masmorras e criptas. Unidades do mundo (o herói tem cerca de 7.5 de altura).
 group.fog_colour_of_each_act = Cor da neblina de cada ato
 fog.color_act1.label = Cor da neblina: Ato 1 (noite, tempestade)
 fog.color_act1.tip = A cor de neblina deste ato, cavernas incluídas; a parte baixa do céu afunda nela. Vazio (x) = a cor do horizonte do céu, ou escuro sem céu.
@@ -5055,6 +5106,8 @@ vr.hset.@mapmode.mode.label = Modo do mapa
 vr.hset.@mapmode.mode.detail = Orbe, plano, mapa grande / inteiro na mão esquerda, na visão
 vr.hset.hud.map_big_keep.label = Mapa grande fica enquanto você ataca
 vr.hset.hud.map_big_keep.detail = Ataques o mantêm aberto; aponte para ele e clique para fechar
+vr.hset.hud.map_rotate.label = O mapa gira com você
+vr.hset.hud.map_rotate.detail = O lado para onde você olha é para cima; desligado = como o jogo desenha
 vr.hset.hud.map.label = Mapa de canto fora da imagem
 vr.hset.hud.map.detail = 0 na imagem, 1 na mão
 vr.hset.hud.map_orb.label = Um orbe mágico
@@ -6378,11 +6431,11 @@ vr.compass.s = S
 vr.compass.sw = SO
 vr.compass.w = O
 vr.compass.nw = NO
+
+# ===== Keys of this file that en.txt does not list (an English used under several keys, worded here for one of them) =====
 vr.map.rotate = GIRAR MAPA
 vr.map.on = Ligado
 vr.map.off = Desligado
-
-# ===== Keys of this file that en.txt does not list (an English used under several keys, worded here for one of them) =====
 hud.skill_under_map.choice1 = Sempre
 shield.heads_hang_cone_deg.label = Quanto a cabeça pode balançar a partir do punho, °
 shield.heads_hang_cone_deg.tip = Menos: segurada mais rígida na mão. Mais: pende mais livre. Ao vivo.
@@ -6420,12 +6473,9 @@ fog.game_fog.label = Neblina desenhada por
 fog.game_fog.tip = Quem desenha a neblina de distância. A neblina do jogo (nova): a passada de neblina do próprio jogo com os nossos números (Início da neblina / Neblina total abaixo) - nenhum tempo de quadro nosso, desenhada com "Neblina de distância" marcada ou não (VR F4; o jogo plano também com "O jogo as desenha também no jogo plano"; as opções dele na aba Mundo). Nosso efeito (antigo): o shader de neblina põe a neblina pela profundidade. Qualquer um serve com qualquer céu ("Céu desenhado por"). Ao vivo.
 fog.game_fog.choice1 = A neblina do jogo (novo)
 fog.start.label = Início da neblina
-fog.start.tip = Onde a neblina começa. Unidades do mundo (o herói tem cerca de 7.5 de altura).
 fog.end.label = Neblina total
 fog.caves_start.label = Início da neblina nas cavernas
-fog.caves_start.tip = Onde a neblina começa em cavernas, masmorras e criptas. Unidades do mundo (o herói tem cerca de 7.5 de altura).
 fog.caves_end.label = Neblina total nas cavernas
-fog.caves_end.tip = Onde a neblina é total em cavernas, masmorras e criptas. Unidades do mundo (o herói tem cerca de 7.5 de altura).
 fog.enabled.tip#2 = Uma neblina de distância. Quem a desenha: "Neblina desenhada por" da aba Céu (nosso efeito ou o próprio jogo). Com o céu ligado, ela se funde ao céu.
 group.fog = Neblina
 group.fog.help = A neblina de distância, e correções para os efeitos de profundidade do jogo vistos da nossa câmera. Defina onde a neblina é total, sua atenuação, a neblina nas cavernas e a cor dela, se fogo e magias são poupados, e correções para as neblinas do próprio jogo, paredes diante do herói, telhados e a iluminação numa janela quadrada.

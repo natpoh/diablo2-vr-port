@@ -445,6 +445,20 @@ begin
   end;
 end;
 
+// Loot beams on for everyone (Serg 2026-12-04, 0.229: "Включить всем"): [hud] loot_beams shipped 0 in 0.228 (merged untested), 1 since 0.229 with
+// the per-type tick boxes (loot_beams_by_type and its groups are new keys, they come in on their own). Once, at the first update that has the mark
+// [support] loot_beams_0229 (one of the shipped defaults, in with the new keys right after this): a kept 0 becomes 1. Set back to 0 after that, it stays.
+procedure MoveToLootBeams0229(Ini: String);
+begin
+  if not IniWasThere then Exit;   // a first install: the shipped default is 1 already
+  if GetIniString('support', 'loot_beams_0229', '<none>', Ini) <> '<none>' then Exit;
+  if IniValue(GetIniString('hud', 'loot_beams', '<none>', Ini)) = '0' then
+  begin
+    SetIniString('hud', 'loot_beams', '1', Ini);
+    Log('d2r_vr.ini: [hud] loot_beams=0 -> 1 (0.229: a pillar of light over the loot, on for everyone; once)');
+  end;
+end;
+
 procedure ApplyIni(Dir: String);
 var
   Ini, Def: String;
@@ -477,6 +491,7 @@ begin
     MoveToSkyDome1500(Ini);       // (the same: its mark [support] sky_dome_1500_0218 is one of them)
     MoveToPortalOval0226(Ini);    // (the same: its mark [support] portal_oval_0226 is one of them)
     MoveToFogScanSafe0227(Ini);   // (the same: its mark [support] fog_scan_safe_0227 is one of them)
+    MoveToLootBeams0229(Ini);     // (the same: its mark [support] loot_beams_0229 is one of them)
     Secs := TStringList.Create;
     Keys := TStringList.Create;
     Vals := TStringList.Create;

@@ -119,6 +119,16 @@ bool NpcDialogKeepsView() {
     w.talkOnly = w.on && gamestate::NpcTalkOnly();
     return npcview::KeepsView(w);
 }
+// [hud] npc_dialog_box_middle (vr/npc_box_place.h): the talk box to the view's middle wherever the pair is kept for an NPC's talk.
+bool NpcBoxToMiddle() {
+    npcview::Where w;
+    w.on = g_set.npcDialogKeepView.load();
+    w.vr = g_set.platform.load() == 1;
+    w.firstPerson = FullBody();
+    w.nativeView = NativeView();
+    w.inWorld = g_inWorld.load();
+    return npcview::BoxToMiddle(w, g_set.npcDialogBoxMiddle.load());
+}
 bool MenuFlat() { return gamestate::MenuOpen() && !g_menu3dNow.load() && !NpcDialogKeepsView(); }
 // The sky, the fog and the cave ceiling stop for a menu in VR, where the flat menu fills the picture; on a monitor the world stays behind
 // the panel, and they stay with it (from sajmonsoft's flat fork: opening a chest, a dialogue or the inventory turned them off).

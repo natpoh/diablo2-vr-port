@@ -11,6 +11,8 @@
 #include "../f5_hud.h"      // [hud] f5_map: F5's map toward the middle
 #include "pace_clock.h"     // a pass's "since the last one" clock: started again when the path changes or a cinematic came between (no 422 s "hitches")
 #include "../f2_map.h"      // [hud_third] map_x / map_y / map_size: F2's map toward the middle, down, its size
+#include "../npc_box.h"
+#include "../npc_box_place.h"   // [hud] npc_dialog_box_depth: the slider's shift (DepthShiftUv)     // [hud] npc_dialog_box_middle: the NPC's talk box in the view's middle (its hook)
 namespace gamestate { bool InventoryOpen(); }   // [render] ui_band_16x9 2 (vr/gamestate.cpp: the inventory among the open panels)
 
 using namespace D2RL;
@@ -858,6 +860,12 @@ static DWORD UpdateThreadBody() {
             // ([cinema] world_screen: a cinematic too - the movie is drawn in the interface, no strip or plate is cut out of it)
             hud::SetMenuOpen(gamestate::MenuOpen() || !g_inWorld.load() || gamestate::CinemaPlaying());
             hud::SetPanelNoBar(g_set.npcDialogNoBar.load() && g_inWorld.load() && gamestate::NpcDialogOnly());
+            npcbox::SetWanted(NpcBoxToMiddle(), g_set.npcDialogBoxX.load(), g_set.npcDialogBoxY.load());   // [hud] npc_dialog_box_middle: the talk box in the view's middle
+            {   // [hud] npc_dialog_box_depth: the placed box cut out of the interface and drawn back nearer / farther (vr/hud.cpp CutTalkBox); 0: nothing cut
+                float uv[4];
+                const bool cut = npcbox::DepthShiftUv(g_set.npcDialogBoxDepth.load()) != 0.0f && npcbox::PlacedUv(uv);
+                hud::SetTalkBoxCut(cut, cut ? uv : nullptr);
+            }
             // The mouse pointer in the headset: in menus, at a trader, from above and
             // from behind it is wanted (it aims there, or picks items); in first person
             // it aims otherwise and the pointer only gets in the way.
@@ -974,6 +982,7 @@ static DWORD UpdateThreadBody() {
             InstallLabelHooks();
             InstallLabelArea();   // only once [hud] labels_whole_eye asks for it
             mobbars::Install(g_ctx);   // only once [hud] ordinary_mob_bars asks for it
+            if (g_set.npcDialogBoxMiddle.load()) npcbox::Install(g_ctx, &UiClientSizeNow);   // [hud] npc_dialog_box_middle: only once asked for
             InstallKeyMoveHook();
             statsleak::Tick();   // [debug] stats_leak_trace: its two hooks, once the game's code is decrypted
             InstallStickHook();

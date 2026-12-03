@@ -111,15 +111,11 @@ struct State {
     float vel[3] = {};    // the velocity of the look-at's walking part (jerks taken out, low-passed over kVelTau), units/s
     float off[3] = {};    // the camera's anchor minus the look-at (the eased jerk)
     float offVel[3] = {}; // ... and its velocity, units/s (the spring's)
-    // Across the floor, after the jerks (Track): the camera's own place and velocity (x, z), a second-order tracker of the walking look-at - a steady
-    // run is followed with no lag, its frame-to-frame unevenness (the game's ticks, its frame pacing) smoothed out.
-    bool trackOk = false;
-    float track[2][2] = {}, trackVel[2][2] = {};   // [stage][x, z]: two trackers one after the other (Track)
     float total[3] = {};  // what the frame's anchor is off the look-at, all of it (the readers Apply this)
-    float prevOff[2] = {};  // the jerk offset across the floor (x, z) the last frame had: the tracker's last target
 };
 
 inline void Reset(State& s) { s = State{}; }
+
 
 // The anchor for a reader of the frame (the view's passes, the pose): the look-at it has, plus the offset the frame's step left. No state set:
 // the look-at as it is.
@@ -137,7 +133,7 @@ inline void Apply(const State& s, const float raw[3], float out[3]) {
 }
 
 // The drawn body from inside, against the eased camera (Serg on 0.222.7, VR F4: "тело не плавное и трясется", F5 - no body - fine): the offset in two
-// parts that add up to the camera's exactly (world units). `whole` - across the floor, the tracker's evenness and the glide of a snap aside: the whole
+// parts that add up to the camera's exactly (world units). `whole` - across the floor, the glide of a snap aside: the whole
 // body takes it, the legs too (left on the hero they stepped in the game's 25 Hz ticks under a camera that no longer did, the belly stretching
 // between); `upper` - the height and the push a height has along the game's view: the upper body takes it down to the waist (UpperWeights), the legs
 // stay on the floor. Nothing set: both zero.
@@ -149,36 +145,6 @@ inline void Split(const State& s, float whole[3], float upper[3]) {
     Shear(h, upper);
 }
 
-// Across the floor, the evenness (Serg on 0.222.6 at smooth_follow_ms 1000, flat: "всё равно всё дёргается как и раньше" - his log: the height damped
-// to 0.13 a frame while the floor stepped 0.85, but his run's speed spread 15 - 35 % frame to frame, 28 units/s mean): the jerk-eased look-at (x, z)
-// followed by a critically damped tracker of the second order (an alpha-beta filter, Brown's double smoothing: theta = e^(-w dt), alpha = 1 - theta^2,
-// beta = (1 - theta)^2): it predicts the place by its velocity and takes alpha of what the frame is off that, its velocity beta of it - a steady run
-// is predicted exactly and followed with no lag at all, whatever the frame time; what is uneven from frame to frame is smoothed; a start or a stop
-// lags or overshoots by a fraction of dv / w, then settles. Two of them one after the other (each passes a share of a frame's unevenness straight
-// on - its alpha - two pass its square). Their time is half the ease's (TrackMs): 100 ms at the default 200, 500 at 1000.
-constexpr float kTrackShare = 0.5f;
-inline float TrackMs(float ms) { return Ms(ms) * kTrackShare; }
-inline void Track(State& s, const float from[2], const float to[2], float dt, float ms) {
-    if (!s.trackOk || !(dt > 0.0f)) {
-        s.trackOk = true;
-        for (int st = 0; st < 2; ++st)
-            for (int i = 0; i < 2; ++i) {
-                s.track[st][i] = to[i];
-                s.trackVel[st][i] = dt > 0.0f ? (to[i] - from[i]) / dt : 0.0f;   // (this frame's walking move: a run met mid-stride is not started from rest)
-            }
-        return;
-    }
-    const float w = 4.0f / (TrackMs(ms) * 0.001f);
-    const float th = std::exp(-w * dt), alpha = 1.0f - th * th, beta = (1.0f - th) * (1.0f - th);
-    for (int st = 0; st < 2; ++st)   // the second takes the first's place: a tracker passes a step's share at once, two pass its square
-        for (int i = 0; i < 2; ++i) {
-            const float target = st == 0 ? to[i] : s.track[0][i];
-            const float pred = s.track[st][i] + s.trackVel[st][i] * dt;
-            const float r = target - pred;
-            s.track[st][i] = pred + alpha * r;
-            s.trackVel[st][i] += beta * r / dt;
-        }
-}
 
 // What a step did, for the caller's log: the jerk taken off (units, the part eased) and the move this frame.
 struct Result {
@@ -190,7 +156,11 @@ struct Result {
 // The anchor for this frame: `raw` the look-at now, `dt` the seconds since the last step, `ms` the ease's time, `snap` take it at once (a recentre,
 // the view just taken). `out` = raw + the offset. Once a game frame, at the same point of it (vr/view/camera.cpp VrFrame: the frame time is the
 // game's own, never the moment some reader came - a reader's time jumped about the frame and a steady run read as jerks, 0.222.4); the readers Apply.
-inline Result StepGround(State& s, const float raw[3], float dt, float ms, bool snap, float out[3]) {   // (on the ground's terms: Step below)
+// `walking`: the hero walks or runs by the player's own command now (the game's unit mode: walk, run, town walk - whatever the input: the stick, the
+// keys, a click, the room walk). Serg 2026-12-03: "возможно надо сравнивать рывки с нажатием контроллера чтобы фильтровать только броски игры но не
+// движения" - so a move of his own is never taken for a jerk: setting off from a stand (no way yet) his first move is his way, not a shove aside.
+// Standing, attacking, getting hit (not walking), a jump of his place is the game's - a shove, a knockback, a push off a monster - and glides.
+inline Result StepGround(State& s, const float raw[3], float dt, float ms, bool snap, float out[3], bool walking = false) {   // (on the ground's terms: Step below)
     Result r;
     const bool finite = std::isfinite(raw[0]) && std::isfinite(raw[1]) && std::isfinite(raw[2]);
     if (!finite) {   // no anchor to ease: the look-at as it is, and the next good one starts afresh
@@ -223,14 +193,18 @@ inline Result StepGround(State& s, const float raw[3], float dt, float ms, bool 
     for (int i = 0; i < 3; ++i) dev[i] = d[i] - s.vel[i] * dt;
     // Across the floor, sideways: the part of the deviation across his way (all of it while he stands) past kDvH * dt is a jerk - a snap aside
     // (a bridge's or a ledge's edge, a path node, a push off a wall or a monster): it goes to the offset and glides from rest. Along his way the
-    // deviation is left to the tracker below: a run moved in the game's ticks stands still a frame and jumps the next, along the way, again and
-    // again (an offset of its own took those for jerks one after another and left the camera metres behind at a long ease, 0.222.7's first try).
+    // look-at is taken as it is: forward and back are his own walking, exact (a run moved in the game's ticks stands still a frame and jumps the
+    // next along the way - an offset for that left the camera metres behind at a long ease, 0.222.7's first try).
     float jerk[3] = {0.0f, 0.0f, 0.0f};
     float asideJerk = 0.0f;
     {
         const float vl = std::sqrt(s.vel[0] * s.vel[0] + s.vel[2] * s.vel[2]);
         float ax = 0.0f, az = 0.0f;   // his way across the floor (none while he stands: all of a move is across it)
         if (vl > 2.0f) { ax = s.vel[0] / vl; az = s.vel[2] / vl; }
+        else if (walking) {   // setting off: his first move is his way (his own, never a jerk)
+            const float dl = std::sqrt(dev[0] * dev[0] + dev[2] * dev[2]);
+            if (dl > 1e-6f) { ax = dev[0] / dl; az = dev[2] / dl; }
+        }
         const float along = dev[0] * ax + dev[2] * az;
         const float cx = dev[0] - along * ax, cz = dev[2] - along * az;
         const float tol = std::max(kDvH * dt, kMinJerkH), len = std::sqrt(cx * cx + cz * cz);
@@ -267,24 +241,10 @@ inline Result StepGround(State& s, const float raw[3], float dt, float ms, bool 
         if (h > kMaxOffH) { const float k = kMaxOffH / h; s.off[0] *= k; s.off[2] *= k; s.offVel[0] = s.offVel[2] = 0.0f; }
         if (std::fabs(s.off[1]) > kMaxOffV) { s.off[1] = std::copysign(kMaxOffV, s.off[1]); s.offVel[1] = 0.0f; }
     }
-    // across the floor: the jerk-eased look-at, made even by the tracker (its target moved from the last frame's to this one's)
-    {
-        const float from[2] = {s.last[0] + s.prevOff[0], s.last[2] + s.prevOff[1]};
-        const float to[2] = {raw[0] + s.off[0], raw[2] + s.off[2]};
-        Track(s, from, to, dt, ms);
-        s.prevOff[0] = s.off[0]; s.prevOff[1] = s.off[2];
-        float dx = s.track[1][0] - raw[0], dz = s.track[1][1] - raw[2];
-        const float l = std::sqrt(dx * dx + dz * dz);
-        if (l > kMaxOffH) {   // held within the bounds: both stages pulled in by as much
-            const float k = kMaxOffH / l;
-            for (int st = 0; st < 2; ++st) {
-                s.track[st][0] = raw[0] + (s.track[st][0] - raw[0]) * k;
-                s.track[st][1] = raw[2] + (s.track[st][1] - raw[2]) * k;
-            }
-            dx *= k; dz *= k;
-        }
-        s.total[0] = dx; s.total[1] = s.off[1]; s.total[2] = dz;
-    }
+    // across the floor: the look-at as it is, but for the jerk aside eased (s.off). Along his way nothing is smoothed (Serg 2026-12-03: "в ходьбе
+    // должны сглаживаться только рывки по бокам и верх вниз а вперед назад движения должны быть точными"): the evenness tracker that stood here
+    // (0.222.7 - 0.228) made a run in the game's ticks even only by predicting it, ran past him at every stop and rolled back.
+    s.total[0] = s.off[0]; s.total[1] = s.off[1]; s.total[2] = s.off[2];
     s.last[0] = raw[0]; s.last[1] = raw[1]; s.last[2] = raw[2];
     for (int i = 0; i < 3; ++i) out[i] = raw[i] + s.total[i];
     r.did = (r.jerkH > 1e-4f || std::fabs(r.jerkV) > kMinJerkV) ? Did::Eased : Did::Followed;   // (the floor's small steps every frame: followed)
@@ -293,10 +253,10 @@ inline Result StepGround(State& s, const float raw[3], float dt, float ms, bool 
 
 
 // The anchor for this frame (as StepGround, on the look-at as the game has it): unpushed to the ground's terms, stepped, pushed back by the eased height.
-inline Result Step(State& s, const float raw[3], float dt, float ms, bool snap, float out[3]) {
+inline Result Step(State& s, const float raw[3], float dt, float ms, bool snap, float out[3], bool walking = false) {
     float g[3], og[3];
     Unshear(raw, g);
-    const Result r = StepGround(s, g, dt, ms, snap, og);
+    const Result r = StepGround(s, g, dt, ms, snap, og, walking);
     Shear(og, out);
     return r;
 }

@@ -214,6 +214,24 @@ int main() {
         const V3 b = ButtonAbove(at, up, 0.30f, 0.05f);
         Check(Near(b.y, 1.2f + 0.15f + 0.02f + 0.025f) && Near(b.x, 0.0f), "the button over the big map's top edge, centred");
     }
+    {   // the Rotate icon: small, inside the big map's top left corner, in front and on the hand
+        Check(Near(IconSide(1.2f), 0.084f), "in front (1.2 m): 8.4 cm");
+        Check(Near(IconSide(0.30f), 0.035f) && Near(IconSide(4.0f), 0.10f), "held to 3.5 - 10 cm");
+        const V3 at{0.0f, 1.5f, -1.3f}, right{1.0f, 0.0f, 0.0f}, up{0.0f, 1.0f, 0.0f};
+        const float w = 1.2f, h = 0.8f, s = IconSide(w);
+        const V3 c = IconCorner(at, right, up, w, h, s);
+        Check(Near(c.z, at.z), "in the map's plane");
+        Check(c.x - 0.5f * s > at.x - 0.5f * w && c.x - 0.5f * s - (at.x - 0.5f * w) < 0.25f * s, "inside the left edge, a fifth of it in");
+        Check(c.y + 0.5f * s < at.y + 0.5f * h && (at.y + 0.5f * h) - (c.y + 0.5f * s) < 0.25f * s, "inside the top edge, a fifth of it in");
+        Check(c.x < at.x - 0.4f * w && c.y > at.y + 0.3f * h, "in the top left corner, not the middle");
+        const V3 tr{0.0f, 0.0f, 1.0f}, tu{0.0f, 1.0f, 0.0f};   // a map turned (on the hand): along its own axes
+        const V3 t = IconCorner(at, tr, tu, 0.30f, 0.20f, IconSide(0.30f));
+        Check(Near(t.x, at.x) && t.z < at.z && t.y > at.y, "turned: along the map's own right and up");
+        Quad iq;   // the laser finds it there: the corner hits the icon, the middle does not
+        iq.at = c; iq.right = right; iq.up = up; iq.front = {0.0f, 0.0f, 1.0f}; iq.w = s; iq.h = s; iq.ok = true;
+        Check(RayQuad({c.x, c.y, 0.0f}, {0.0f, 0.0f, -1.0f}, iq, 4.0f).hit, "the laser at the corner: on the icon");
+        Check(!RayQuad({at.x, at.y, 0.0f}, {0.0f, 0.0f, -1.0f}, iq, 4.0f).hit, "the laser at the map's middle: not on it");
+    }
     {   // the big map in front: kept in the room, the lazy follow, the drag, the kept place
         const V3 eyes{0.0f, 1.6f, 0.0f};
         const Spot s = SpotFor(eyes, 0.0f, kDistM, kSideRad, kUpM);

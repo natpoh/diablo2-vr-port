@@ -2204,6 +2204,11 @@ uniform float GameBarShift < hidden = true; > = 0.0;   // uv, the toolbar alone:
 uniform bool GameMapOn < hidden = true; > = false;
 uniform float4 GameMapBox < hidden = true; > = float4(0.0, 0.0, 0.0, 0.0);
 uniform float GameMapShift < hidden = true; > = 0.0;   // uv, the map alone: + nearer, - farther (F3 [hud_floor] map_near)
+// [hud] npc_dialog_box_depth (vrcam vr/npc_box_place.h): an NPC's Talk / Trade / Cancel box cut out of the interface layer (its place emptied
+// there) and drawn back here moved apart per eye - + nearer, - farther - alone: the toolbar, the map and the rest keep their own depth.
+uniform bool GameTalkOn < hidden = true; > = false;
+uniform float4 GameTalkBox < hidden = true; > = float4(0.0, 0.0, 0.0, 0.0);   // uv: left, top, right, bottom
+uniform float GameTalkShift < hidden = true; > = 0.0;   // uv each eye: + nearer, - farther
 // [hud] map_rotate_flat (vrcam vr/map_turn.h RoundOnScreen): the map drawn round about the hero, seen from above and turned so the camera's
 // way is up. A screen point p: q = (p - Circle.xy) / Circle.zw (|q| > 1 outside: nothing), the share's uv = Hero + M q (M row-major 2 x 2).
 uniform bool GameMapTurnOn < hidden = true; > = false;
@@ -2228,6 +2233,8 @@ texture2D GameBarTex : D2R_GAME_BAR;
 texture2D GameMapTex : D2R_GAME_MAP;
 sampler2D GameBarSmp { Texture = GameBarTex; AddressU = CLAMP; AddressV = CLAMP; };
 sampler2D GameMapSmp { Texture = GameMapTex; AddressU = CLAMP; AddressV = CLAMP; };
+texture2D GameTalkTex : D2R_GAME_TALK;
+sampler2D GameTalkSmp { Texture = GameTalkTex; AddressU = CLAMP; AddressV = CLAMP; };
 
 // From above in stereo: the rest of the interface (labels over monsters, the
 // target's name, chat) taken out whole and laid on a plane tilted like the
@@ -2658,6 +2665,11 @@ float4 GamePieces(float2 uvIn, float eyeSign)
             const float4 c = GameCompass(at);   // the compass over the map
             p = float4(c.rgb + p.rgb * c.a, p.a * c.a);
         }
+    }
+    [branch] if (GameTalkOn)
+    {   // [hud] npc_dialog_box_depth: the NPC's talk box over the toolbar and the map, at its own depth
+        const float4 t = GamePiece(GameTalkSmp, GameTalkBox, src - float2(eyeSign * GameTalkShift, 0.0));
+        p = float4(t.rgb + p.rgb * t.a, p.a * t.a);
     }
     [branch] if (SwingOn)
     {

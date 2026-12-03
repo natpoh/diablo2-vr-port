@@ -277,6 +277,8 @@ inline constexpr Sig kSigs[] = {
     {"CursorSnap", 0x14F1D0, Kind::Ref, "E8 ?? ?? ?? ?? 84 C0 74 09 44 8B BF 44 05 00 00 EB 20", 0x226605, 0, 1, 5, 0, "0F B6 05 ?? ?? ?? ?? C3", nullptr, "laser pointer in menus", "Laser menus"},
     // call CursorSnap in the focus code
     {"FocusSnapCall", 0x867BD0, Kind::Code, "E8 ?? ?? ?? ?? 84 C0 0F 84 ?? ?? ?? ?? 48 8D 4C 24 30 E8 ?? ?? ?? ?? 48 8B 54 24 30 0F 57 C0", 0x867BD0, 0, 0, 0, 0, "E8 ?? ?? ?? ?? 84 C0 0F 84 ?? ?? ?? ??", nullptr, "laser pointer in menus", "Laser menus"},
+    // the UI system's global: its root panel at +0xC8, the root's pad cursor at +0x178 (the focus code's snap reads it)
+    {"UiSystem", 0x3440170, Kind::Ref, "48 8B 1D ?? ?? ?? ?? 48 83 BB C8 00 00 00 00 75 14 48 8D 4C 24 30", 0x846094, 0, 3, 7, 0, nullptr, nullptr, "the focus code's guard against a missing pad cursor", "Laser menus"},
     // UISystem mouse move, hooked
     {"UiPointerMove", 0x83F340, Kind::Code, "40 57 48 83 EC 20 48 8B F9 E8 ?? ?? ?? ?? 84 C0 74 08 B0 01", 0x83F340, 0, 0, 0, 0, "40 57 48 83 EC 20 48 8B F9 E8 ?? ?? ?? ??", nullptr, "laser pointer in menus", "Laser menus"},
     // UISystem left button down, hooked
@@ -381,6 +383,8 @@ inline constexpr Sig kSigs[] = {
     {"UnitToScreen", 0x76A7D0, Kind::Code, "4C 8B DC 55 56 57 41 57 49 8D 6B A8 48 81 EC 38 01 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45 A0 40 32 FF", 0x76A7D0, 0, 0, 0, 0, "4C 8B DC 55 56 57 41 57 49 8D 6B A8 48 81 EC 38 01 00 00", nullptr, "ordinary monsters' plates out", "Monster plates"},
     // return address of the monster plate's anchor helper (0xCE850) calling UnitToScreen
     {"UnitToScreenPlateRet", 0xCE87C, Kind::Code, "84 C0 74 55 0F 29 74 24 30 E8 ?? ?? ?? ?? 0F 28 F0 F3 0F 10 44 24 24", 0xCE87C, 0, 0, 0, 0, "84 C0 74 55 0F 29 74 24 30", nullptr, "ordinary monsters' plates out", "Monster plates"},
+    // NpcDialogPanel's placement of its box (panel): over the NPC, verticalOffset, the screen clamp - hooked
+    {"NpcBoxPlace", 0x2BC740, Kind::Code, "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 55 48 8B EC 48 83 EC 50 48 8D 55 D0 0F 29 74 24 40 48 8B D9 E8 ?? ?? ?? ??", 0x2BC740, 0, 0, 0, 0, "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 55 48 8B EC 48 83 EC 50 48 8D 55 D0 0F 29 74 24 40 48 8B D9", nullptr, "the NPC's talk box in the view's middle", "NPC talk box"},
     // client unit by (id, type): the hash row of the type, the bucket id & 0x7F, the chain at +0x158, called
     {"FindClientUnit", 0x9A5D0, Kind::Ref, "E8 ?? ?? ?? ?? 48 3B D8 75 04 B3 01 EB 02 32 DB 45 84 F6", 0x101A61, 0, 1, 5, 0, "4C 63 CA 48 8D 05 ?? ?? ?? ?? 8B D1 44 8B C1 49 8B C9", nullptr, "hit by touch", "Hit by touch"},
     // client unit hash: 6 rows of 128 unit pointers, row = type * 0x400

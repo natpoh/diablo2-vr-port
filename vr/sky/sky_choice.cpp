@@ -112,6 +112,10 @@ FogNumbers GameFogNumbersNow() {
     }
     return n;
 }
+// ... and where those numbers come from, for the game fog's log line (shared/draw_distance.h FogSource)
+const char* GameFogSourceNow() {
+    return drawdistance::FogSource(ArcaneOwnFog(), g_underground.load(), ViewDistanceStop() ? g_set.tableDistance.load() : 0);
+}
 // [fog] game_fog_cover: the distance round the hero past which the step before the effects lays the fog's colour whole. VR F3 full width
 // (Serg 2026-11-11 on 0.212.3: "проверил в режиме F3 - туман не работает, он работает только в режиме F4") measures the game's fog from the
 // head high over the diorama - the cover as its start and end, the same rings round the hero

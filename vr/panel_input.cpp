@@ -54,6 +54,7 @@
 #include "typed_keys.h"   // [openxr] laser_typing: a real key lets the keyboard layout in (Keep)
 #include "view_gate.h"
 #include "panel_input.h"
+#include "focus_snap_guard.h"   // the focus code's snap with no pad cursor (the 0.228.0 crash at 0x867C97)
 #include "plate_world.h"   // [hud] monster_bar_room: the plate hangs on the anchor only in the pad's layout
 #include "sigscan.h"
 #include "ally_portraits_wire.h"   // [hud] allies_merc_click: the key (MercKeyOn)
@@ -106,6 +107,8 @@ const uint8_t kSigKeyState[21] = {0x48,0x83,0xEC,0x28,0xFF,0x15,0x86,0x6E,0xAA,0
 constexpr uint64_t RVA_MERC_CURSOR_DROP = 0x161946;
 const uint8_t kSigMercCursorDrop[13] = {0xE8,0xC5,0x64,0xF1,0xFF,0x84,0xC0,0x0F,0x84,0x67,0x04,0x00,0x00};
 constexpr ULONGLONG kLeaseMs = 300;
+// the UI system's global (game_sigs.h UiSystem): its root panel at +0xC8, the root's pad cursor at +0x178 (vr/focus_snap_guard.h)
+constexpr uint64_t RVA_UI_SYSTEM = 0x3440170;
 
 using ActivityFn = bool (*)(void* event);
 using RequestFn = bool (*)(int method);
@@ -129,6 +132,9 @@ std::atomic<ULONGLONG> g_until{0};   // GetTickCount64: the laser owns the point
 std::atomic<bool> g_pointing{false};  // the focus follows the pointer (not the pad)
 std::atomic<int> g_padLayout{-1};     // UiTick: the game's layout now - 1 the controller's, 0 the mouse's, -1 not known
 thread_local bool t_pointer = false;  // inside the UI's pointer handling, the laser's
+std::atomic<uintptr_t> g_focusSnapRet{0};   // the focus code's CursorSnap call: its return address (FocusSnapCall + 5)
+std::atomic<uintptr_t> g_uiSystem{0};       // the UiSystem global's address (0: not found - the snap as the game answers it)
+std::atomic<uint32_t> g_snapGuarded{0};     // the focus code's snaps answered "no" for want of a pad cursor
 
 KeyFn g_origKey = nullptr;
 bool g_keyIn = false;                     // the timer thread's: the key-state hook is in
@@ -222,7 +228,26 @@ int HookKeyState(int vk) {
     }
     return g_origKey(vk);
 }
-bool HookCursorSnap() { return !t_pointer && g_origCursorSnap(); }
+bool ReadPtr(uintptr_t at, uintptr_t* out) {
+    __try { *out = *reinterpret_cast<const uintptr_t*>(at); return true; } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+// The snap query: no snap inside the laser's pointer handling (as ever); and at the focus code's own call, none while the pad's cursor it
+// would snap is not there - that code reads the cursor's snap radius with no check (vr/focus_snap_guard.h: the 0.228.0 crash at 0x867C97).
+bool HookCursorSnap() {
+    if (t_pointer) return false;
+    const bool atFocus = (uintptr_t)_ReturnAddress() == g_focusSnapRet.load(std::memory_order_relaxed);
+    if (focussnap::Judge(atFocus, g_uiSystem.load(std::memory_order_relaxed), &ReadPtr) == focussnap::Verdict::NoCursor) {
+        const uint32_t n = g_snapGuarded.fetch_add(1, std::memory_order_relaxed) + 1;
+        if (n == 1 || n == 100 || n == 10000) {
+            char b[300];
+            snprintf(b, sizeof b, "vrcam: focus - the game's focus code asked to snap to its pad cursor, and there is none: no snap this time "
+                                  "(the game would read the missing cursor - the 0.228.0 crash at 0x867C97; %u time(s) so far)", n);
+            Log(b);
+        }
+        return false;
+    }
+    return g_origCursorSnap();
+}
 void HookDispatch(const void* message) {
     uint64_t target = 0, command = 0;
     if (message) { memcpy(&target, message, 8); memcpy(&command, (const char*)message + 0x88, 8); }
@@ -358,7 +383,18 @@ void Install() {
     if (!g_in.activity) g_in.activity = d2rsig::Hook(RVA_INPUT_ACTIVITY, kSigInputActivity, sizeof kSigInputActivity, (void*)&HookActivity, (void**)&g_origActivity);
     if (!g_in.dispatch) g_in.dispatch = d2rsig::Hook(RVA_UI_DISPATCH, kSigUiDispatch, sizeof kSigUiDispatch, (void*)&HookDispatch, (void**)&g_origDispatch);
     if (!g_in.focus) g_in.focus = d2rsig::Hook(RVA_FOCUS_UPDATE, kSigFocusUpdate, sizeof kSigFocusUpdate, (void*)&HookFocus, (void**)&g_origFocus);
-    if (!g_in.snap) g_in.snap = d2rsig::Hook(RVA_CURSOR_SNAP, kSigCursorSnap, sizeof kSigCursorSnap, (void*)&HookCursorSnap, (void**)&g_origCursorSnap);
+    if (!g_in.snap) {
+        // the focus code's guard, before the snap's hook can be called: its call site (checked above with the rest) and the UI system's global
+        if (const uintptr_t call = d2rsig::Addr(RVA_FOCUS_SNAP_CALL)) g_focusSnapRet.store(call + 5);   // (the call is 5 bytes)
+        g_uiSystem.store(d2rsig::Addr(RVA_UI_SYSTEM));
+        static bool told = false;
+        if (!told) {
+            told = true;
+            Log(g_uiSystem.load() ? "vrcam: focus - the focus code's snap is skipped while the game has no pad cursor to snap (UiSystem found)"
+                                  : "vrcam: focus - UiSystem NOT found: the focus code's snap as the game answers it, with or without a pad cursor");
+        }
+        g_in.snap = d2rsig::Hook(RVA_CURSOR_SNAP, kSigCursorSnap, sizeof kSigCursorSnap, (void*)&HookCursorSnap, (void**)&g_origCursorSnap);
+    }
     // D2RLoader 1.4 hooks the UI dispatch itself (its UI message listeners). Ours goes on top of it; where the loader will not
     // have that, the laser goes in without it rather than not at all (without any of them every menu is in the mouse layout):
     // the dispatch's own Context is then missing - a panel a laser click opens may see the mouse layout for that message.
