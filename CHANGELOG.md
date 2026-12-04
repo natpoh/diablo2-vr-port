@@ -1,5 +1,12 @@
 # What's new in D2R VR
 
+## 0.229.1
+
+- **Fixed: the game froze soon after entering a game in 0.229.0** (often right at "loading" or a minute in, under D2RLoader 1.4): when the
+  game did not answer the render size within a second, 0.229.0 asked again in a way Windows hands to the game in the middle of whatever it
+  is doing, and the game then waited for itself. The request is now asked again the way it always was, taken by the game in its own time.
+  From your crash reports and urzhya's report - thank you.
+
 ## 0.229.0
 
 Loot beams on with a filter per item type, the NPC's talk box in front of you, and a smooth camera that no longer rolls back.

@@ -32,9 +32,12 @@ struct Win32Env {
     }
     bool IsWindow(HWND h) const { return ::IsWindow(h) != FALSE; }
     bool Post(HWND h, UINT m) const { return PostMessageW(h, m, 0, 0) != FALSE; }
-    // A sent message from another thread, not waited for: the window's thread takes it inside its next GetMessage / PeekMessage, straight to the
-    // window's procedure - a loop that takes posted messages off its queue without dispatching them does not lose it.
-    bool Send(HWND h, UINT m) const { return SendNotifyMessageW(h, m, 0, 0) != FALSE; }
+    // The request again (an unanswered one, Request): POSTED again, like the first. 0.229.0 sent it (SendNotifyMessageW), and a sent message runs
+    // the window's procedure inside whatever call of the window's thread takes sent messages - in the middle of the game's loading or drawing.
+    // The game's WM_SIZE there waited for a lock its own thread held: 4 of 5 hang reports on 0.229.0 (2026-12-04, three players; the draw thread
+    // in Handle's WM_SIZE call under KiUserCallbackDispatcher, 30 - 100 s after the start, right after the interface was laid out again). A post
+    // is taken only by the game's own loop, at its own time, as every request before 0.229 was.
+    bool Send(HWND h, UINT m) const { return PostMessageW(h, m, 0, 0) != FALSE; }
     uint64_t Now() const { return GetTickCount64(); }
     bool Client(HWND h, Size* out) const {
         RECT rc{};

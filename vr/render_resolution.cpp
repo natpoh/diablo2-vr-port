@@ -297,8 +297,8 @@ void Update(HWND window, bool running, Size recommended, Size maximum, Size outp
         const uint32_t resends = g_window.Unanswered();
         if (resends != toldResends && toldResends < 6) {
             toldResends = resends;
-            Say("vrcam: render size - the game's window did not answer the size asked for in %llu s (posted to it): sent again past its message "
-                "loop (%u time(s) so far this game)", (unsigned long long)(RenderWindow::kUnansweredMs / 1000), resends);
+            Say("vrcam: render size - the game's window did not answer the size asked for in %llu s (posted to it): posted again "
+                "(%u time(s) so far this game)", (unsigned long long)(RenderWindow::kUnansweredMs / 1000), resends);
         }
     }
     if (d.want != toldWant) {
