@@ -5,6 +5,7 @@
 #include "../menu_ready.h"  // no window move and no mouse message before the game's menus exist (crash group J)
 #include "../key_capture_wire.h"   // the overlays' "press a key"
 #include "../render_window.h"   // [openxr] square_window_one_step: vrres::g_windowFollow (SquareFollowNow below)
+#include "../wasd_guard.h"      // [input] wasd_guard: W A S D's presses never the game's while they walk
 
 using namespace D2RL;
 using namespace vrc;   // as in vrcam.cpp
@@ -153,9 +154,41 @@ LRESULT CALLBACK GameWndProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     } else if (msg == WM_CHAR || msg == WM_SYSCHAR) {
         if (FlatPickupKeyWanted((unsigned)(w >= 'a' && w <= 'z' ? w - ('a' - 'A') : w))) return 0;
     }
-    if ((msg == WM_KEYDOWN || msg == WM_CHAR) && (ShooterActive() || VrKeyWalk()) && !ChatOpen()) {
-        const WPARAM k = msg == WM_CHAR && w >= 'a' && w <= 'z' ? w - ('a' - 'A') : w;
-        if (k == 'W' || k == 'A' || k == 'S' || k == 'D') return 0;
+    // [input] wasd_guard (vr/wasd_guard.h): also Alt + W A S D (system keys) and a held key's repeats once the walk stopped being ours for a
+    // moment (a panel, a load, F9, a view key) - for the game each was a new press: W swapped weapons mid-walk. Unticked: the rule above as
+    // before, and a line (20 at most) each time a press the guard would drop reaches the game.
+    if (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN || msg == WM_KEYUP || msg == WM_SYSKEYUP || msg == WM_CHAR || msg == WM_SYSCHAR) {
+        static wasdguard::Guard guard;   // this window's thread only (unticked: kept as a shadow, for the log)
+        wasdguard::In in;
+        in.msg = msg == WM_KEYDOWN ? wasdguard::Msg::KeyDown : msg == WM_SYSKEYDOWN ? wasdguard::Msg::SysKeyDown : msg == WM_KEYUP ? wasdguard::Msg::KeyUp
+               : msg == WM_SYSKEYUP ? wasdguard::Msg::SysKeyUp : msg == WM_CHAR ? wasdguard::Msg::Char : wasdguard::Msg::SysChar;
+        in.code = (unsigned)w;
+        if (wasdguard::IndexOf(in) >= 0) {   // (only W A S D ask the gates)
+            in.repeat = (l & (1 << 30)) != 0;
+            in.ours = ShooterActive() || VrKeyWalk();
+            in.chat = in.ours || guard.Held(wasdguard::IndexOf(in)) ? ChatOpen() : false;
+            const bool old = wasdguard::OldDrop(in), drop = guard.Drop(in);
+            static int told = 0;          // the log: 20 lines at most ...
+            static uint8_t saidPress = 0; // ... one a press (cleared at its key-up)
+            const uint8_t bit = uint8_t(1u << wasdguard::IndexOf(in));
+            if (in.msg == wasdguard::Msg::KeyUp || in.msg == wasdguard::Msg::SysKeyUp) saidPress &= uint8_t(~bit);
+            const bool say = drop && !old && told < 20 && !(saidPress & bit) &&
+                             (in.msg == wasdguard::Msg::KeyDown || in.msg == wasdguard::Msg::SysKeyDown);
+            if (say) { ++told; saidPress |= bit; }
+            if (g_set.wasdGuard.load() ? drop : old) {
+                if (say) {
+                    LogF("vrcam: W A S D - %s %c kept from the game: %s ([input] wasd_guard)", in.msg == wasdguard::Msg::SysKeyDown ||
+                         in.msg == wasdguard::Msg::SysChar ? "Alt +" : "held", "WASD"[wasdguard::IndexOf(in)],
+                         in.ours ? "a system key (Alt held) while they walk" : "its press was ours, the walk stopped for a moment with it still held");
+                }
+                return 0;
+            }
+            if (say)   // (unticked: the old rule let it through)
+                LogF("vrcam: W A S D - %s%c went to the game while walking (%s) - the game's own command on that key (W: swap weapons) may "
+                     "fire; [input] wasd_guard keeps it", in.msg == wasdguard::Msg::SysKeyDown ? "Alt + " : "", "WASD"[wasdguard::IndexOf(in)],
+                     in.ours ? "a system key: Alt held" : "a held key's repeat: its press was dropped, then the walk stopped being ours for a moment "
+                                                         "(a panel, a load, F9 or a view key), so for the game it is a new press");
+        }
     }
     // Flat with the keyboard move: the game stays in mouse mode, so the mouse is
     // the game's - its pointer kept in the window's middle (MouseTick), a click

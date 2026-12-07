@@ -154,7 +154,7 @@ Source: "payload\bodywalk_portable\force_lite_mode.txt"; DestDir: "{#PortableDir
 [Tasks]
 ; an update only (a build of the mod is there): the installed build backed up first, into mods\D2R-VR\build_backups (build_backup.inc). Ticked unless
 ; the player's d2r_vr.ini says [support] build_backup_before_update=0 (CurPageChanged sets it from there when the page first shows for a folder)
-Name: "buildbackup"; Description: "Back up the installed D2R VR build first (about 250 MB) - D2R VR Settings > Home > Build backups can put it back"; GroupDescription: "Update:"; Check: BuildInstalledHere
+Name: "buildbackup"; Description: "Back up the installed D2R VR build first (about 250 MB) - D2R VR Authentic Settings > Home > Build backups can put it back"; GroupDescription: "Update:"; Check: BuildInstalledHere
 
 #ifdef RoomsPlugin
 [Tasks]

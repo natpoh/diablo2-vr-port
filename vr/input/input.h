@@ -173,6 +173,7 @@ bool PointRayDebugNow(PointRayDebug* out);
 void PortalOvalTick();           // [input] flat_portal_no_oval (flat), [render] portal_no_oval (VR)
 bool PortalClass(uint32_t cls);
 int ObjectKindOf(uint32_t cls);   // an object's kind by its Objects.txt id (flat_pick_obj.inc: 4 portal, 5 waypoint, 6 stairs / trap door), 0 none
+bool ObjectAimFromFeet(uint32_t cls, float* dx, float* dy);   // [input] portal_aim_box (vr/obj_box.h): cells from its feet to its selection box's middle
 // [input] walk_enter (vr/walk_enter.h, vr/input/spell_aim.cpp): VR F4, walking into a portal or a level warp enters it. WalkEnterFrame: once a
 // frame (VrFrame); WalkEnterGameTick: the game's thread, in the interact target's lookup - the game's reach and line test for the target offered;
 // WalkEnterPressTarget: the unit the pad's A is pressed on now (0 none) - ApplyActions presses interact, the interact lookups answer it.

@@ -9,6 +9,7 @@
 #include "../flat_lob_cells.h"  // [input] flat_potion_walls
 #include "../potion_hide.h"     // [input] flat_potion_bottle: the game's own potion hidden while ours flies
 #include "../shot_release.h"    // the shot at release: the hero's arrow turned at the server's create
+#include "../obj_box.h"         // [input] portal_aim_box: an object's own selection box from the game's Objects.txt
 
 using namespace D2RL;
 using namespace vrc;   // as in vrcam.cpp
@@ -199,6 +200,22 @@ std::atomic<float> g_portalForceX{0.0f}, g_portalForceZ{0.0f};
 void* PortalHeroUnit();   // (below, with HeroAnimMode's unit)
 bool PortalClass(uint32_t cls) { return cls < (uint32_t)flatobj::kObjN && flatbody::ObjKind(flatobj::kObj[cls]) == 4; }
 int ObjectKindOf(uint32_t cls) { return cls < (uint32_t)flatobj::kObjN ? flatbody::ObjKind(flatobj::kObj[cls]) : 0; }
+// [input] portal_aim_box (vr/obj_box.h): the cells to add to a portal's, a waypoint's or a stairs object's feet (its cell's middle) for the point
+// the game's own hover finds it at - the middle of its selection box; false (key off, another kind, no box of its own): the feet stay. Any thread.
+bool ObjectAimFromFeet(uint32_t cls, float* dx, float* dy) {
+    if (!g_set.portalAimBox.load() || !objbox::AimFromFeet(cls, ObjectKindOf(cls), dx, dy)) return false;
+    static std::atomic<uint32_t> told[20] = {};   // once for each of the first few classes
+    for (auto& t : told) {
+        uint32_t was = 0;
+        if (t.compare_exchange_strong(was, cls + 1)) {   // a free slot: this class's first time
+            LogF("vrcam: the game's mouse point on object class %u (kind %d) at its own selection box's middle, %.1f / %.1f cells from its feet "
+                 "([input] portal_aim_box)", cls, ObjectKindOf(cls), *dx, *dy);
+            break;
+        }
+        if (was == cls + 1) break;   // told already
+    }
+    return true;
+}
 bool PortalUnderPointer() {
     void* hero = PortalHeroUnit();
     if (!hero || g_mapClick.load() != 1) return false;   // (the map click's hook in: ClientIndex's and HoverUnit's bytes checked)
@@ -242,6 +259,7 @@ bool VrMouseGround(void* mgr, float* x, float* y, uint64_t pixel, bool gameOk) {
     if (!BodyCell(o, d, tFloor, &hit, &c, &n)) return gameOk;
     *x = hit.cellX;
     *y = hit.cellZ;
+    if (float bx = 0.0f, by = 0.0f; !c.body && ObjectAimFromFeet(c.cls, &bx, &by)) { *x += bx; *y += by; }   // [input] portal_aim_box
     static ULONGLONG told = 0;
     if (GetTickCount64() - told > 10000) {
         told = GetTickCount64();
@@ -1086,6 +1104,7 @@ bool HookMouseGround(void* mgr, float* x, float* y, uint64_t pixel) {
                 }
                 *x = hit.cellX;
                 *y = hit.cellZ;
+                if (float bx = 0.0f, by = 0.0f; !c.body && ObjectAimFromFeet(c.cls, &bx, &by)) { *x += bx; *y += by; }   // [input] portal_aim_box
                 if (c.body && !c.npc) NoteFlatAimBody(o, d, hit.t);   // [body] flat_aim_tilt_target: the swing's arms come to this point
                 static bool told = false;
                 if (!told) {

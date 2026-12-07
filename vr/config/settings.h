@@ -257,6 +257,8 @@ struct Settings {
     // [render] ao_vr / ao_vr_radius_m (2026-11-13, vr/ao_vr.h): the game's AO with a radius for our eyes (metres) in F4; off: the game's
     std::atomic<bool>  aoVr{true};
     std::atomic<float> aoVrRadiusM{0.3f};
+    // [render] ao_vr_behind (2026-12-07, Serg on 0.230.0: "почему на ф2 трава черная"): the same radius behind the hero (F2, flat and VR)
+    std::atomic<bool>  aoVrBehind{true};
     std::atomic<float> gameArcaneFogStart{150.0f}, gameArcaneFogEnd{600.0f};
     std::atomic<bool>  arcaneFogIntoSky{true};
     std::atomic<float> fogBlur{3.0f};      // the fog over a 5x5 grid this many pixels apart: holes and specks in the depth melt away
@@ -377,7 +379,7 @@ struct Settings {
     std::atomic<uint32_t> lootBeamsGroups{0};        // [hud] loot_beams_unique .. loot_beams_other: the ticked groups, lootbeams::Group bits
     std::atomic<int>   lootBeamsRuneMin{1};          // [hud] loot_beams_rune_min: the least rune that counts as valuable, 1 (El) .. 33 (Zod)
     std::atomic<float> lootBeamsBrightness{100.0f};  // [hud] loot_beams_brightness: 10 .. 100 %
-    std::atomic<bool>  flatPotionArc{false};         // [input] flat_potion_arc: flat F2 / F3, a throwing potion aimed with an arc and a circle, stopped by a monster on the way (vr/flat_lob.h)
+    std::atomic<bool>  flatPotionArc{true};          // [input] flat_potion_arc: flat F2 / F3, a throwing potion aimed with an arc and a circle, stopped by a monster on the way (vr/flat_lob.h)
     std::atomic<float> flatPotionMaxCells{25.0f};   // [input] flat_potion_max_cells: ... the circle's farthest from the hero (flatlob::ClampMaxCells)
     std::atomic<bool>  flatPotionAimEnemy{true};    // [input] flat_potion_aim_enemy: ... the crosshair on a hostile monster within the cap throws at it
     std::atomic<bool>  flatPotionWalls{true};       // [input] flat_potion_walls: ... walls, closed doors and solid objects stop it (the game's collision cells, vr/flat_lob_cells.h)
@@ -413,6 +415,8 @@ struct Settings {
     std::atomic<bool>  flatWalkEnterWaypoints{false}; // [input] flat_walk_enter_waypoints
     std::atomic<float> flatWalkEnterRadius{2.0f};// [input] flat_walk_enter_radius: cells
     std::atomic<int>   walkEnterDelay{150};      // [input] walk_enter_delay_ms: how long that near, walking at it, before it is entered
+    std::atomic<bool>  portalAimBox{false};      // [input] portal_aim_box: F2 / F3, the game's mouse point on a portal / waypoint / stairs object at its own selection box's middle, not its feet (vr/obj_box.h)
+    std::atomic<bool>  wasdGuard{false};         // [input] wasd_guard: W A S D's presses never the game's while they walk - Alt's system keys, a held key's repeats (vr/wasd_guard.h)
     std::atomic<bool>  roomStitch{true};         // [render] room_stitch: a room built meets its built neighbour nearest the hero (D2R VR Unleashed, Cal; every view; on since 0.209.9)
     std::atomic<bool>  terrainHeights{false};    // [render] terrain_heights: each ground tile at its own floor's height, stitched to its neighbours (vr/terrain_heights.h)
     std::atomic<bool>  findPrevMatrix{false};

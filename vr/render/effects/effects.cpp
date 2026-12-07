@@ -1644,7 +1644,10 @@ void PresentCommon(reshade::api::effect_runtime* rt, HWND wnd, ID3D12Device* dev
         const float metres = g_set.aoVrRadiusM.load();
         const float upm = std::max(1.0f, ViewHeight()) / UserEyeHeightM();   // (the world's units a metre, as the body's)
         const bool eyeLevel = viewgate::F4() || (FlatRules() && g_enabled.load() && !ThirdPerson() && !Overhead());   // (flat F3, VR F5)
-        aovr::Frame(g_set.aoVr.load() && metres > 0.0f && g_inWorld.load() && eyeLevel, metres * upm, metres);
+        // [render] ao_vr_behind (Serg 2026-12-07 on 0.230.0: "почему на ф2 трава черная" - F2 black, F3 fine): the camera behind the hero
+        // stands a few metres from the grass too - the same radius there (flat F2 and VR F2)
+        const bool behind = g_set.aoVrBehind.load() && g_enabled.load() && ThirdPerson() && !Overhead();
+        aovr::Frame(g_set.aoVr.load() && metres > 0.0f && g_inWorld.load() && (eyeLevel || behind), metres * upm, metres);
     }
     vcache::Apply(g_set.vcache.load(std::memory_order_relaxed), g_set.vcacheHow.load(std::memory_order_relaxed), &Log);   // [render] vcache: on the draw thread (its priority); only when it changes
     // [render] fx_fence: the next frame's pass waits for these effects; by turns ([stereo] turn_fx_fence) for its overlays too - marked after them

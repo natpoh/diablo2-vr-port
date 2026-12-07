@@ -874,6 +874,7 @@ void LoadSettings() {
     g_set.gameFogSkyOffAxis.store(IniB(L"fog", L"game_fog_sky_off_axis", true));
     g_set.aoVr.store(IniB(L"render", L"ao_vr", true));
     g_set.aoVrRadiusM.store(std::clamp(IniF(L"render", L"ao_vr_radius_m", 0.3f), 0.05f, 5.0f));
+    g_set.aoVrBehind.store(IniB(L"render", L"ao_vr_behind", true));
     g_set.fogCaves.store(IniB(L"fog", L"caves", false));
     g_set.gameFogCaves.store(IniB(L"fog", L"game_fog_caves", g_set.fogCaves.load()));
     g_set.fogEaseIn.store(IniB(L"fog", L"ease_in", true));
@@ -1235,7 +1236,7 @@ void LoadSettings() {
     g_set.lootBeamsRuneMin.store(std::clamp((int)IniF(L"hud", L"loot_beams_rune_min", 1.0f), 1, 33));
     g_set.lootBeamsBrightness.store(std::clamp(IniF(L"hud", L"loot_beams_brightness", 100.0f), 10.0f, 100.0f));
     // [input] flat_potion_arc / flat_potion_max_cells / flat_potion_aim_enemy (vr/flat_lob.h; Serg 2026-12-01: a thrown potion flew off the edge of the picture)
-    g_set.flatPotionArc.store(IniB(L"input", L"flat_potion_arc", false));   // new, off until tested in the game (Serg 2026-12-01: "on by default in the next build if it is fine")
+    g_set.flatPotionArc.store(IniB(L"input", L"flat_potion_arc", true));   // on since 0.230 (Serg 2026-12-01: "on by default in the next build if it is fine"; Pavel tested it 2026-12-07)
     g_set.flatPotionMaxCells.store(flatlob::ClampMaxCells(IniF(L"input", L"flat_potion_max_cells", flatlob::kDefaultMaxCells)));
     g_set.flatPotionAimEnemy.store(IniB(L"input", L"flat_potion_aim_enemy", true));
     g_set.flatPotionWalls.store(IniB(L"input", L"flat_potion_walls", true));
@@ -1268,6 +1269,8 @@ void LoadSettings() {
     g_set.flatWalkEnterWaypoints.store(IniB(L"input", L"flat_walk_enter_waypoints", false));
     g_set.flatWalkEnterRadius.store(std::clamp(IniF(L"input", L"flat_walk_enter_radius", 2.0f), 0.5f, 5.0f));
     g_set.walkEnterDelay.store(std::clamp((int)IniF(L"input", L"walk_enter_delay_ms", 150.0f), 0, 2000));
+    g_set.portalAimBox.store(IniB(L"input", L"portal_aim_box", false));   // vr/obj_box.h; live
+    g_set.wasdGuard.store(IniB(L"input", L"wasd_guard", false));          // vr/wasd_guard.h; live
     // ([render] floors_stay, was keep_room_heights, removed in 0.209.9: room_stitch fixes the same step - a kept ini's line is ignored)
     g_set.roomStitch.store(IniB(L"render", L"room_stitch", true));             // (D2R VR Unleashed's room stitch, Cal - on since 0.209.9)
     // ([ceiling] top_from_level, D2R VR Unleashed's ceiling top, removed after 0.210.4 - Serg 2026-11-10: it lifted our ceilings; a kept line is ignored)

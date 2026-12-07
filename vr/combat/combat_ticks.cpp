@@ -74,27 +74,42 @@ void FlatPortalFrame() {
     in.heroZ = gz;
     in.radius = g_set.portalAutoRadius.load();
     in.delayMs = g_set.portalAutoDelay.load();
+    bool aimForce = false;
+    float aimForceX = 0.0f, aimForceZ = 0.0f;
     if (in.wanted) {   // the nearest portal on the grid (the grid has no height): an object of kind 4, its static path's tile
         const uintptr_t table = d2rsig::Addr(RVA_FLAT_UNITS);
         auto read = [](void* d, uintptr_t src, size_t n) { return src >= 0x10000 && SafeRead(d, (const void*)src, n); };
-        float best = 1e30f;
+        float best = 1e30f, aimX = 0.0f, aimZ = 0.0f;
         unitscan::EachUnit(read, table, 2, [&](uintptr_t, const unitscan::Unit& u) {
             if (!PortalClass(unitscan::Field32(u, unitscan::kOffClass))) return true;
             uint32_t tile[2] = {};
             if (!read(tile, unitscan::Field64(u, unitscan::kOffPath) + 0x10, sizeof tile) || tile[0] > 200000u || tile[1] > 200000u) return true;
             const float px = 2.0f * tile[0] + 1.0f, pz = 2.0f * tile[1] + 1.0f, d2 = (px - gx) * (px - gx) + (pz - gz) * (pz - gz);
-            if (d2 < best) { best = d2; in.portalX = px; in.portalZ = pz; }
+            if (d2 < best) {
+                best = d2;
+                in.portalX = px;
+                in.portalZ = pz;
+                // [input] portal_aim_box: the click's point where the game's own hover finds it (its selection box's middle), not its feet -
+                // the distance stays the feet's (world units: twice the cell)
+                float bx = 0.0f, by = 0.0f;
+                aimX = px;
+                aimZ = pz;
+                if (ObjectAimFromFeet(unitscan::Field32(u, unitscan::kOffClass), &bx, &by)) { aimX += 2.0f * bx; aimZ += 2.0f * by; }
+            }
             return true;
         });
         in.portal = best < 1e29f;
         in.dist = in.portal ? sqrtf(best) : 0.0f;
+        aimForce = in.portal;
+        aimForceX = aimX;
+        aimForceZ = aimZ;
     }
     in.hoverIsPortal = g_portalHover.load(std::memory_order_acquire);
     const portalauto::Out o = machine.Step(in);
     if (!autoOn && idle && !o.up) return;   // (the mouse's point left to [input] flat_walk_enter's click, which shares it)
     if (o.force) {
-        g_portalForceX.store(o.forceX);
-        g_portalForceZ.store(o.forceZ);
+        g_portalForceX.store(aimForce ? aimForceX : o.forceX);   // ([input] portal_aim_box: the nearest portal's box point; else its feet, as the machine says)
+        g_portalForceZ.store(aimForce ? aimForceZ : o.forceZ);
         if (!g_portalForce.exchange(true, std::memory_order_release)) g_portalHover.store(false);   // a new aim: the hover found from now on
     } else {
         g_portalForce.store(false, std::memory_order_release);

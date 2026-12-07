@@ -459,6 +459,43 @@ begin
   end;
 end;
 
+// Walking into a portal, stairs or a cave no longer enters it by default (Serg 2026-12-07, 0.230: "отключить по умолчанию вход в телепорт
+// автоматически, оставить по нажатию на портал" - all of it, portals and stairs): [input] walk_enter (VR F4), flat_walk_enter and portal_auto
+// (flat F2 / F3) shipped 1 in 0.226 - 0.229, 0 since 0.230. Once, at the first update that has the mark [support] walk_click_0230: a kept 1
+// becomes 0. Ticked again after that, it stays.
+procedure MoveToWalkClick0230(Ini: String);
+var
+  K: TArrayOfString;
+  I: Integer;
+begin
+  if not IniWasThere then Exit;   // a first install: the shipped default is 0 already
+  if GetIniString('support', 'walk_click_0230', '<none>', Ini) <> '<none>' then Exit;
+  SetArrayLength(K, 3);
+  K[0] := 'walk_enter';
+  K[1] := 'flat_walk_enter';
+  K[2] := 'portal_auto';
+  for I := 0 to 2 do
+    if IniValue(GetIniString('input', K[I], '<none>', Ini)) = '1' then
+    begin
+      SetIniString('input', K[I], '0', Ini);
+      Log('d2r_vr.ini: [input] ' + K[I] + '=1 -> 0 (0.230: a portal or stairs entered by a click or the interact button, not by walking in; once)');
+    end;
+end;
+
+// Flat F2 / F3: a throwing potion aimed with an arc and a circle ([input] flat_potion_arc) shipped 0 in 0.227 - 0.229 (new, untested), on since
+// 0.230 (Pavel tested it 2026-12-07). Once, at the first update that has the mark [support] flat_potion_arc_0230: a kept 0 becomes 1. Unticked
+// again after that, it stays.
+procedure MoveToPotionArc0230(Ini: String);
+begin
+  if not IniWasThere then Exit;   // a first install: the shipped default is 1 already
+  if GetIniString('support', 'flat_potion_arc_0230', '<none>', Ini) <> '<none>' then Exit;
+  if IniValue(GetIniString('input', 'flat_potion_arc', '<none>', Ini)) = '0' then
+  begin
+    SetIniString('input', 'flat_potion_arc', '1', Ini);
+    Log('d2r_vr.ini: [input] flat_potion_arc=0 -> 1 (0.230: flat throwing potions aimed with an arc, on for everyone; once)');
+  end;
+end;
+
 procedure ApplyIni(Dir: String);
 var
   Ini, Def: String;
@@ -492,6 +529,8 @@ begin
     MoveToPortalOval0226(Ini);    // (the same: its mark [support] portal_oval_0226 is one of them)
     MoveToFogScanSafe0227(Ini);   // (the same: its mark [support] fog_scan_safe_0227 is one of them)
     MoveToLootBeams0229(Ini);     // (the same: its mark [support] loot_beams_0229 is one of them)
+    MoveToWalkClick0230(Ini);     // (the same: its mark [support] walk_click_0230 is one of them)
+    MoveToPotionArc0230(Ini);     // (the same: its mark [support] flat_potion_arc_0230 is one of them)
     Secs := TStringList.Create;
     Keys := TStringList.Create;
     Vals := TStringList.Create;

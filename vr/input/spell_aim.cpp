@@ -736,7 +736,12 @@ void WalkEnterFrame() {
         g_walkEnterPress.store(0);
     }
     // flat: the mouse's click on it
-    if (o.started && mode == Mode::Flat && c) click.Start(now, c->unit, c->x, c->y, in.areaGen);
+    if (o.started && mode == Mode::Flat && c) {
+        // [input] portal_aim_box: an object's point where the game's own hover finds it (its selection box's middle), not its feet
+        float ax = c->x, ay = c->y, bx = 0.0f, by = 0.0f;
+        if (c->type == walkenter::kObjectType && ObjectAimFromFeet(c->cls, &bx, &by)) { ax += bx; ay += by; }
+        click.Start(now, c->unit, ax, ay, in.areaGen);
+    }
     const uintptr_t aimed = click.unit();
     const walkenter::ClickOut k = click.Step(now, mode == Mode::Flat && in.wanted, in.areaGen, aimed && g_portalHover.load(std::memory_order_acquire),
                                              ClickLookupHooked());
@@ -762,8 +767,11 @@ void WalkEnterFrame() {
              pick.dist, dirFrom, mode == Mode::Flat ? "the game's mouse point on it, its own click next" : "the game's interact pressed on it", key);
     static unsigned toldClick = 0;
     if ((k.clicked || k.gaveUp) && ++toldClick <= 30)
-        Log(k.clicked ? "vrcam: flat: walked in - the left button clicked on it (the game's own click; [input] flat_walk_enter)"
-                      : "vrcam: flat: walked in - the game's hover did not show it in 0.7 s: no click ([input] flat_walk_enter)");
+        Log(k.gaveUp ? "vrcam: flat: walked in - the game's hover did not show it in 0.7 s: no click ([input] flat_walk_enter)"
+            : aimed && g_portalHover.load(std::memory_order_acquire)
+                ? "vrcam: flat: walked in - the left button clicked on it, the game's own hover on it (the game's own click; [input] flat_walk_enter)"
+                : "vrcam: flat: walked in - the left button clicked on it, the click's target lookup answered with it, the game's own hover NOT on it "
+                  "(the game's own click; [input] flat_walk_enter; portal_aim_box puts its point where the hover finds it)");
     static ULONGLONG missAt = 0;   // walking right by one and not taking it: why (the next test's log)
     if (!c && pick.nearIndex >= 0 && in.moving && now - missAt > 3000) {
         missAt = now;

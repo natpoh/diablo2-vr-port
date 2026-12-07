@@ -194,7 +194,7 @@ group.the_game_and_the_mod.help = 检查并安装模组所需的内容：D2RLoad
 group.other_mods = 其他模组
 group.other_mods.help = 把你用 D2RMM 构建（或放在游戏的 mods 文件夹中）的模组与 D2R VR 一起加载。勾选后，它们的文件会在每次启动时合并进 D2R VR 的模组；D2R VR 自己的 VR 改动保持在你的改动之上。
 mods.merge_data_mods.label = 将我的其他模组与 D2R VR 一起加载（D2RMM）
-mods.merge_data_mods.tip = 游戏只加载一个模组，而 D2R VR 就是那个模组，所以你用 D2RMM 构建（mods\D2RMM）或自己放进游戏 mods 文件夹的模组不会随它一起加载。开启：启动时（以及启动器的“开始游戏”）它们的数据文件会被复制进 D2R VR 的模组（mods\D2R-VR\D2R-VR.mpq）并随之加载；当你在 D2RMM 中重新构建模组后，下次启动会采用新文件。不会合并：另一个 VR 模组（D2R-PCVR）、带有自己的 D2RLoader 插件的模组、打包的 .mpq。两个模组有同名文件时：采用 D2RMM 的。D2R VR 自己的文件仍保持其 VR 改动在你的改动之上。你的角色仍保存在 D2R VR 的存档文件夹中。所做的一切都记录在 d2r_vr_data_mods.txt（mods\D2R-VR\d2rloader\logs）中。关闭：其他模组的文件会在下次启动时再次移除，只剩 D2R VR，与以前一样。
+mods.merge_data_mods.tip = 游戏只加载一个模组，而 D2R VR 就是那个模组，所以你用 D2RMM 构建（mods\D2RMM）或自己放进游戏 mods 文件夹的模组不会随它一起加载。开启：启动时（以及启动器的“开始游戏”）它们的数据文件会被复制进 D2R VR 的模组（mods\D2R-VR\D2R-VR.mpq）并随之加载；当你在 D2RMM 中重新构建模组后，下次启动会采用新文件。不会合并：另一个 VR 模组（D2R-PCVR）、带有自己的 D2RLoader 插件的模组、打包的 .mpq。两个模组有同名文件时：采用 D2RMM 的。游戏的数据表（data\global\excel）只取自一个模组，即第一个含有数据表的模组（先 D2RMM，再按名称）：混用两个模组的数据表会让游戏在启动时停止；要使用另一个模组的数据表，请把第一个模组写入 [mods] merge_skip。D2R VR 自己的文件仍保持其 VR 改动在你的改动之上。你的角色仍保存在 D2R VR 的存档文件夹中。所做的一切都记录在 d2r_vr_data_mods.txt（mods\D2R-VR\d2rloader\logs）中。关闭：其他模组的文件会在下次启动时再次移除，只剩 D2R VR，与以前一样。
 mods.restore_mod_data.label = D2R VR 的游戏文件丢失时重新生成
 mods.restore_mod_data.tip = D2R VR 会从你的游戏生成一些文件（游戏绘制的天空穹顶、洞穴顶部、水上的独木舟、世界的补丁），放进它的模组文件夹 mods\D2R-VR\D2R-VR.mpq。别的程序可能会删除这个文件夹：输出模组命名为 D2R-VR 的 D2RMM 每次构建都会这样做，之后天空在树后只显示空荡荡的虚空，直到再次打开本程序。开启：游戏启动时如果发现它们丢失，会不显示窗口地运行本程序来重新生成（在后台约半分钟；天空在本局游戏中恢复，其余的在下次启动时恢复）。关闭：游戏只在它的日志中说明。更好的做法：把 D2RMM 的输出命名为 D2RMM，并勾选上方的“将我的其他模组与 D2R VR 一起加载”。
 @status.data_mods.label = 其他模组：尚未检查
@@ -379,7 +379,9 @@ render.lens_mask_margin_px.tip = 被跳过的部分与头显所显示的每个�
 render.lens_mask_strip.label = ... 以及永远不会送往头显的那一条
 render.lens_mask_strip.tip = 画面居中时，每只眼睛的画面在靠鼻子一侧有一条永远不会交给头显的区域；勾选后它也会被跳过。取消勾选：只跳过运行时自己的隐藏区域。开启后若有人反馈某只眼睛的草变少，可用此项测试。实时生效。
 render.ao_vr.label = 按你的视角调整的环境光遮蔽
-render.ao_vr.tip = 游戏自己的环境光遮蔽（角落里和草下面柔和的阴影）是为它高高在上的摄像机设计的：从你的眼睛看，一米外的密草会被它填满，不用 DLSS 时高草会变黑。勾选：同样的阴影，但半径适合靠近地面的眼睛（见下方）；其强度和模糊保持游戏的数值。适用于 VR 第一人称和平面游戏的第一人称；俯视和背后视角使用游戏的数值。取消勾选：游戏的数值，与以前一样。即时生效。
+render.ao_vr.tip = 游戏自己的环境光遮蔽（角落里和草下面柔和的阴影）是为它高高在上的摄像机设计的：从你的眼睛看，一米外的密草会被它填满，不用 DLSS 时高草会变黑。勾选：同样的阴影，但半径适合靠近地面的眼睛（见下方）；其强度和模糊保持游戏的数值。适用于 VR 第一人称和平面游戏的第一人称（勾选下方选项后也适用于英雄背后视角）；俯视视角使用游戏的数值。取消勾选：游戏的数值，与以前一样。即时生效。
+render.ao_vr_behind.label = ... 英雄背后视角也适用 (F2)
+render.ao_vr_behind.tip = 英雄背后的摄像机（F2，显示器上和 VR 中）离草也只有几米，使用游戏的数值时高草在那里会变黑。勾选：那里也使用同样的半径。取消勾选：英雄背后使用游戏的数值，与以前一样。即时生效。
 render.ao_vr_radius_m.label = ... 它的半径，单位米
 render.ao_vr_radius_m.tip = 阴影伸展多远：更小，只有相互接触的地方变暗；更大，草丛和角落里的阴影更多（过大时草又会变暗）。即时生效。
 render.sun_shadows.label = 太阳阴影（F4）
@@ -849,6 +851,8 @@ input.vr_body_pick.label = VR：按身体指向怪物、NPC 或箱子
 input.vr_body_pick.tip = 鼠标指针（F1、F3）、准星（使用鼠标视角的 F2）以及手部的 Shift + 点击瞄准，会按身体选中你附近的怪物、NPC、门、神殿、箱子和传送门，而不只是脚下。是否命中仍由游戏决定。取消勾选：按脚下选中。
 input.vr_body_pick_hand.label = VR F4：攻击和互动指向你的手所指之物
 input.vr_body_pick_hand.tip = 用手柄的第一人称：用瞄准的手指向怪物的身体，攻击就会打向它；指向箱子、门、神殿、传送门或 NPC，互动就会作用于它。仅当没有其他功能为这次按键瞄准时生效（沿手方向的法术、接触命中、按视线跳跃）；射程和是否命中仍由游戏决定。取消勾选：游戏自己的自动瞄准。
+input.portal_aim_box.label = F2 和 F3：在游戏识别的位置点击红色传送门和都瑞尔的通道
+input.portal_aim_box.tip = 第三人称和第一人称：点击传送门、传送台或楼梯 - 以及走进去 - 会把游戏自己的俯视视角找到它的那个点交给游戏，即其选择框的中心，而不是其脚下。秘法庇护所的红色传送门、通往都瑞尔房间的通道、地狱之门和秘法庇护所的传送台在脚下没有任何选择框部分，所以游戏在那里从未在指针下看到它们（城镇传送门有，所以一直正常）。点击、走入和进入仍由游戏自己完成。关闭 = 脚下，与以前相同。即时生效。
 input.flat_portal_no_oval.label = 平面：城镇传送门中不显示黑色椭圆
 input.flat_portal_no_oval.tip = 第三人称和第一人称：传送门的黑色椭圆在蓝色光环转向摄像机时保持不动，它不再绘制；光环照常绘制（来自 sajmonsoft 的平面分支）。对此后看到的传送门生效。取消勾选：按游戏原样绘制。
 input.flat_portal_ring_on_oval.label = 平面 F2：城镇传送门的光环在其黑色椭圆上
@@ -860,6 +864,8 @@ gameplay.flat_move_while_attacking.choice1 = 矛和弓
 gameplay.flat_move_while_attacking.choice2 = 所有武器
 input.vr_keys_walk.label = VR 视角 F2 与平面相同：鼠标视角，准星，W A S D
 input.vr_keys_walk.tip = 用鼠标和键盘的第三人称，与平面模式相同：鼠标转动摄像机，指针是中间的准星（其深度：界面：F2 背后标签页），点击落在那里 - 在怪物上是攻击，在物品上是拾取，在地面上是射击 - W A S D 朝摄像机看的方向行走，而不是游戏地图的北方。F9 释放指针以操作菜单；W A S D 仍可行走。需要游戏处于鼠标模式：用过手柄摇杆后，请点击一次。
+input.wasd_guard.label = W A S D：用于行走时游戏永远收不到它们
+input.wasd_guard.tip = 当 W A S D 让英雄行走时（使用鼠标视角的第一和第三人称、使用 W A S D 的 VR F2），游戏收不到它们的按键 - 游戏在这些键上的命令（W 切换武器）保持沉默。勾选后，按住 Alt（显示物品名称）时也是如此；对于在面板打开、英雄进入新区域、按下 F9 或视角切换时你仍按住的键也是如此 - 对游戏来说这些都曾是一次新的按键，武器会在行走中途切换。松开的键始终交给游戏。关闭 = 与以前相同（行走时只拦截普通按键）。即时生效。
 input.crosshair.label = 准星图片
 input.crosshair.tip = 鼠标视角时的指针：你自己的图片（png、jpg、bmp），它的中心就是瞄准处；会按窗口高度缩放到 32-64 像素。没有透明度的图片：其黑色部分是透明的。只写名称时会到 reshade-shaders\Textures 中查找；也可以写完整路径。留空（x）= 内置的那个。
 
@@ -1035,8 +1041,8 @@ gameplay.quick_blow_min_ms.tip = 比动画更快出手：下一击不早于上�
 # --- Throwing potions in first and third person ---
 group.throwing_potions_in_first_and_third_person = 第一人称和第三人称投掷药水
 group.throwing_potions_in_first_and_third_person.help = 显示器上 F2 和 F3 中的毒气和燃油药水：沿可见的弧线投出，被路上的怪物、墙壁和物体挡住。
-input.flat_potion_arc.label = 平面：用弧线和圆圈瞄准投掷药水（新）
-input.flat_potion_arc.tip = 新功能，会改变玩法。手持毒气或燃油药水时，在第一人称和第三人称中：弧线显示药水飞向哪里，圆圈显示落在哪里，就像 VR 中的定点技能。第一人称：沿你的视线投出 - 向上更远，向下更近。第三人称：落在准星下方的地面上。弧线碰到的怪物会挡住它，药水飞向那个怪物。投掷落向圆圈。未勾选：像标枪一样 - 药水飞向弓箭射击会去的地方。
+input.flat_potion_arc.label = 平面：用弧线和圆圈瞄准投掷药水
+input.flat_potion_arc.tip = 会改变玩法。手持毒气或燃油药水时，在第一人称和第三人称中：弧线显示药水飞向哪里，圆圈显示落在哪里，就像 VR 中的定点技能。第一人称：沿你的视线投出 - 向上更远，向下更近。第三人称：落在准星下方的地面上。弧线碰到的怪物会挡住它，药水飞向那个怪物。投掷落向圆圈。未勾选：像标枪一样 - 药水飞向弓箭射击会去的地方。
 input.flat_potion_max_cells.label = 平面：药水最远投掷距离，格
 input.flat_potion_max_cells.tip = 圆圈离英雄最远能到哪里。第一人称：向上看 30 度投到这么远，平视大约是它的 40 %。
 input.flat_potion_aim_enemy.label = 平面：药水飞向准星下的怪物
@@ -5796,6 +5802,7 @@ data_mods.none_to_merge = 没有可合并的（{mods}：原因见 d2r_vr_data_mo
 data_mods.merged = 已合并到 D2R VR：{mods}
 data_mods.loaded = 已与 D2R VR 一起加载：{mods}
 data_mods.not_merged = 未合并：{mods}
+data_mods.tables_one = 数据表只取自 {used}（{left}：其数据表已略去 - 混用两个模组的数据表会让游戏停止）
 data_mods.saves = 角色保留在 D2R VR 的存档文件夹中
 data_mods.failed = {n} 个文件失败，见 d2r_vr_data_mods.txt
 

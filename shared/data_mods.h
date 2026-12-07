@@ -17,6 +17,10 @@
 // manifest (bearstonem's D2R-PCVR: its data is for its own plugin), a mod with D2RLoader plugins or patches of its own (they load only
 // when that mod is started: its data alone would be half of it), a packed .mpq (no MPQ reader here), and the names in [mods] merge_skip.
 // The order: D2RMM first, then by name; the first in that order keeps a file two of them have.
+// The data tables (data/global/excel) are the exception: they are taken from ONE mod as a whole - the first in that order that has
+// any - and every table of a later mod is left out. One table names another's rows (misc.txt's calc names a stat of itemstatcost.txt),
+// so a file-by-file mix of two mods' tables stops the game at its start (crash batch 2026-12-05, rows 451 / 452: Reimagined's misc.txt
+// "Rune of Learning" naming stat 'potion_stat_cap' beside another mod's itemstatcost.txt without it - BC_ASSERT ptItemStats != nullptr).
 // The same file in D2R VR and in another mod: the caller's Merger decides - D2R VR's one change made on top of theirs where we know
 // it (the canoe on the water, the Arcane Sanctuary without its flat stars), else D2R VR's own stays. D2R VR's own file is then set
 // aside (mods\D2R-VR\data_mods_ours\...) and put back when the other mod's file goes. Every such choice is written to the log.
@@ -56,7 +60,12 @@ struct Mod {
     bool used = false;      // its files are merged (or would be)
     std::wstring why;       // why not, or a note (its save folder)
     int files = 0;          // files of it in D2R VR's mod now
+    std::wstring tablesFrom;   // its data tables (data/global/excel) left out because this mod's are used (TablesOf); "" = none left out
+    int tablesLeft = 0;        // how many of its table files were left out
 };
+
+// A path of the game's data tables (the .txt / .bin of data/global/excel, every folder under it): key as from detail::Key.
+inline bool IsTable(const std::string& key) { return key.compare(0, 18, "data/global/excel/") == 0; }
 
 enum State { kOff, kNone, kMerged, kUpToDate, kFailed, kNotHere };
 
@@ -410,11 +419,15 @@ inline Result Sync(const std::wstring& game, const std::wstring& modRoot, bool o
     };
     std::map<std::string, Want> want;
     if (on) {
+        std::wstring tablesOf;   // the mod whose data tables are used (the first in the order with any)
         for (Mod& m : r.mods) {
             if (!m.used) continue;
             const std::wstring src = Slash(game) + L"mods\\" + m.name + L"\\" + m.name + L".mpq\\";
             std::vector<std::wstring> f;
             Files(src, L"data\\", &f);
+            const bool hasTables = std::any_of(f.begin(), f.end(), [](const std::wstring& rel) { return !ToolPath(rel) && IsTable(Key(rel)); });
+            const bool ownTables = hasTables && tablesOf.empty();
+            if (ownTables) tablesOf = m.name;
             int tools = 0;
             std::wstring firstTool;
             for (const std::wstring& rel : f) {
@@ -422,6 +435,10 @@ inline Result Sync(const std::wstring& game, const std::wstring& modRoot, bool o
                 if (k == "data/global/dataversionbuild.txt") continue;   // D2RMM's copy of the game's build stamp: not the mod's content
                 if (ToolPath(rel)) {   // an editor's or a tool's folder (.vs, .git, .vscode ...): never game data
                     if (!tools++) firstTool = rel;
+                    continue;
+                }
+                if (hasTables && !ownTables && IsTable(k)) {   // another mod's tables are used: none of this one's (see the head)
+                    ++m.tablesLeft;
                     continue;
                 }
                 auto w = want.find(k);
@@ -436,6 +453,12 @@ inline Result Sync(const std::wstring& game, const std::wstring& modRoot, bool o
             if (tools)
                 r.log.push_back(m.name + L": " + std::to_wstring(tools) + L" file(s) under a folder or name starting with a dot left out (" + firstTool +
                                 L"...) - an editor's or a tool's files, not game data; D2RLoader stops the game at a .json under data\\local\\lng\\strings that is not a string table");
+            if (m.tablesLeft) {
+                m.tablesFrom = tablesOf;
+                r.log.push_back(m.name + L": its " + std::to_wstring(m.tablesLeft) + L" data table file(s) (data\\global\\excel) left out - " + tablesOf +
+                                L"'s tables are used, and two mods' tables mixed stop the game at its start; to play with " + m.name +
+                                L"'s tables, add " + tablesOf + L" to [mods] merge_skip in d2r_vr.ini");
+            }
         }
     }
 
@@ -549,13 +572,19 @@ inline Result Sync(const std::wstring& game, const std::wstring& modRoot, bool o
     std::wstring used, notUsed;
     int usedCount = 0;
     bool otherSaves = false;
+    std::wstring tablesLeftOf, tablesUsed;   // mods whose data tables were left out, and whose are used
     std::vector<std::wstring> perMod;
     for (const Mod& m : r.mods) {
         if (m.used && on) {
             ++usedCount;
             used += (used.empty() ? L"" : L", ") + m.name + L" (" + std::to_wstring(m.files) + (m.files == 1 ? L" file)" : L" files)");
             otherSaves = otherSaves || !m.why.empty();
-            perMod.push_back(m.name + L": merged, " + std::to_wstring(m.files) + L" file(s) in D2R VR's mod" + (m.why.empty() ? L"" : L"; " + m.why));
+            perMod.push_back(m.name + L": merged, " + std::to_wstring(m.files) + L" file(s) in D2R VR's mod" + (m.why.empty() ? L"" : L"; " + m.why) +
+                             (m.tablesFrom.empty() ? L"" : L"; its data tables left out (" + m.tablesFrom + L"'s used)"));
+            if (!m.tablesFrom.empty()) {
+                tablesLeftOf += (tablesLeftOf.empty() ? L"" : L", ") + m.name;
+                tablesUsed = m.tablesFrom;
+            }
         } else if (m.used) {
             notUsed += (notUsed.empty() ? L"" : L", ") + m.name;
             perMod.push_back(m.name + L": not loaded (the tick is off)");
@@ -578,6 +607,9 @@ inline Result Sync(const std::wstring& game, const std::wstring& modRoot, bool o
         r.text = r.wrote ? lang::TX(L"data_mods.merged", L"merged into D2R VR: {mods}", {{L"mods", used}})
                          : lang::TX(L"data_mods.loaded", L"loaded with D2R VR: {mods}", {{L"mods", used}});
         if (!notUsed.empty()) r.text += L"; " + lang::TX(L"data_mods.not_merged", L"not merged: {mods}", {{L"mods", notUsed}});
+        if (!tablesLeftOf.empty())
+            r.text += L"; " + lang::TX(L"data_mods.tables_one", L"data tables only from {used} ({left}: theirs left out - two mods' tables mixed stop the game)",
+                                       {{L"used", tablesUsed}, {L"left", tablesLeftOf}});
         if (otherSaves) r.text += L"; " + lang::TX(L"data_mods.saves", L"characters stay in D2R VR's save folder");
     }
     if (r.failed) r.text += L" - " + lang::TX(L"data_mods.failed", L"{n} file(s) failed, see d2r_vr_data_mods.txt", {{L"n", std::to_wstring(r.failed)}});

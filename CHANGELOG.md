@@ -1,5 +1,35 @@
 # What's new in D2R VR
 
+## 0.230.0
+
+Red portals and Duriel's passage work in the third- and first-person views, walking into a portal no longer takes it, W A S D no longer
+press the game's own keys, other mods no longer crash the game at its start, and the grass behind the hero is no longer black.
+
+- **Portals in F2 / F3** (`[input] portal_aim_box`, on; Controls, "F2 and F3: red portals and Duriel's passage clicked where the game sees
+  them"): in the monitor's F2 / F3 (and VR F2 with W A S D) the Arcane Sanctuary's red portal, the Hellgate, the Arcane teleport pads and the
+  passage into Duriel's room could not be clicked, and walking into them did nothing - only the isometric view took them. The game finds what
+  is under its pointer by a point checked against each object's selection box from its old view above, and we handed it the object's feet:
+  a town portal's box reaches below its feet, these boxes do not. Now the middle of the game's own box (from its objects table) is handed
+  over - for a click, for pointing by body and for walking in. From your reports (rivas_10) - thank you.
+- **W A S D stay ours while they walk** (`[input] wasd_guard`, on; Controls, "W A S D: the game never gets them while they walk"): first
+  person sometimes swapped weapons or opened the character screen with a step - W and A are the game's own Swap Weapons and Character Screen.
+  Two ways through are closed: with Alt held (item names) the keys came as system keys, and a held key's repeat after a short pause in the
+  walk (a panel, an area load, F9) reached the game as a new press. A key's release still always goes through. From your reports (rivas_10,
+  jbarker138) - thank you.
+- **Other mods: the data tables from one mod only** ("Load my other mods with D2R VR"): two merged mods that each change the game's tables
+  were mixed file by file, and the game stopped at its start (one mod's items naming a stat the other mod's table did not have). The game's
+  data tables (data\global\excel) now come whole from the first mod that has any (D2RMM first, then by name); a later mod's tables are left
+  out and the Status row says so. `[mods] merge_skip` picks another. From your crash reports - thank you.
+- **Portals, stairs and caves are entered by a click again, not by walking in** (`[input] walk_enter`, `flat_walk_enter`, `portal_auto`,
+  now off; Controls): a step too close took you through by accident. Point at it and click, or press the interact button. Setup turns
+  the three off once in a kept d2r_vr.ini; tick them again in Settings and they stay.
+- **Flat: throwing potions aimed with an arc, now on** (`[input] flat_potion_arc`, on; Mechanics, "Flat: aim throwing potions with an arc
+  and a circle"): new in 0.227 and off until tested - a gas or oil potion in F2 / F3 shows its arc and where it lands, and flies there.
+  Tested in the game (thanks Pavel); Setup turns it on once in a kept d2r_vr.ini, untick it in Settings and it stays off.
+- **No black grass behind the hero (F2)** (`[render] ao_vr_behind`, on; Render, "... also behind the hero (F2)"): the game's ambient
+  occlusion with the radius for near eyes (as in first person since 0.216) now also behind the hero, on the monitor and in VR - with the
+  game's numbers the tall grass there went black.
+
 ## 0.229.1
 
 - **Fixed: the game froze soon after entering a game in 0.229.0** (often right at "loading" or a minute in, under D2RLoader 1.4): when the

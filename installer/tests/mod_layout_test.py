@@ -118,7 +118,7 @@ NEW_WEIGHT = b"MZ weight library of 0.169 (d2r_vr_libs)\0" + NOISE[12000:19000]
 NEW_GRIP = b"MZ grip library of 0.169 (d2r_vr_libs)\0" + NOISE[19000:24000]
 BEAR_DLL = b"MZ" + b"\0" * 62 + NOISE[:500000] + "d2r_vr_icons".encode("utf-16-le") + b"\0d2r-vr-vrcam\0" + NOISE[500000:]
 DEFAULTS_V1 = ("[mode]\nplatform=1\n[openxr]\non=1\ndirect_input=1\n[hands]\nbow_draw=1\nweight=1\n[render]\nfog=30\n[weight]\ndeath_ragdoll=0\n").replace("\n", "\r\n")
-DEFAULTS_V2 = DEFAULTS_V1.replace("death_ragdoll=0", "death_ragdoll=1") + "[new]\nthing=7\n[fog]\ngame_fog_start=55\ngame_fog_end=140\ngame_fog_caves=1\n[support]\nraw_tests_off_0201=1\nno_reshade_0203=1\nquick_blow_0204=1\nexit_end_0206=1\nmodel_radius_200=1\ngame_fog_keys_0209=1\nroom_stitch_on_0209=1\nfog_before_fx_0209=1\ntwo_passes_0214=1\nserg_settings_0216=1\nmap_laser_0217=1\nsky_dome_1500_0218=1\nfog_scan_safe_0227=1\nloot_beams_0229=1\n".replace("\n", "\r\n")   # (0.198: death_ragdoll came on; 0.201: the raw tests' mark; 0.204: quick blow's; 0.206: the session ended at quit; the Draw distance slider back: Medium's 200)
+DEFAULTS_V2 = DEFAULTS_V1.replace("death_ragdoll=0", "death_ragdoll=1") + "[new]\nthing=7\n[fog]\ngame_fog_start=55\ngame_fog_end=140\ngame_fog_caves=1\n[support]\nraw_tests_off_0201=1\nno_reshade_0203=1\nquick_blow_0204=1\nexit_end_0206=1\nmodel_radius_200=1\ngame_fog_keys_0209=1\nroom_stitch_on_0209=1\nfog_before_fx_0209=1\ntwo_passes_0214=1\nserg_settings_0216=1\nmap_laser_0217=1\nsky_dome_1500_0218=1\nfog_scan_safe_0227=1\nloot_beams_0229=1\nwalk_click_0230=1\nflat_potion_arc_0230=1\n".replace("\n", "\r\n")   # (0.198: death_ragdoll came on; 0.201: the raw tests' mark; 0.204: quick blow's; 0.206: the session ended at quit; the Draw distance slider back: Medium's 200)
 PLAYERS_RESHADE_INI = ("[ADDON]\nDisabledAddons=\nOverlayCollapsed=Effect Runtime Sync,FlatVR Depth Provider v2.19@FlatVR_DepthProvider.addon64\n\n[DEPTH]\nDepthCopyBeforeClears=2\n\n"
                        "[GENERAL]\nEffectSearchPaths=.\\reshade-shaders\\Shaders\\**\nIntermediateCachePath=C:\\Temp\\ReShade\nNoDebugInfo=1\nPresetPath=.\\ReShadePreset.ini\n"
                        "TextureSearchPaths=.\\reshade-shaders\\Textures\\**\n\n[OVERLAY]\nDocking=[Docking][Data],DockSpace   ID=0xB0DF600F Pos=8,,8 Size=1008,,1008 Split=X\nShowFPS=2\n"
@@ -1133,6 +1133,7 @@ def main():
              + "[fog]\r\nstart=88\r\nend=300\r\ncaves=0\r\ngame_fog_before_fx=0\r\n"
              + "[stereo]\r\nnative_replay=1\r\n"
              + "[hud]\r\nwrist_look=0\r\nswing_timer=1\r\nmap_big_dist_m=2.2\r\nloot_beams=0\r\n"
+             + "[input]\r\nwalk_enter=1\r\nflat_walk_enter=1\r\nportal_auto=1\r\nflat_potion_arc=0\r\n"   # (0.226 - 0.229: walking in shipped on, the arc off)
              + "[sky]\r\ngame_sky_radius_m=1000\r\n")   # (0.200 - 0.217: the game's sky dome shipped at 1000 m)   # (0.208 - 0.213: Native one pass the default; up to 0.215 the mod's glass balls and the swing timer)   # (0.209.7 and before: the game's fog read the old fog's distances)   # (0.203's Direct hit By the rules, 0.203.2's quick_blow=0; the raw tests on from an older version, as denails75r's 2026-11-04; ReShade on, as before 0.203)
     put(mp / "d2r_vr.ini", tuned)
     put(game / MOD / "D2R-VR.mpq/modinfo.json", '{ "name": "D2R-VR", "savepath": "../", "description": "edited by the player" }')
@@ -1199,6 +1200,12 @@ def main():
     check(cur.get(("hud", "loot_beams")) == "1" and cur.get(("support", "loot_beams_0229")) == "1"
           and "[hud] loot_beams=0 -> 1 (0.229:" in log,
           "...0.229: his kept loot_beams=0 (0.228's) is 1, the mark set, the Setup log says so (MoveToLootBeams0229)")
+    check(cur.get(("input", "walk_enter")) == "0" and cur.get(("input", "flat_walk_enter")) == "0" and cur.get(("input", "portal_auto")) == "0"
+          and cur.get(("support", "walk_click_0230")) == "1" and "[input] walk_enter=1 -> 0 (0.230:" in log,
+          "...0.230: his kept walk-in keys (0.226 - 0.229's 1) are 0, the mark set, the Setup log says so (MoveToWalkClick0230)")
+    check(cur.get(("input", "flat_potion_arc")) == "1" and cur.get(("support", "flat_potion_arc_0230")) == "1"
+          and "[input] flat_potion_arc=0 -> 1 (0.230:" in log,
+          "...0.230: his kept flat_potion_arc=0 is 1, the mark set, the Setup log says so (MoveToPotionArc0230)")
     check(cur.get(("calibration", "height")) == "1.82" and cur.get(("hud", "map_big_dist_m")) == "2.2" and cur.get(("fog", "caves")) == "0",
           "...and his calibration and the big map's place are his own still (not among the 40)")
     check((mp / "d2r_vr.default.ini").read_bytes() == DEFAULTS_V2.encode(), "d2r_vr.default.ini is v2's")
@@ -1213,7 +1220,7 @@ def main():
     put(mp / "d2r_vr.ini", rd(mp / "d2r_vr.ini").replace("native_effects=1", "native_effects=0").replace("quick_blow=1", "quick_blow=0").replace("end_session_on_exit=1", "end_session_on_exit=0")
         .replace("model_radius=200", "model_radius=210").replace("room_stitch=1", "room_stitch=0").replace("game_fog_before_fx=1", "game_fog_before_fx=0")
         .replace("native_replay=0", "native_replay=1").replace("swing_timer=0", "swing_timer=1").replace("map_click_big=1", "map_click_big=0")
-        .replace("game_sky_radius_m=1500", "game_sky_radius_m=1000").replace("game_fog_scan_safe=1", "game_fog_scan_safe=0").replace("loot_beams=1", "loot_beams=0"))
+        .replace("game_sky_radius_m=1500", "game_sky_radius_m=1000").replace("game_fog_scan_safe=1", "game_fog_scan_safe=0").replace("loot_beams=1", "loot_beams=0").replace("walk_enter=0", "walk_enter=1").replace("flat_potion_arc=1", "flat_potion_arc=0"))
     rc, log = run_setup("c5_install2a", "v2")
     cur = ini_keys(rd(mp / "d2r_vr.ini"))
     check(rc == 0 and cur.get(("render", "native_effects")) == "0" and cur.get(("render", "no_reshade")) == "1" and "=0 from an older version" not in log,
@@ -1237,6 +1244,10 @@ def main():
           "...and his safe fog scan switched off after 0.227's move stays")
     check(cur.get(("hud", "loot_beams")) == "0" and "loot_beams=0 -> 1" not in log,
           "...and his loot beams switched off after 0.229's move stays")
+    check(cur.get(("input", "walk_enter")) == "1" and "walk_enter=1 -> 0" not in log,
+          "...and his walk-in ticked again after 0.230's move stays")
+    check(cur.get(("input", "flat_potion_arc")) == "0" and "flat_potion_arc=0 -> 1" not in log,
+          "...and his potion arc unticked after 0.230's move stays")
     # a raw test the player ticks again after that stays on at the next update: the mark says it was done
     put(mp / "d2r_vr.ini", rd(mp / "d2r_vr.ini").replace("world_contact=0", "world_contact=1"))
     rc, log = run_setup("c5_install2b", "v2")

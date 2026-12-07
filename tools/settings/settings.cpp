@@ -1195,7 +1195,9 @@ std::vector<Item> g_items = {
            L"folder yourself were not loaded with it. On: at START (and the launcher's Play) their data files are copied into D2R VR's mod "
            L"(mods\\D2R-VR\\D2R-VR.mpq) and loaded with it; when you build your mods again in D2RMM the next START takes the new files. "
            L"Not merged: another VR mod (D2R-PCVR), a mod with D2RLoader plugins of its own, a packed .mpq. Two mods with the same file: "
-           L"D2RMM's is taken. D2R VR's own files keep their VR changes on top of yours. Your characters stay in D2R VR's save folder. "
+           L"D2RMM's is taken. The game's data tables (data\\global\\excel) come from one mod only, the first that has any (D2RMM first, then "
+           L"by name): two mods' tables mixed stop the game at its start; to use another mod's tables, put the first in [mods] merge_skip. "
+           L"D2R VR's own files keep their VR changes on top of yours. Your characters stay in D2R VR's save folder. "
            L"Everything that was done is in d2r_vr_data_mods.txt (mods\\D2R-VR\\d2rloader\\logs). Off: the other mods' files are taken out "
            L"again at the next START, D2R VR alone as before."),
     // [mods] restore_mod_data: D2R VR's files in mods\D2R-VR\D2R-VR.mpq gone at the game's start (D2RMM with its output named D2R-VR deletes
@@ -1511,8 +1513,11 @@ std::vector<Item> g_items = {
     Toggle(L"render", L"ao_vr", L"Ambient occlusion sized for your eyes", 1,
            L"The game's own ambient occlusion (the soft shade in corners and under grass) is made for its camera far above: from your eyes "
            L"dense grass a metre away filled it, and the tall grass went black without DLSS. Ticked: the same shading with a radius for eyes "
-           L"near the ground (below); its strength and blur stay the game's. In VR first person and the flat game's first person; from above "
-           L"and behind the game's numbers. Unticked: the game's numbers, as before. Live."),
+           L"near the ground (below); its strength and blur stay the game's. In VR first person and the flat game's first person (and behind "
+           L"the hero with the box below); from above the game's numbers. Unticked: the game's numbers, as before. Live."),
+    Needs(L"render", L"ao_vr", 1, Toggle(L"render", L"ao_vr_behind", L"... also behind the hero (F2)", 1,
+           L"The camera behind the hero (F2, on the monitor and in VR) is a few metres from the grass too, and with the game's numbers the "
+           L"tall grass went black there. Ticked: the same radius there. Unticked: the game's numbers behind the hero, as before. Live.")),
     Needs(L"render", L"ao_vr", 1, Slider(L"render", L"ao_vr_radius_m", L"... its radius in metres", 0.1f, 2.0f, 0.05f, 0.3f,
            L"How far the shade reaches: smaller, only what touches darkens; larger, more shade in grass and corners (too large and the grass "
            L"goes dark again). Live.")),
@@ -2232,6 +2237,13 @@ std::vector<Item> g_items = {
            L"First person with the controllers: point the aiming hand at a monster's body and the attack goes to it; at a chest, a door, a shrine, "
            L"a portal or an NPC and interact goes to it. Only when nothing else aims the press (a spell along the hand, hit by touch, leap by gaze); "
            L"the game still decides reach and hit. Unticked: the game's own auto-target.")),
+    // [input] portal_aim_box (vr/obj_box.h; rivas_10 2026-12-05): the game's mouse point on a portal / waypoint / stairs object at its own selection box
+    Toggle(L"input", L"portal_aim_box", L"F2 and F3: red portals and Duriel's passage clicked where the game sees them", 0,
+           L"Third and first person: a click on a portal, a teleport pad or stairs - and walking into one - hands the game the point where its own "
+           L"view from above finds it, the middle of its selection box, not its feet. The Arcane Sanctuary's red portal, the passage into Duriel's "
+           L"room, the Hellgate and the Arcane teleport pads have nothing of their box at their feet, so the game never saw them under the "
+           L"pointer there (a town portal does, so it always worked). The click, the walk-in and the entering stay the game's own. Off = their "
+           L"feet, as before. Live."),
     Only(kFlat | kF5, Toggle(L"input", L"flat_portal_no_oval", L"Flat: no black oval in the town portal", 1,
            L"Third and first person: the portal's black oval, which stands still while the blue ring turns to the camera, is not drawn; "
            L"the ring is (from sajmonsoft's flat fork). For portals seen from then on. Unticked: drawn as the game has it.")),
@@ -2261,6 +2273,12 @@ std::vector<Item> g_items = {
            L"in the middle (its depth: UI: F2 behind tab), a click goes there - on a monster an attack, on an item a pick-up, "
            L"on the ground a shot - and W A S D walk where the camera looks, not north on the game's map. F9 frees the pointer "
            L"for menus; W A S D keep walking. Needs the game in mouse mode: after a pad stick, click once.")),
+    // [input] wasd_guard (vr/wasd_guard.h; rivas_10 2026-12-05, "W swaps weapons while walking" 2026-11-01): Alt's system keys and a held key's repeats
+    Toggle(L"input", L"wasd_guard", L"W A S D: the game never gets them while they walk", 0,
+           L"While W A S D walk the hero (first and third person with mouse look, VR F2 with W A S D) the game does not get their presses - its own "
+           L"commands on those keys (W swaps weapons) stay quiet. Ticked, this also holds with Alt held (showing item names), and for a key you keep "
+           L"holding while a panel opens, the hero goes to a new area, F9 is pressed or the view changes - for the game each of those was a new "
+           L"press, and weapons swapped mid-walk. A key let go is always the game's. Off = as before (only plain presses while walking). Live."),
     File(L"input", L"crosshair", L"Crosshair picture", L"D2R_Sky_ours\\D2R_Crosshair.png",
            L"The pointer while the mouse looks: your own picture (png, jpg, bmp), its middle is where you aim; it is "
            L"fitted into 32-64 pixels by the window's height. A picture with no transparency: its black is see-through. "
@@ -2467,8 +2485,8 @@ std::vector<Item> g_items = {
     // potion flew off the edge of the picture; on Mechanics, not Controls - "it changes the game's mechanic to ours")
     Only(kFlat | kF5, Group(L"Throwing potions in first and third person", L"Gas and oil potions on the monitor's F2 and F3: thrown along an arc you see, "
            L"stopped by monsters, walls and objects on the way.")),
-    Only(kFlat | kF5, Toggle(L"input", L"flat_potion_arc", L"Flat: aim throwing potions with an arc and a circle (new)", 0,
-           L"NEW, CHANGES HOW THE GAME PLAYS. With a gas or oil potion in hand, in first and third person: an arc shows where the potion flies and a circle where it lands, as the point "
+    Only(kFlat | kF5, Toggle(L"input", L"flat_potion_arc", L"Flat: aim throwing potions with an arc and a circle", 1,
+           L"CHANGES HOW THE GAME PLAYS. With a gas or oil potion in hand, in first and third person: an arc shows where the potion flies and a circle where it lands, as the point "
            L"skills in VR. First person: it is thrown along your look - up throws farther, down nearer. Third person: it lands on the ground under the "
            L"crosshair. A monster the arc runs into stops it, and the potion goes to that monster. The throw goes to the circle. Unticked: as a "
            L"javelin - the potion goes where the bow's shot would.")),

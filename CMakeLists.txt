@@ -1666,6 +1666,14 @@ target_compile_options(portal_auto_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
 add_executable(walk_enter_test cleanroom/tests/walk_enter_test.cpp)
 target_include_directories(walk_enter_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/vr)
 target_compile_options(walk_enter_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
+# [input] portal_aim_box (vr/obj_box.h): a portal's / waypoint's / stairs object's point at the middle of the game's own selection box for it
+add_executable(obj_box_test cleanroom/tests/obj_box_test.cpp)
+target_include_directories(obj_box_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/vr)
+target_compile_options(obj_box_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
+# [input] wasd_guard (vr/wasd_guard.h): W A S D's presses never the game's while they walk - Alt's system keys, a held key's repeats
+add_executable(wasd_guard_test cleanroom/tests/wasd_guard_test.cpp)
+target_include_directories(wasd_guard_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/vr)
+target_compile_options(wasd_guard_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
 # [sky] weather_first_person (vr/weather_place.h): where the game's rain and snow go in first person, the pure part
 add_executable(weather_place_test cleanroom/tests/weather_place_test.cpp)
 target_compile_options(weather_place_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
