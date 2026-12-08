@@ -21,6 +21,12 @@
 // any - and every table of a later mod is left out. One table names another's rows (misc.txt's calc names a stat of itemstatcost.txt),
 // so a file-by-file mix of two mods' tables stops the game at its start (crash batch 2026-12-05, rows 451 / 452: Reimagined's misc.txt
 // "Rune of Learning" naming stat 'potion_stat_cap' beside another mod's itemstatcost.txt without it - BC_ASSERT ptItemStats != nullptr).
+// Tables left behind ([mods] merge_left_tables, Sync's leftTables): a data table file in D2R VR's mod that no record names and that is
+// byte for byte one of another mod's (any mod in <game>\mods, merged or not) is a copy an earlier merge left there - D2R VR ships no
+// data tables. It is moved to mods\D2R-VR\data_mods_left\ (never deleted), and placed again from that mod if its tables are wanted.
+// Crash report 461 (2026-12-08): with the tick off, Reimagined's misc.txt and base\automagic.txt were still in D2R VR's mod beside the
+// game's own itemstatcost.txt - the game stopped at table 78 of 108. A table of D2RMM's built straight into D2R-VR (not a copy of another
+// mod's) is not touched.
 // The same file in D2R VR and in another mod: the caller's Merger decides - D2R VR's one change made on top of theirs where we know
 // it (the canoe on the water, the Arcane Sanctuary without its flat stars), else D2R VR's own stays. D2R VR's own file is then set
 // aside (mods\D2R-VR\data_mods_ours\...) and put back when the other mod's file goes. Every such choice is written to the log.
@@ -48,6 +54,7 @@ namespace datamods {
 constexpr const wchar_t* kOurMod = L"D2R-VR";
 constexpr const wchar_t* kRecord = L"data_mods.txt";     // in the mod's folder (beside kurast_boat.json)
 constexpr const wchar_t* kAside = L"data_mods_ours\\";   // D2R VR's own files while another mod's are in their place
+constexpr const wchar_t* kLeft = L"data_mods_left\\";   // another mod's data tables an earlier merge left in D2R VR's mod (moved here)
 constexpr const char* kRecordHead = "d2r_vr data mods 1";
 
 // What the caller makes of a file both have: theirs with our change on top (out), theirs as it is, or ours.
@@ -75,6 +82,7 @@ struct Result {
     std::vector<std::wstring> log;    // each file's choice, each change
     std::wstring text;                // one line for the Status row
     int placed = 0, removed = 0, kept = 0, failed = 0;
+    int leftTables = 0;               // tables an earlier merge left behind, moved to data_mods_left (leftTables)
     bool wrote = false;               // anything in D2R VR's mod changed
 };
 
@@ -370,7 +378,9 @@ inline std::vector<Mod> Find(const std::wstring& game, const std::wstring& skipL
 
 // Brings D2R VR's mod in line with the other mods as they are now (on), or takes every file of theirs out again (off).
 // game: the game's folder; modRoot: <game>\mods\D2R-VR\ ("" = not installed as the mod: nothing done). The game must not be running.
-inline Result Sync(const std::wstring& game, const std::wstring& modRoot, bool on, const std::wstring& skipList, const Merger& merge) {
+// leftTables ([mods] merge_left_tables): another mod's data tables left in D2R VR's mod by an earlier merge are moved out (see the head).
+inline Result Sync(const std::wstring& game, const std::wstring& modRoot, bool on, const std::wstring& skipList, const Merger& merge,
+                   bool leftTables = true) {
     using namespace detail;
     Result r;
     const std::wstring mpq = modRoot.empty() ? std::wstring() : Slash(modRoot) + kOurMod + L".mpq\\";
@@ -399,6 +409,40 @@ inline Result Sync(const std::wstring& game, const std::wstring& modRoot, bool o
             continue;
         }
         ++it;
+    }
+    // Tables left behind by an earlier merge: byte for byte another mod's, in no record - moved to data_mods_left (see the head)
+    if (leftTables) {
+        std::vector<std::wstring> f;
+        Files(mpq, L"data\\", &f);
+        for (const std::wstring& rel : f) {
+            const std::string k = Key(rel);
+            if (!IsTable(k) || record.count(k)) continue;
+            uint64_t size = 0, time = 0;
+            if (!Stat(mpq + rel, &size, &time)) continue;
+            std::string mine;
+            bool readMine = false;
+            for (const Mod& m : r.mods) {
+                const std::wstring theirs = Slash(game) + L"mods\\" + m.name + L"\\" + m.name + L".mpq\\" + rel;
+                uint64_t s = 0, t = 0;
+                if (!Stat(theirs, &s, &t) || s != size) continue;
+                if (!readMine && !(readMine = Read(mpq + rel, &mine))) break;
+                std::string other;
+                if (!Read(theirs, &other) || other != mine) continue;
+                const std::wstring dst = Slash(modRoot) + kLeft + rel;
+                if (MakeDirs(Parent(dst)) && MoveFileExW((mpq + rel).c_str(), dst.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+                    r.log.push_back(rel + L": " + m.name + L"'s data table left in D2R VR's mod by an earlier merge (in no record) - moved to "
+                                    L"mods\\D2R-VR\\data_mods_left (one mod's tables beside the game's stop the game at its start)");
+                    ++r.leftTables;
+                    r.wrote = true;
+                    PruneUp(Parent(mpq + rel), mpq + L"data");
+                } else {
+                    r.log.push_back(rel + L": " + m.name + L"'s data table left by an earlier merge could not be moved out (error " +
+                                    std::to_wstring(GetLastError()) + L")");
+                    ++r.failed;
+                }
+                break;
+            }
+        }
     }
     // D2R VR's own files: what is in its data folder and not ours from the record, and what is set aside
     std::set<std::string> ours;
@@ -612,6 +656,9 @@ inline Result Sync(const std::wstring& game, const std::wstring& modRoot, bool o
                                        {{L"used", tablesUsed}, {L"left", tablesLeftOf}});
         if (otherSaves) r.text += L"; " + lang::TX(L"data_mods.saves", L"characters stay in D2R VR's save folder");
     }
+    if (r.leftTables)
+        r.text += L"; " + lang::TX(L"data_mods.left_tables", L"{n} data table file(s) an earlier merge left behind moved out of D2R VR's mod (data_mods_left)",
+                                   {{L"n", std::to_wstring(r.leftTables)}});
     if (r.failed) r.text += L" - " + lang::TX(L"data_mods.failed", L"{n} file(s) failed, see d2r_vr_data_mods.txt", {{L"n", std::to_wstring(r.failed)}});
     return r;
 }

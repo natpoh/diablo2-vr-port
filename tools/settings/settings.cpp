@@ -1200,6 +1200,12 @@ std::vector<Item> g_items = {
            L"D2R VR's own files keep their VR changes on top of yours. Your characters stay in D2R VR's save folder. "
            L"Everything that was done is in d2r_vr_data_mods.txt (mods\\D2R-VR\\d2rloader\\logs). Off: the other mods' files are taken out "
            L"again at the next START, D2R VR alone as before."),
+    // [mods] merge_left_tables (shared/data_mods.h, crash report 461 2026-12-08): leftover tables of an earlier merge moved out
+    Toggle(L"mods", L"merge_left_tables", L"Move out other mods' data tables an earlier merge left behind", 1,
+           L"D2R VR ships no data tables (data\\global\\excel). A copy of another mod's table still in D2R VR's mod after the mods were "
+           L"unticked or rebuilt (a player's crash: Reimagined's misc.txt beside the game's own tables stopped the game at its start) is "
+           L"moved to mods\\D2R-VR\\data_mods_left at the next START - never deleted. Only exact copies of a table in another mod's folder "
+           L"are moved: tables you build with D2RMM straight into D2R-VR stay. Unticked: left as they are, as before."),
     // [mods] restore_mod_data: D2R VR's files in mods\D2R-VR\D2R-VR.mpq gone at the game's start (D2RMM with its output named D2R-VR deletes
     // that folder whole at every build - barti4033, 2026-11-17): the plugin runs this program's makers again (shared/mod_data_check.h)
     Toggle(L"mods", L"restore_mod_data", L"Make D2R VR's game files again when they are gone", 1,
@@ -14403,7 +14409,8 @@ datamods::Result SyncDataMods() {
         r.text += ModRebuiltWarning(modRoot);
         return r;
     }
-    r = datamods::Sync(game, modRoot, on, skip, datamods::OurChange);
+    // [mods] merge_left_tables: another mod's data tables an earlier merge left behind moved out (crash report 461, 2026-12-08)
+    r = datamods::Sync(game, modRoot, on, skip, datamods::OurChange, GetPrivateProfileIntW(L"mods", L"merge_left_tables", 1, g_ini) != 0);
     if (r.state != datamods::kNotHere && (!r.mods.empty() || r.wrote || r.failed)) {   // (no other mods, nothing changed: no file)
         SYSTEMTIME t;
         GetLocalTime(&t);

@@ -195,6 +195,8 @@ group.other_mods = 其他模组
 group.other_mods.help = 把你用 D2RMM 构建（或放在游戏的 mods 文件夹中）的模组与 D2R VR 一起加载。勾选后，它们的文件会在每次启动时合并进 D2R VR 的模组；D2R VR 自己的 VR 改动保持在你的改动之上。
 mods.merge_data_mods.label = 将我的其他模组与 D2R VR 一起加载（D2RMM）
 mods.merge_data_mods.tip = 游戏只加载一个模组，而 D2R VR 就是那个模组，所以你用 D2RMM 构建（mods\D2RMM）或自己放进游戏 mods 文件夹的模组不会随它一起加载。开启：启动时（以及启动器的“开始游戏”）它们的数据文件会被复制进 D2R VR 的模组（mods\D2R-VR\D2R-VR.mpq）并随之加载；当你在 D2RMM 中重新构建模组后，下次启动会采用新文件。不会合并：另一个 VR 模组（D2R-PCVR）、带有自己的 D2RLoader 插件的模组、打包的 .mpq。两个模组有同名文件时：采用 D2RMM 的。游戏的数据表（data\global\excel）只取自一个模组，即第一个含有数据表的模组（先 D2RMM，再按名称）：混用两个模组的数据表会让游戏在启动时停止；要使用另一个模组的数据表，请把第一个模组写入 [mods] merge_skip。D2R VR 自己的文件仍保持其 VR 改动在你的改动之上。你的角色仍保存在 D2R VR 的存档文件夹中。所做的一切都记录在 d2r_vr_data_mods.txt（mods\D2R-VR\d2rloader\logs）中。关闭：其他模组的文件会在下次启动时再次移除，只剩 D2R VR，与以前一样。
+mods.merge_left_tables.label = 移出之前合并遗留的其他模组数据表
+mods.merge_left_tables.tip = D2R VR 不附带任何数据表（data\global\excel）。取消勾选或重新构建模组后，仍留在 D2R VR 模组中的其他模组数据表副本（一位玩家的崩溃：Reimagined 的 misc.txt 与游戏自己的表放在一起，导致游戏启动时停止）会在下次 START 时移到 mods\D2R-VR\data_mods_left——绝不删除。只移动与其他模组文件夹中的表完全相同的副本：你用 D2RMM 直接构建到 D2R-VR 中的表会保留。取消勾选：一切保持原样，与以前一样。
 mods.restore_mod_data.label = D2R VR 的游戏文件丢失时重新生成
 mods.restore_mod_data.tip = D2R VR 会从你的游戏生成一些文件（游戏绘制的天空穹顶、洞穴顶部、水上的独木舟、世界的补丁），放进它的模组文件夹 mods\D2R-VR\D2R-VR.mpq。别的程序可能会删除这个文件夹：输出模组命名为 D2R-VR 的 D2RMM 每次构建都会这样做，之后天空在树后只显示空荡荡的虚空，直到再次打开本程序。开启：游戏启动时如果发现它们丢失，会不显示窗口地运行本程序来重新生成（在后台约半分钟；天空在本局游戏中恢复，其余的在下次启动时恢复）。关闭：游戏只在它的日志中说明。更好的做法：把 D2RMM 的输出命名为 D2RMM，并勾选上方的“将我的其他模组与 D2R VR 一起加载”。
 @status.data_mods.label = 其他模组：尚未检查
@@ -5804,6 +5806,7 @@ data_mods.loaded = 已与 D2R VR 一起加载：{mods}
 data_mods.not_merged = 未合并：{mods}
 data_mods.tables_one = 数据表只取自 {used}（{left}：其数据表已略去 - 混用两个模组的数据表会让游戏停止）
 data_mods.saves = 角色保留在 D2R VR 的存档文件夹中
+data_mods.left_tables = 已将之前合并遗留的 {n} 个数据表文件移出 D2R VR 模组（data_mods_left）
 data_mods.failed = {n} 个文件失败，见 d2r_vr_data_mods.txt
 
 # ===== In the headset: the words the plugin writes (the skill panel, the settings in the headset, the calibration prompt, the map) =====

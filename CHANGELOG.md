@@ -1,5 +1,16 @@
 # What's new in D2R VR
 
+## 0.230.1
+
+- **Fixed: the game stopped at its start after using other mods** (`[mods] merge_left_tables`, on; Mods, "Move out other mods' data
+  tables an earlier merge left behind"): another mod's data tables could stay inside D2R VR's mod after "Load my other mods with D2R
+  VR" was unticked - a player's Reimagined misc.txt beside the game's own tables stopped the game at table 78 of 108. D2R VR ships no
+  data tables, so an exact copy of another mod's table that no record of ours names is now moved to mods\D2R-VR\data_mods_left at
+  START (never deleted; placed again if that mod's tables are wanted). Tables D2RMM builds straight into D2R-VR stay. From your crash
+  report and logs - thank you.
+- **Fixed: a crash when quitting after hosting a co-op room through the relay** (D2R Rooms plugin 0.9.17): the relay's connection is
+  now closed before the game quits. From your crash reports - thank you.
+
 ## 0.230.0
 
 Red portals and Duriel's passage work in the third- and first-person views, walking into a portal no longer takes it, W A S D no longer
