@@ -496,6 +496,34 @@ begin
   end;
 end;
 
+// VR F4: the swing timer's words for a touch that was no attack ([hud] swing_timer_reasons) shipped 1 in 0.207 - 0.230, off since 0.231 (Serg
+// 2026-12-10: "кружок с хитами ... надо отключить у всех", "он мешается"). Once, at the first update that has the mark [support]
+// swing_reasons_0231: a kept 1 becomes 0. Ticked again after that, it stays.
+procedure MoveToSwingReasons0231(Ini: String);
+begin
+  if not IniWasThere then Exit;   // a first install: the shipped default is 0 already
+  if GetIniString('support', 'swing_reasons_0231', '<none>', Ini) <> '<none>' then Exit;
+  if IniValue(GetIniString('hud', 'swing_timer_reasons', '<none>', Ini)) = '1' then
+  begin
+    SetIniString('hud', 'swing_timer_reasons', '0', Ini);
+    Log('d2r_vr.ini: [hud] swing_timer_reasons=1 -> 0 (0.231: the swing timer''s ring no longer says why a touch was no attack, off for everyone; once)');
+  end;
+end;
+
+// A Necromancer's head in the right hand slot (or one that followed the wand to the right arm) hangs from the right hand ([shield]
+// heads_hang_other_hand) shipped 0 in 0.225 - 0.230, on since 0.231 (Serg 2026-12-10: "голову некроманта включи"). Once, at the first update
+// that has the mark [support] heads_other_hand_0231: a kept 0 becomes 1. Unticked again after that, it stays.
+procedure MoveToHeadsOtherHand0231(Ini: String);
+begin
+  if not IniWasThere then Exit;   // a first install: the shipped default is 1 already
+  if GetIniString('support', 'heads_other_hand_0231', '<none>', Ini) <> '<none>' then Exit;
+  if IniValue(GetIniString('shield', 'heads_hang_other_hand', '<none>', Ini)) = '0' then
+  begin
+    SetIniString('shield', 'heads_hang_other_hand', '1', Ini);
+    Log('d2r_vr.ini: [shield] heads_hang_other_hand=0 -> 1 (0.231: a Necromancer''s head on the right arm hangs from the right hand, on for everyone; once)');
+  end;
+end;
+
 procedure ApplyIni(Dir: String);
 var
   Ini, Def: String;
@@ -531,6 +559,8 @@ begin
     MoveToLootBeams0229(Ini);     // (the same: its mark [support] loot_beams_0229 is one of them)
     MoveToWalkClick0230(Ini);     // (the same: its mark [support] walk_click_0230 is one of them)
     MoveToPotionArc0230(Ini);     // (the same: its mark [support] flat_potion_arc_0230 is one of them)
+    MoveToSwingReasons0231(Ini);  // (the same: its mark [support] swing_reasons_0231 is one of them)
+    MoveToHeadsOtherHand0231(Ini);   // (the same: its mark [support] heads_other_hand_0231 is one of them)
     Secs := TStringList.Create;
     Keys := TStringList.Create;
     Vals := TStringList.Create;

@@ -294,8 +294,8 @@ begin
     try
       DownloadPage.Download;
     except
-      MsgBox('D2RLoader could not be downloaded from GitHub (D2RLoader''s releases): ' + GetExceptionMessage + #13#10#13#10 +
-             'Try again, or install it from d2rloader.net yourself.', mbError, MB_OK);
+      SuppressibleMsgBox('D2RLoader could not be downloaded from GitHub (D2RLoader''s releases): ' + GetExceptionMessage + #13#10#13#10 +
+             'Try again, or install it from d2rloader.net yourself.', mbError, MB_OK, IDOK);
       Exit;
     end;
   finally
@@ -310,8 +310,8 @@ begin
   if not SameText(Sum, '{#D2RLoaderSha256}') then
   begin
     DeleteFile(Zip);
-    MsgBox('The file downloaded is not the D2RLoader {#D2RLoaderVersion} ZIP D2RLoader publishes (its SHA-256 differs), ' +
-           'so nothing was installed.' + #13#10#13#10 + 'Try again, or install D2RLoader from d2rloader.net yourself.', mbError, MB_OK);
+    SuppressibleMsgBox('The file downloaded is not the D2RLoader {#D2RLoaderVersion} ZIP D2RLoader publishes (its SHA-256 differs), ' +
+           'so nothing was installed.' + #13#10#13#10 + 'Try again, or install D2RLoader from d2rloader.net yourself.', mbError, MB_OK, IDOK);
     Exit;
   end;
   Unpack := ExpandConstant('{tmp}\d2rloader_unpack');
@@ -336,13 +336,13 @@ begin
   if not Exec(Ps, '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + Script + '" -Zip "' + Zip + '" -Unpack "' + Unpack +
               '" -Game "' + GameDir + '"', '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
   begin
-    MsgBox('D2RLoader could not be unpacked into the game''s folder (code ' + IntToStr(Code) + ').', mbError, MB_OK);
+    SuppressibleMsgBox('D2RLoader could not be unpacked into the game''s folder (code ' + IntToStr(Code) + ').', mbError, MB_OK, IDOK);
     Exit;
   end;
   if not FileExists(GameDir + '\D2RLoader.exe') then
   begin
-    MsgBox('D2RLoader was unpacked, but D2RLoader.exe is not in the game''s folder: an antivirus may have removed it ' +
-           '(Windows Security > Protection history).', mbError, MB_OK);
+    SuppressibleMsgBox('D2RLoader was unpacked, but D2RLoader.exe is not in the game''s folder: an antivirus may have removed it ' +
+           '(Windows Security > Protection history).', mbError, MB_OK, IDOK);
     Exit;
   end;
   EnableGlobalExtensions(GameDir);
@@ -472,8 +472,8 @@ var
   Code: Integer;
 begin
   while BodyWalkRunning do
-    if MsgBox('BodyWalk is running. Close it so Setup can set it up for D2R VR (Universal tracking output, FlatVR, the Game Link plugin), then click OK.' + #13#10#13#10 +
-              'Cancel skips this: you can set it by hand later.', mbInformation, MB_OKCANCEL) = IDCANCEL then
+    if SuppressibleMsgBox('BodyWalk is running. Close it so Setup can set it up for D2R VR (Universal tracking output, FlatVR, the Game Link plugin), then click OK.' + #13#10#13#10 +
+              'Cancel skips this: you can set it by hand later.', mbInformation, MB_OKCANCEL, IDCANCEL) = IDCANCEL then   // (silent: skipped)
       Exit;
   // the old D2R Bridge plugin, if BodyWalk held it when [InstallDelete] ran
   DelTree(ExpandConstant('{localappdata}\BodyWalkVR\plugins\d2r_bridge'), True, True, True);
@@ -483,8 +483,8 @@ begin
           ' "' + BodyWalkDir + '\settings.json"' +
           ' "' + BodyWalkDir + '\steam_default_settings.json"';
   if not Exec(ExpandConstant('{app}\D2R_VR_Settings.exe'), Args, '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
-    MsgBox('BodyWalk''s settings could not all be set (code ' + IntToStr(Code) + '). In BodyWalk switch on Universal tracking output ' +
-           '(Startup tab) and FlatVR, and make sure the Game Link plugin is on.', mbError, MB_OK);
+    SuppressibleMsgBox('BodyWalk''s settings could not all be set (code ' + IntToStr(Code) + '). In BodyWalk switch on Universal tracking output ' +
+           '(Startup tab) and FlatVR, and make sure the Game Link plugin is on.', mbError, MB_OK, IDOK);
 end;
 
 // ViGEmBus: BodyWalk's virtual Xbox pad: walking, sticks and buttons reach the game through it. The
@@ -496,8 +496,8 @@ begin
   if RegKeyExists(HKLM64, 'SYSTEM\CurrentControlSet\Services\ViGEmBus') then Exit;
   if not Exec(ExpandConstant('{#PortableDir}\drivers\vgem\{#ViGEmSetup}'), '/passive /norestart', '', SW_SHOW, ewWaitUntilTerminated, Code) or
      ((Code <> 0) and (Code <> 3010)) then
-    MsgBox('The ViGEmBus driver (the virtual Xbox controller) did not install (code ' + IntToStr(Code) + '). ' +
-           'BodyWalk''s Status tab offers it again.', mbError, MB_OK);
+    SuppressibleMsgBox('The ViGEmBus driver (the virtual Xbox controller) did not install (code ' + IntToStr(Code) + '). ' +
+           'BodyWalk''s Status tab offers it again.', mbError, MB_OK, IDOK);
 end;
 
 // ---------------------------------------------------------------- ReShade
@@ -620,11 +620,16 @@ begin
     Dir := WizardDirValue;
     if not IsGameDir(Dir) then
     begin
-      MsgBox('There is no D2R.exe in this folder. Pick the folder Diablo II: Resurrected is installed in.', mbError, MB_OK);
+      SuppressibleMsgBox('There is no D2R.exe in this folder. Pick the folder Diablo II: Resurrected is installed in.', mbError, MB_OK, IDOK);
       Result := False;
       Exit;
     end;
-    if not FileExists(Dir + '\D2RLoader.exe') then
+    if not FileExists(Dir + '\D2RLoader.exe') and WizardSilent then
+      // A silent install (/VERYSILENT, /SILENT - a script, a remote shell) shows no box that waits for a click nobody can give: no
+      // download without the player's own click, the mod goes in and D2RLoader is the player's to add (2026-12-10: a silent update over
+      // ssh waited forever on the box below).
+      Log('D2RLoader not in the game''s folder: a silent install fetches nothing - install D2RLoader {#D2RLoaderVersion} yourself')
+    else if not FileExists(Dir + '\D2RLoader.exe') then
     begin
       // Three buttons: Setup fetches it (only on this click), the site, or back.
       case TaskDialogMsgBox('D2RLoader is not installed in this game folder',
@@ -633,7 +638,7 @@ begin
              mbConfirmation, MB_YESNOCANCEL, ['Download and install D2RLoader {#D2RLoaderVersion}', 'Open d2rloader.net', 'Cancel'], 0) of
         IDYES:
           if InstallD2RLoader(Dir) then
-            MsgBox('D2RLoader {#D2RLoaderVersion} is installed in the game''s folder. Setup goes on with D2R VR.', mbInformation, MB_OK)
+            SuppressibleMsgBox('D2RLoader {#D2RLoaderVersion} is installed in the game''s folder. Setup goes on with D2R VR.', mbInformation, MB_OK, IDOK)
           else
           begin
             Result := False;
@@ -655,16 +660,17 @@ begin
     else if D2RLoaderIs131(Dir) then
     begin
       // D2RLoader 1.3.1 there: the update offered, never forced (D2R VR runs under both). 1.4 writes the characters in its own format.
-      case TaskDialogMsgBox('D2RLoader 1.3.1 is installed in this game folder',
+      // (silent: kept - Suppressible's default; no download without a click)
+      case SuppressibleTaskDialogMsgBox('D2RLoader 1.3.1 is installed in this game folder',
              'D2RLoader {#D2RLoaderVersion} is the current one (players moved to it with the latest game update). Setup can download it from ' +
              'D2RLoader''s releases on GitHub, check it against the SHA-256 published there and put it over 1.3.1; your D2RLoader settings stay.' + #13#10#13#10 +
              'Note: once you play under {#D2RLoaderVersion}, it saves your characters in its own format, which D2RLoader 1.3.1 cannot read ' +
              '(going back to 1.3.1 then needs a backup of the saves from before).' + #13#10#13#10 +
              'D2R VR runs under 1.3.1 as well: keeping it does not stop the install.',
-             mbConfirmation, MB_YESNOCANCEL, ['Update D2RLoader to {#D2RLoaderVersion}', 'Keep D2RLoader 1.3.1', 'Cancel'], 0) of
+             mbConfirmation, MB_YESNOCANCEL, ['Update D2RLoader to {#D2RLoaderVersion}', 'Keep D2RLoader 1.3.1', 'Cancel'], 0, IDNO) of
         IDYES:
           if InstallD2RLoader(Dir) then
-            MsgBox('D2RLoader {#D2RLoaderVersion} is installed in the game''s folder. Setup goes on with D2R VR.', mbInformation, MB_OK)
+            SuppressibleMsgBox('D2RLoader {#D2RLoaderVersion} is installed in the game''s folder. Setup goes on with D2R VR.', mbInformation, MB_OK, IDOK)
           else
           begin
             Result := False;   // (1.3.1 still there if the download failed: Next again, and Keep goes on)
@@ -685,11 +691,11 @@ begin
     if Missing <> '' then
     begin
       Log('Visual C++ runtime (x64) missing from System32: ' + Missing);
-      case TaskDialogMsgBox('The Microsoft Visual C++ runtime (x64) is missing',
+      case SuppressibleTaskDialogMsgBox('The Microsoft Visual C++ runtime (x64) is missing',   // (silent: goes on without it, logged above)
              'D2RLoader needs the Microsoft Visual C++ 2015-2022 Redistributable (x64); without it D2RLoader stops with "could not start its ' +
              'loader". Missing from Windows\System32: ' + Missing + '.' + #13#10#13#10 +
              'Get vc_redist.x64.exe from Microsoft, run it, then click Next here again.',
-             mbConfirmation, MB_YESNOCANCEL, ['Download it from Microsoft (vc_redist.x64.exe)', 'Go on without it', 'Cancel'], 0) of
+             mbConfirmation, MB_YESNOCANCEL, ['Download it from Microsoft (vc_redist.x64.exe)', 'Go on without it', 'Cancel'], 0, IDNO) of
         IDYES:
           begin
             ShellExec('open', '{#VcRedistUrl}', '', '', SW_SHOWNORMAL, ewNoWait, Code);
@@ -731,9 +737,9 @@ begin
       begin
         if Version = '' then Name := 'of an unknown version' else Name := Version;
         if BodyWalkSteam then Name := 'from Steam is ' + Name else Name := 'is ' + Name;
-        MsgBox('Your BodyWalk ' + Name + ', older than D2R VR needs ({#MinBodyWalkMajor}.{#MinBodyWalkMinor}). ' +
+        SuppressibleMsgBox('Your BodyWalk ' + Name + ', older than D2R VR needs ({#MinBodyWalkMajor}.{#MinBodyWalkMinor}). ' +
                'Setup puts BodyWalk Portable {#MinBodyWalkMajor}.{#MinBodyWalkMinor} in D2R VR''s own folder (mods\D2R-VR\BodyWalkVR), and {#SettingsDisplay} starts that one. ' +
-               'Your BodyWalk stays as it is.', mbInformation, MB_OK);
+               'Your BodyWalk stays as it is.', mbInformation, MB_OK, IDOK);
         BodyWalkPortable := True;
         BodyWalkDir := ExpandConstant('{#PortableDir}');
         BodyWalkFresh := not PortableThere;
@@ -812,12 +818,12 @@ begin
     // an update of an installed BodyWalk keeps the player's own LITE/PRO choice
     Args := '/SILENT /SUPPRESSMSGBOXES /NORESTART';
     if not Exec(BodyWalkSetup, Args, '', SW_SHOW, ewWaitUntilTerminated, Code) or (Code <> 0) then
-      MsgBox('BodyWalk''s installer did not finish (code ' + IntToStr(Code) + '). Install it from bodywalkvr.com, then run this Setup again.', mbError, MB_OK);
+      SuppressibleMsgBox('BodyWalk''s installer did not finish (code ' + IntToStr(Code) + '). Install it from bodywalkvr.com, then run this Setup again.', mbError, MB_OK, IDOK);
   end;
   if UsePortable or FindBodyWalk(Version) then
     SetBodyWalkSettings
   else
-    MsgBox('BodyWalk was not found after installing. Install it from bodywalkvr.com and run this Setup again to set it up.', mbError, MB_OK);
+    SuppressibleMsgBox('BodyWalk was not found after installing. Install it from bodywalkvr.com and run this Setup again to set it up.', mbError, MB_OK, IDOK);
 end;
 
 // ---------------------------------------------------------------- uninstall

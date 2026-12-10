@@ -3760,7 +3760,7 @@ static void TestMelee() {
         CHECK(IsToggle(kDefs[fast]) && kDefs[fast].def == 1.0f && IsToggle(kDefs[timer]) && kDefs[timer].def == 0.0f && !wcscmp(kDefs[timer].section, L"hud"),
               "the faster attack and the swing timer: ticks, the faster attack on, the swing timer off as shipped (0.216)");
         const int why = KeyAt(kPageMeleeAttack, 4);
-        CHECK(IsToggle(kDefs[why]) && kDefs[why].def == 1.0f && !wcscmp(kDefs[why].section, L"hud"), "the swing timer's reasons: a tick, on as shipped (shown with the timer)");
+        CHECK(IsToggle(kDefs[why]) && kDefs[why].def == 0.0f && !wcscmp(kDefs[why].section, L"hud"), "the swing timer's reasons: a tick, off as shipped since 0.231 (Serg 2026-12-10: in the way)");
         float u, v;
         Centre(kSubBtn(1, kMeleePages), &u, &v);
         CHECK((HitTest(kPageMelee, u, v) == Hit{Kind::Tab, kPageMeleeAttack, 0}) && (HitTest(kPageMeleeAttack, u, v) == Hit{Kind::Tab, kPageMeleeAttack, 0}),

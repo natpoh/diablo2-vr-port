@@ -30,6 +30,7 @@
 #include "quality_presets.h"   // shared/: the Quality presets' game options ([render] preset_game_options)
 #include "sigscan.h"
 #include "ui_ticket.h"
+#include "vram_guard.h"   // [render] vram_guard_game_scale: ScaleTarget
 
 namespace patchhunt {
 namespace {
@@ -327,6 +328,63 @@ void __cdecl RunPreset(const PluginContext*, void* user) noexcept {
         "Settings.json, a change in its menu stays until the preset changes", qualitypreset::Name(preset), how, changes);
 }
 
+// ---- [render] vram_guard_game_scale: the game's Resolution Scale down a step (vr/vram_guard.h) -------------------------------------------------
+std::atomic<double> g_scaleFactor{0.0};   // the share of a side asked for (0 none due)
+uiticket::Ticket g_scaleQueued;
+bool g_scaleFloorTold = false;            // (the UI run's)
+
+void __cdecl RunScale(const PluginContext*, void* user) noexcept {
+    if (!g_scaleQueued.Claim(uiticket::FromUser(user))) return;
+    const double factor = g_scaleFactor.exchange(0.0);
+    if (factor <= 0.0 || g_gameFault.load()) return;
+    if (Touches(g_step.load(), kResScale)) {
+        Say("vrcam: render size - the game's Resolution Scale NOT lowered while [debug] patch_hunt %d holds it ([render] vram_guard_game_scale)", g_step.load());
+        return;
+    }
+    std::lock_guard<std::mutex> lock(g_gameLock);
+    g_lastLook = 0;
+    Find();
+    Setting& s = g_set[kResScale];
+    if (!g_setter || !s.object) {
+        Say("vrcam: render size - the game's Resolution Scale or its setter NOT found (another game build?): nothing lowered ([render] vram_guard_game_scale)");
+        return;
+    }
+    void* obj = nullptr;
+    if (!CallAccessor(s.accessor, &obj)) {
+        g_gameFault.store(true);
+        Say("vrcam: render size - the game's accessor of \"Resolution Scale\" faulted: the game's settings are left alone for this session");
+        return;
+    }
+    if ((uintptr_t)obj != s.object) {
+        Say("vrcam: render size - the game's accessor of \"Resolution Scale\" gave another object (%p, not %p): not touched", obj, (void*)s.object);
+        s.object = 0;
+        return;
+    }
+    s.called = true;
+    g_pubObj[kResScale].store(s.object);
+    const int was = ValueOf(s, kResScale);
+    const int to = was > 0 ? vrres::vramguard::ScaleTarget(was, factor) : 0;
+    if (!to) {
+        if (!g_scaleFloorTold) {
+            g_scaleFloorTold = true;
+            Say("vrcam: render size - the game's Resolution Scale is %d, its least or not known: nothing lower to ask ([render] vram_guard_game_scale) - "
+                "the game's texture quality, shadows or another program on the graphics card must give room", was);
+        }
+        return;
+    }
+    if (!CallSetter(g_setter, obj, to)) {
+        g_gameFault.store(true);
+        Say("vrcam: render size - the game's setter faulted on \"Resolution Scale\": the game's settings are left alone for this session");
+        return;
+    }
+    s.held = false;
+    Say("vrcam: render size - the game's own Resolution Scale %d -> %d (reads %d) for its video memory ([render] vram_guard_game_scale; the game "
+        "keeps it in its Settings.json - set it back in its Options > Video)", was, to, ValueOf(s, kResScale));
+    char note[96];
+    snprintf(note, sizeof note, "Video memory low: Resolution Scale %d -> %d", was, to);
+    banner::Show(note, true, GetTickCount64(), 6000);
+}
+
 // ---- the overlay line ------------------------------------------------------------------------------------------------------------------------
 ov::Color C(int r, int g, int b, float a = 1.0f) { return {r / 255.0f, g / 255.0f, b / 255.0f, a}; }
 void Fill(const ov::Frame* f, float x, float y, float w, float h, ov::Color c) {
@@ -557,9 +615,16 @@ void PresetGameOptions(bool on, int preset, bool weakGpuRule, bool flatAlone, bo
     g_presetDue.store(true);
 }
 
+void LowerResolutionScale(double factor) {
+    if (factor > 0.0) g_scaleFactor.store(factor);
+}
+
 void Tick() {
     if (!g_ctx || !g_threads || !g_threads->runOnUiThread || g_gameFault.load()) return;
     const ULONGLONG now = GetTickCount64();
+    if (g_scaleFactor.load() > 0.0)
+        if (const uint32_t token = g_scaleQueued.Start(now))
+            if (g_threads->runOnUiThread(g_ctx, &RunScale, uiticket::ToUser(token)) != Threads::Result::Success) g_scaleQueued.Claim(token);
     if (g_presetDue.load() && now >= g_presetRetryAt.load())
         if (const uint32_t token = g_presetQueued.Start(now))
             if (g_threads->runOnUiThread(g_ctx, &RunPreset, uiticket::ToUser(token)) != Threads::Result::Success) g_presetQueued.Claim(token);

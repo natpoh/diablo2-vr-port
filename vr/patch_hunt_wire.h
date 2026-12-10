@@ -38,6 +38,10 @@ void Tick();
 // The game's graphics options now (AO, shadows, lights, anti aliasing, DLSS, resolution scale - vr/patch_hunt.h's order), -1 not known. Any thread
 // but the picture's (it takes the lock the UI thread's run holds).
 void GameValues(int out[6]);
+// [render] vram_guard_game_scale (vr/vram_guard.h): the game's own Resolution Scale down a step (vramguard::ScaleTarget of the value now and
+// `factor`), through its setter on the UI thread - the game keeps it in its Settings.json as the player's pick in its menu. One log line and a
+// short line on the flat picture. Already at the game's least (50): said once, nothing put. Any thread.
+void LowerResolutionScale(double factor);
 // A short line at the top left of the flat picture for `ms` (the capture key's "capture saved").
 void Notice(const char* text, unsigned ms);
 

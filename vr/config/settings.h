@@ -547,7 +547,7 @@ struct Settings {
     std::atomic<bool>  headsHang{true};     // [shield] heads_hang: a Necromancer's head hangs from its cord under the hand and swings (F4 only; skeletons.cpp, vr/head_hang.h)
     std::atomic<bool>  headsCone{false};        // [shield] heads_hang_cone: the cord kept within heads_hang_cone_angle of the line out of the fist (wrist -> knot; vr/head_hang.h InCone); off = free hang
     std::atomic<float> headsConeDeg{100.0f};    // [shield] heads_hang_cone_angle: that cone's half-angle, 30 .. 170
-    std::atomic<bool>  headsOtherHand{false};   // [shield] heads_hang_other_hand: a head that followed the wand to the right arm hangs from the right hand, not a right-forearm strap
+    std::atomic<bool>  headsOtherHand{true};    // [shield] heads_hang_other_hand: a head that followed the wand to the right arm hangs from the right hand, not a right-forearm strap
     std::atomic<bool>  townHeadsLook{false};      // [world] town_heads_look: the town's people turn their heads to your eyes (F4, towns; vr/unleashed_head_look.h)
     std::atomic<float> townHeadsRangeM{7.0f};     // [world] town_heads_look_range_m: within this many metres of your eyes
     std::atomic<int>   townHeadsChance{50};       // [world] town_heads_look_chance: percent of them that look at you (decided once per character and visit)

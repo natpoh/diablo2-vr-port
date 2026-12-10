@@ -1732,7 +1732,12 @@ void PresentCommon(reshade::api::effect_runtime* rt, HWND wnd, ID3D12Device* dev
                         for (uint64_t slept = 0; slept < 10000; slept += vrres::vramguard::kSampleMs) {
                             Sleep((DWORD)vrres::vramguard::kSampleMs);
                             uint64_t gu = 0, gb = 0;
-                            if (vrres::VramGuardOn() && gpufault::VideoMemory(&gu, &gb)) vrres::VramSample(gu, gb);
+                            if (vrres::VramGuardOn() && gpufault::VideoMemory(&gu, &gb)) {
+                                adapterclass::Facts card{};   // [render] vram_guard_early: the card's own memory (0 not known: as before)
+                                const uint64_t own = gpufault::Adapter(&card, nullptr, 0) ? card.dedicatedBytes : 0;
+                                const double factor = vrres::VramSample(gu, gb, own);
+                                if (factor > 0.0) patchhunt::LowerResolutionScale(factor);   // [render] vram_guard_game_scale
+                            }
                         }
                     } else {
                         Sleep(10000);

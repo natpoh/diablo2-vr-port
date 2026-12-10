@@ -1,5 +1,30 @@
 # What's new in D2R VR
 
+## 0.231.0
+
+Fewer crashes on graphics cards with 6 GB or less, and a much lighter D2R VR Settings.
+
+- **The video memory guard on 6 GB cards and smaller** (Home > In the headset; all three on): the game could run out of video memory and
+  close ("device removed") on a 6 GB card, even below the budget Windows gives it. On a card with under 7 GB of its own memory the guard now
+  steps in at 90 % of the budget (`[render] vram_guard_early`), a bigger render size is judged before the game gets it - from the memory in
+  use and what a pixel costs on your card, learnt from your own resizes - so it only grows as far as it fits (`vram_guard_precheck`), and
+  the render size may go down to 1280 and 1024 a side when 1536 is still too much (`vram_guard_small_floor`; a 4 GB card under Virtual
+  Desktop gets less than 3 GB). Tested on a GTX 1050 Ti 4 GB with a Quest 3: 2560 asked, 2304 given at once, then down to 1280 at a steady
+  60 frames. From your crash reports - thank you.
+- **The game's own Resolution Scale as the last step** (`[render] vram_guard_game_scale`, off for now; Home, "Without a render size, lower
+  the game's Resolution Scale when video memory runs out"): with no render size of ours (the flat game) or the render size already at its
+  least, the guard can lower the game's Resolution Scale a step. Not seen in the game yet - tick it to try.
+- **D2R VR Settings is much lighter on Windows**: it made every control of all 30 tabs at its start - about 5900 of the desktop's window
+  objects. Now only the tab you look at has its controls (about 290 at the start, under 900 on the biggest tab), and the program opens
+  faster. A second start brings the open window to the front instead of opening another copy: five copies opened by impatient clicks on a
+  slow PC used up the desktop's window memory, and Virtual Desktop turned the headset black.
+- **The swing timer no longer says why a touch was no attack** (`[hud] swing_timer_reasons`, now off; it was in the way). Setup turns it off
+  once in a kept d2r_vr.ini; tick it again in Settings and it stays.
+- **A Necromancer's head on the right arm hangs from the right hand** (`[shield] heads_hang_other_hand`, now on): it goes with the wrist's
+  bend instead of being strapped to the forearm. Setup turns it on once in a kept d2r_vr.ini; untick it in Settings and it stays off.
+- **Setup's silent install never waits on a box** (the launcher's updates): with D2RLoader 1.3.1 it keeps 1.3.1 and downloads nothing,
+  the runtime and BodyWalk questions are skipped.
+
 ## 0.230.1
 
 - **Fixed: the game stopped at its start after using other mods** (`[mods] merge_left_tables`, on; Mods, "Move out other mods' data

@@ -1727,7 +1727,7 @@ void LoadSettings() {
     // [hud] swing_timer (vr/swing_timer.h): the attack's ring (0) or bar (1) after an attack the game started, the outcome in it - only shown
     swingtimer::SetPace(IniB(L"gameplay", L"swing_pace_joined", true));   // joined: a touch sent when the host's gate takes it (vr/swing_timer.h PaceAt)
     swingtimer::SetWanted(IniB(L"hud", L"swing_timer", false), (int)IniF(L"hud", L"swing_timer_style", 0.0f), IniB(L"hud", L"swing_timer_numbers", true),
-                          IniB(L"hud", L"swing_timer_reasons", true));   // ... and why a touch was no attack (vr/swing_reason.h)
+                          IniB(L"hud", L"swing_timer_reasons", false));   // ... and why a touch was no attack (vr/swing_reason.h)
     thrustdebugwire::SetWanted(IniB(L"debug", L"thrust_debug", false));   // the thrust's readout over the weapon hand, the blade tinted, a log line per thrust (vr/thrust_debug.h)
     thrustdebugwire::SetOnly(IniB(L"debug", L"thrust_debug_only", false));   // ... only the thrusts: the swing's colours, marks and log lines left out of the debug
     g_set.stabDebug.store(IniB(L"debug", L"stab_debug", false));   // [debug] stab_debug: the stab's readout and marks (vr/stab_debug.h)
@@ -1818,7 +1818,7 @@ void LoadSettings() {
     g_set.headsHang.store(IniB(L"shield", L"heads_hang", true));
     g_set.headsCone.store(IniB(L"shield", L"heads_hang_cone", false));   // [shield] heads_hang_cone: off = it hangs straight down whatever the hand does, as before
     g_set.headsConeDeg.store(std::clamp(IniF(L"shield", L"heads_hang_cone_angle", 100.0f), 30.0f, 170.0f));   // (heads_hang_cone_deg, the first cone's - about the game's hold line - is not read)
-    g_set.headsOtherHand.store(IniB(L"shield", L"heads_hang_other_hand", false));   // [shield] heads_hang_other_hand: off = the right-forearm strap, as before
+    g_set.headsOtherHand.store(IniB(L"shield", L"heads_hang_other_hand", true));    // [shield] heads_hang_other_hand: on since 0.231; off = the right-forearm strap
     g_set.townHeadsLook.store(IniB(L"world", L"town_heads_look", false));
     g_set.townHeadsRangeM.store(std::clamp(IniF(L"world", L"town_heads_look_range_m", 7.0f), 2.0f, 20.0f));
     g_set.townHeadsChance.store(std::clamp((int)IniF(L"world", L"town_heads_look_chance", 50.0f), 0, 100));

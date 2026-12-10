@@ -179,6 +179,13 @@ struct Item {
     bool tr = false;                         // its words were put in the player's language where it was made (TR): TranslateItems leaves it
     HWND name = nullptr, ctl = nullptr, value = nullptr, browse = nullptr, clear = nullptr, line = nullptr, helpMark = nullptr;
     HBRUSH brush = nullptr;                  // Color: the swatch
+    // Only the tab shown has its windows (MakeTab / DropTab: every control is one of the desktop's window objects, and all 30 tabs at
+    // once were about 5900 - five copies of the program emptied the desktop's heap, 2026-12-10). What the code sets while they are not
+    // made is kept here and given to them when they are (SetItemText, EnableItem):
+    std::wstring text;                       // the control's words set by the code (a status line, a table's cell, a button's caption)
+    bool hasText = false;                    // ... set at all (else the label)
+    std::wstring nameText;                   // Slider: its name's words set by the code (the Strikes family sliders' "= 11.2 cm"); empty = the label
+    bool codeOff = false;                    // greyed by the code (a button while its work runs)
 };
 
 // The player's language (lang\<code>.txt beside the program, or in the mod's folder; tools/settings/lang.h): the file's text for a key,
@@ -938,6 +945,29 @@ std::vector<Item> g_items = {
            L"its video memory budget is read every 2 s; over the budget three times in a row with a render size in force, the render size is "
            L"lowered (as far as the reading says, not under 1536 a side) and the log says so. The size you picked stays in the ini; picking "
            L"another size lets the lowered one go. Live. Off: the size picked, whatever the card holds, as before.")),
+    // [render] vram_guard_early (vr/vram_guard.h, crash report 466: a 6 GB card ran out at 91 % of its budget, never over it)
+    Toggle(L"render", L"vram_guard_early", L"On 6 GB cards and smaller, act at 90 % of video memory", 1,
+           L"On a graphics card with under 7 GB of its own memory (6 GB cards, integrated graphics) the game can run out of video memory before "
+           L"it goes over the budget Windows gives it - the picture then fails and the game closes. On: the video memory guard steps in at 90 % "
+           L"of the budget there instead of 100 %. Bigger cards: as before. Live. Off: the budget itself, as before."),
+    // [render] vram_guard_precheck (vr/vram_guard.h PreCap: the small PC hung 3 s after 987 -> 2176, before the guard read it once)
+    Toggle(L"render", L"vram_guard_precheck", L"Check video memory before a bigger render size", 1,
+           L"A bigger render size is judged before the game gets it: from the video memory in use now and what a pixel of the picture costs "
+           L"on this card (about 250 bytes, learnt from your own resizes), the picture grows only as far as the memory Windows gives the game "
+           L"holds - the step that fits is asked for, and the log says so. Picking another size judges again. Live. Off: the size picked at "
+           L"once, judged after, as before."),
+    // [render] vram_guard_small_floor (vr/vram_guard.h kFloorSmall: the small PC at 1536 a side read 2680 of 2830 MiB, 5-10 frames a second)
+    Toggle(L"render", L"vram_guard_small_floor", L"On 6 GB cards and smaller, lower the render size down to 1024", 1,
+           L"On a graphics card with under 7 GB of its own memory the video memory guard may go below 1536 a side - 1280, then 1024 - when the "
+           L"game still runs out of memory at 1536 (a 4 GB card under Virtual Desktop gets under 3 GB). Bigger cards: 1536 at the least, as "
+           L"before. Live. Off: 1536 at the least on every card."),
+    // [render] vram_guard_game_scale (vr/vram_guard.h, crash report 464: no render size of ours, the budget fell by half in 20 s, the card hung)
+    Toggle(L"render", L"vram_guard_game_scale", L"Without a render size, lower the game's Resolution Scale when video memory runs out", 0,
+           L"When the game draws at its window's own size (the flat game on the monitor, or no render size picked) the guard has no render "
+           L"size to lower, and with the render size already at its least it can lower no further. On: it lowers the game's own Resolution "
+           L"Scale (Options > Video) a step then - 90, 80, 70, 60, 50 - as far as "
+           L"the reading says, and a short line on the screen says so. The game keeps the new value; set it back in its Options > Video. "
+           L"Live. Off: nothing is lowered, as before."),
     Only(kVr, Status(L"vr_resolution", L"")),
     // [openxr] frame_generation (experimental): OFXR Bridge by tig3rmast3r (LGPL-3.0-or-later), loaded for the game's own process only (shared/frame_gen.h).
     // bearstonem/d2r-pcvr's idea (v0.3.25). Off by default; on / off at the next game start, the backend's options live.
@@ -2609,7 +2639,7 @@ std::vector<Item> g_items = {
            L"You host a TCP/IP game: each joined player with this mod version gets what his own blows did - hit, miss, blocked, dodged, avoided, the life taken, a critical hit - and his swing timer shows it as yours does (he needs \"Swing timer: show what the blow did\" ticked). The roll and the damage happen on the host's machine only, so without this a joined player's timer has no numbers. Only the host's box counts: joined to someone else's game, yours means nothing there. A few bytes per blow; nothing in the game changes. Live."),
     // [hud] swing_timer_reasons (vr/swing_reason.h, Serg 2026-11-06: the player sees in the headset what went wrong with each swing - the shaft, too
     // slow, too short ...): melee_touch's own refusals in the same ring
-    Needs(L"hud", L"swing_timer", 1, Toggle(L"hud", L"swing_timer_reasons", L"Swing timer: say why a touch was no attack", 1,
+    Needs(L"hud", L"swing_timer", 1, Toggle(L"hud", L"swing_timer_reasons", L"Swing timer: say why a touch was no attack", 0,
            L"A touch with the weapon that did not become an attack says why, in the ring or over the bar (VR first person): shaft or handle - it met the "
            L"body behind the weapon's head or behind your front hand, a push; not the tip - outside the part of the blade that strikes; slow - your "
            L"swing against the speed it needs (3.1/5.0, m/s); weak - a strike too weak for the weapon; short - the swing or thrust was too short to "
@@ -5298,7 +5328,7 @@ std::vector<Item> g_items = {
            L"out and settles; turning the hand about the cord twists it after, a little late. It is the game's own head model turned about that "
            L"point; the item, its block and its stats are the game's. It is not strapped to the forearm (the shield sliders above do not move it). "
            L"Off: as a shield - strapped to the forearm, or on the hand - stiff at the hand's angle, as before. Live.")),
-    Needs(L"arms", L"mode", 2, Needs(L"shield", L"heads_hang", 1, Toggle(L"shield", L"heads_hang_other_hand", L"A head in the right hand slot hangs from the right hand", 0,
+    Needs(L"arms", L"mode", 2, Needs(L"shield", L"heads_hang", 1, Toggle(L"shield", L"heads_hang_other_hand", L"A head in the right hand slot hangs from the right hand", 1,
            L"Put the head in the right hand slot (the weapon's) and it hangs from your right hand - the game itself always draws it on the left arm. The same when it "
            L"follows the wand to the right arm (\"the shield follows the sword\": the wand ended up in your left hand). The left hand's hold, mirrored: it goes with the "
            L"hand when you bend the wrist. Off: in the left hand, or strapped to the right forearm like a shield, as before. Live."))),
@@ -9142,6 +9172,25 @@ void ShowValue(const Item& it, float v) {
     SetWindowTextW(it.value, buf);
 }
 
+// The code's words for an item's control: kept (a tab not shown has no control - MakeItem gives them), and on the control when it is made.
+// True: they changed.
+bool SetItemText(Item& it, const std::wstring& text) {
+    if (it.hasText && it.text == text) return false;
+    it.text = text;
+    it.hasText = true;
+    if (it.ctl) {
+        SetWindowTextW(it.ctl, text.c_str());
+        InvalidateRect(it.ctl, nullptr, TRUE);
+    }
+    return true;
+}
+// A control greyed or given back by the code (a button while its work runs): kept the same way.
+void EnableItem(Item* it, bool on) {
+    if (!it) return;
+    it->codeOff = !on;
+    if (it->ctl) EnableWindow(it->ctl, on ? TRUE : FALSE);
+}
+
 // A typed number: kept to the slider's range and step, written, the slider moved to it.
 void CommitTyped(Item& it) {
     wchar_t buf[64];
@@ -9225,26 +9274,25 @@ void RefreshStrikeCm() {
     const float base = StrikeIni(L"melee_amp_pierce_cm", 8.0f, 1.0f, 60.0f);
     const float family[4] = {1.0f, StrikeIni(L"melee_amp_edged_x", 1.4f, 0.5f, 6.0f), StrikeIni(L"melee_amp_blunt_x", 2.0f, 0.5f, 6.0f), StrikeIni(L"melee_amp_staff_x", 1.75f, 0.5f, 6.0f)};
     for (int k = 0; k < kStrikeKindCount; ++k) {
-        wchar_t key[48], text[32], now[32];
+        wchar_t key[48], text[32];
         swprintf_s(key, L"melee_amp_x_%s", kStrikeKinds[k]);
         const float own = StrikeIni(key, 0.0f, 0.0f, 8.0f);
         if (on) swprintf_s(text, L"%.1f", base * (own >= 0.25f ? own : family[kStrikeFamily[k]]));
         else wcscpy_s(text, L"-");
         swprintf_s(key, L"st_cm_%s", kStrikeKinds[k]);
         for (Item& it : g_items)
-            if (it.kind == Kind::Status && it.cell >= 0 && it.ctl && wcscmp(it.key, key) == 0) {
-                GetWindowTextW(it.ctl, now, 32);
-                if (wcscmp(now, text) != 0) SetWindowTextW(it.ctl, text);
-            }
+            if (it.kind == Kind::Status && it.cell >= 0 && wcscmp(it.key, key) == 0) SetItemText(it, text);
     }
     const wchar_t* const sliders[3] = {L"melee_amp_edged_x", L"melee_amp_blunt_x", L"melee_amp_staff_x"};
     for (int f = 0; f < 3; ++f)
         for (Item& it : g_items)
-            if (it.kind == Kind::Slider && it.name && it.key && it.section && wcscmp(it.section, L"gameplay") == 0 && wcscmp(it.key, sliders[f]) == 0) {
+            if (it.kind == Kind::Slider && it.key && it.section && wcscmp(it.section, L"gameplay") == 0 && wcscmp(it.key, sliders[f]) == 0) {
                 wchar_t text[160];
                 if (on) swprintf_s(text, L"%s = %.1f cm", it.label, base * family[f + 1]);
                 else wcscpy_s(text, it.label);
-                SetWindowTextW(it.name, text);
+                if (it.nameText == text) continue;
+                it.nameText = text;
+                if (it.name) SetWindowTextW(it.name, text);
             }
 }
 
@@ -9266,14 +9314,13 @@ void AddTip(HWND ctl, const wchar_t* text) {
 HWND BuildListMake(HWND page, int id);   // (the Backups list, with the Backups code)
 int BuildListHeight();
 void BuildListColumns(HWND lv);
-void Build(HWND page) {
+// The items into their tabs and their tabs' and groups' modes; no window yet - only the tab shown has its windows (MakeTab, from
+// LayoutPage / SelectTab: about 950 at most instead of the 5900 of all 30 tabs at once).
+void Build(HWND) {
     if (g_items.size() > (size_t)kMaxItems)   // (a developer's build only: every id range must hold every item - see kMaxItems)
         MessageBoxW(nullptr, L"More Settings items than kMaxItems: raise it (tools/settings/settings.cpp) - clicks would go to the wrong item.", L"D2R VR Authentic Settings", MB_ICONERROR);
     int tab = -1, tabModes = kBoth, groupModes = kBoth;
-    for (size_t i = 0; i < g_items.size(); ++i) {
-        Item& it = g_items[i];
-        const int id = kFirstId + (int)i;
-        constexpr DWORD kLabel = SS_LEFT | SS_EDITCONTROL | SS_NOPREFIX | SS_NOTIFY;   // SS_NOTIFY: the tooltip sees the mouse; a long label wraps (LayoutPage: LinesAt)
+    for (Item& it : g_items) {
         switch (it.kind) {
         case Kind::Tab:   // into the strip by RebuildTabs, for the platform shown
             it.tab = ++tab;
@@ -9281,99 +9328,19 @@ void Build(HWND page) {
             groupModes = kBoth;
             continue;
         case Kind::Group:
-            if (it.sub) {   // a part of the group above (Sub)
-                it.modes &= groupModes;
-                it.name = Make(page, L"STATIC", it.label, SS_LEFT | SS_ENDELLIPSIS | SS_NOPREFIX, id);
-                if (it.across > 0) it.line = Make(page, L"STATIC", L"", SS_ETCHEDHORZ, -1);   // a grid's heading (a class): a line over it
-                break;
-            }
+            if (it.sub) { it.modes &= groupModes; break; }   // a part of the group above (Sub)
             it.modes &= tabModes;
             groupModes = it.modes;
-            it.name = Make(page, L"STATIC", it.label, SS_LEFT | SS_NOPREFIX, id);
-            it.line = Make(page, L"STATIC", L"", SS_ETCHEDHORZ, -1);
-            if (it.help) {   // the block's "?": what it is for, on hover (and in a box on a click)
-                it.helpMark = Make(page, L"STATIC", L"?", SS_CENTER | SS_NOPREFIX | SS_NOTIFY, kHelpId + (int)i);
-                AddTip(it.helpMark, it.help);
-            }
             break;
-        case Kind::Radio: {
-            it.modes &= groupModes;
-            const int v = (int)std::lround(ReadValue(it));
-            for (size_t k = 0; k < it.choices.size(); ++k) {
-                // WS_GROUP on the first: each set of radios is a group of its own
-                HWND b = Make(page, L"BUTTON", it.choices[k], BS_AUTORADIOBUTTON | BS_MULTILINE | WS_TABSTOP | (k == 0 ? WS_GROUP : 0),
-                              kRadioId + (int)i * 8 + (int)k);
-                SendMessageW(b, BM_SETCHECK, v == (int)it.min + (int)k ? BST_CHECKED : BST_UNCHECKED, 0);
-                AddTip(b, it.tip);
-                it.radios.push_back(b);
-                if ((int)k >= it.soon || (it.soonMask >> k & 1u)) EnableWindow(b, FALSE);
-            }
-            break;
-        }
         case Kind::Status:
             it.modes &= groupModes;
-            if (wcscmp(it.key, L"bklist") == 0) {   // the Backups list: a Windows list (BuildListMake), not a status line
-                it.ctl = BuildListMake(page, id);
-                break;
-            }
-            // the weapon list's rows take clicks (SS_NOTIFY): one picks that kind for the sliders
-            {
-                const bool clickRow = it.key[0] == L'w' && it.key[1] == L'k' && iswdigit(it.key[2]);
-                it.ctl = Make(page, L"STATIC", it.label, SS_LEFT | SS_NOPREFIX | (clickRow || it.cell >= 0 ? SS_NOTIFY : 0), clickRow ? id : -1);   // wraps to two lines
-            }
             it.color = it.warn ? RGB(205, 80, 0) : GetSysColor(it.cell >= 0 ? COLOR_WINDOWTEXT : COLOR_GRAYTEXT);   // (a table's cells are plain text)
             break;
-        case Kind::File:
-        case Kind::Color:
+        default:
             it.modes &= groupModes;
-            it.name = Make(page, L"STATIC", it.label, kLabel, -1);
-            it.ctl = Make(page, L"EDIT", ReadPath(it).c_str(), ES_AUTOHSCROLL | ES_READONLY | WS_BORDER, id);
-            it.browse = Make(page, L"BUTTON", L"...", BS_PUSHBUTTON | WS_TABSTOP, kBrowseId + (int)i);
-            it.clear = Make(page, L"BUTTON", L"x", BS_PUSHBUTTON | WS_TABSTOP, kClearId + (int)i);
-            if (it.kind == Kind::Color) ShowColor(it);
-            AddTip(it.browse, it.kind == Kind::Color ? TR(L"button.pick_colour", L"Pick a colour") : TR(L"button.pick_picture", L"Pick a picture"));
-            AddTip(it.clear, TR(L"button.clear", L"Clear"));
             break;
-        case Kind::Slider: {
-            const float v = ReadValue(it);
-            it.modes &= groupModes;
-            it.name = Make(page, L"STATIC", it.label, it.band >= 0 ? kLabel | SS_CENTER : kLabel, -1);   // (SS_LEFT is 0: a band's name centred under it)
-            it.ctl = Make(page, TRACKBAR_CLASSW, L"", (it.band >= 0 ? TBS_VERT | TBS_BOTH : TBS_HORZ) | TBS_NOTICKS | TBS_FIXEDLENGTH | WS_TABSTOP, id);
-            SendMessageW(it.ctl, TBM_SETRANGEMIN, FALSE, 0);
-            SendMessageW(it.ctl, TBM_SETRANGEMAX, FALSE, Steps(it));
-            SendMessageW(it.ctl, TBM_SETPAGESIZE, 0, std::max(1, Steps(it) / 20));
-            SendMessageW(it.ctl, TBM_SETPOS, TRUE, ToPos(it, v));
-            // A box to type the number into as well: Enter or leaving it takes the value.
-            it.value = Make(page, L"EDIT", L"", ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP, kValueId + (int)i);
-            SetWindowSubclass(it.value, ValueEditProc, 0, 0);
-            ShowValue(it, v);
-            break;
-        }
-        case Kind::Choice: {
-            it.modes &= groupModes;
-            it.name = Make(page, L"STATIC", it.label, kLabel, -1);
-            it.ctl = Make(page, WC_COMBOBOXW, L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, id);
-            for (const wchar_t* c : it.choices) SendMessageW(it.ctl, CB_ADDSTRING, 0, (LPARAM)c);
-            SendMessageW(it.ctl, CB_SETCURSEL, ToPos(it, ReadValue(it)), 0);
-            break;
-        }
-        case Kind::Button:
-            it.modes &= groupModes;
-            it.ctl = Make(page, L"BUTTON", it.label, BS_PUSHBUTTON | WS_TABSTOP, id);
-            break;
-        case Kind::Toggle:
-        case Kind::Invert: {
-            it.modes &= groupModes;
-            const float v = ReadValue(it);
-            it.ctl = Make(page, L"BUTTON", it.label, BS_AUTOCHECKBOX | BS_MULTILINE | WS_TABSTOP, id);   // (BS_MULTILINE: long words wrap - LayoutPage gives the lines)
-            SendMessageW(it.ctl, BM_SETCHECK, Ticked(it, v) ? BST_CHECKED : BST_UNCHECKED, 0);
-            break;
-        }
         }
         it.tab = tab;
-        AddTip(it.name, it.tip);
-        AddTip(it.ctl, it.tip);
-        if ((it.cell >= 0 || it.band >= 0) && it.kind == Kind::Slider) AddTip(it.value, it.tip);   // (a table's slider shows its number box only; a band's box is under it)
     }
     g_tabCount = tab + 1;
     for (Item& it : g_items)
@@ -9389,6 +9356,166 @@ void Build(HWND page) {
             if (sf->key)
                 for (size_t j = 0; j < g_items.size(); ++j)
                     if (g_items[j].key && wcscmp(g_items[j].section, sf->section) == 0 && wcscmp(g_items[j].key, sf->key) == 0) sf->item = (int)j;
+}
+
+void FillBuildRows(HWND lv);   // (the Backups list's rows, with the Backups code)
+bool NeedsOn(const Item& it);   // (its needs met: UpdateEnabled)
+
+// The fonts of one item's windows: the page's, its title's bold, START's big letters (ApplyScale for all made; MakeItem for one made now).
+void ItemFonts(const Item& it) {
+    if (!g_font) return;
+    for (HWND h : {it.name, it.ctl, it.value, it.browse, it.clear, it.line, it.helpMark})
+        if (h) SendMessageW(h, WM_SETFONT, (WPARAM)g_font, FALSE);
+    for (HWND h : it.radios) SendMessageW(h, WM_SETFONT, (WPARAM)g_font, FALSE);
+    if (it.kind == Kind::Group && it.name) SendMessageW(it.name, WM_SETFONT, (WPARAM)g_bold, TRUE);
+    if (it.helpMark) SendMessageW(it.helpMark, WM_SETFONT, (WPARAM)g_bold, TRUE);
+    if (it.kind == Kind::Status && it.warn && it.ctl) SendMessageW(it.ctl, WM_SETFONT, (WPARAM)g_bold, TRUE);
+    if (it.kind == Kind::Button && it.big && it.ctl) SendMessageW(it.ctl, WM_SETFONT, (WPARAM)g_big, TRUE);
+    if (it.kind == Kind::Slider && it.ctl) SendMessageW(it.ctl, TBM_SETTHUMBLENGTH, S(20), 0);
+}
+
+// One item's windows, as the ini and the kept state (text, nameText, codeOff) have them now. Hidden and with no size: LayoutPage places them.
+void MakeItem(HWND page, size_t i) {
+    Item& it = g_items[i];
+    const int id = kFirstId + (int)i;
+    constexpr DWORD kLabel = SS_LEFT | SS_EDITCONTROL | SS_NOPREFIX | SS_NOTIFY;   // SS_NOTIFY: the tooltip sees the mouse; a long label wraps (LayoutPage: LinesAt)
+    switch (it.kind) {
+    case Kind::Tab: return;
+    case Kind::Group:
+        if (it.sub) {   // a part of the group above (Sub)
+            it.name = Make(page, L"STATIC", it.label, SS_LEFT | SS_ENDELLIPSIS | SS_NOPREFIX, id);
+            if (it.across > 0) it.line = Make(page, L"STATIC", L"", SS_ETCHEDHORZ, -1);   // a grid's heading (a class): a line over it
+            break;
+        }
+        it.name = Make(page, L"STATIC", it.label, SS_LEFT | SS_NOPREFIX, id);
+        it.line = Make(page, L"STATIC", L"", SS_ETCHEDHORZ, -1);
+        if (it.help) {   // the block's "?": what it is for, on hover (and in a box on a click)
+            it.helpMark = Make(page, L"STATIC", L"?", SS_CENTER | SS_NOPREFIX | SS_NOTIFY, kHelpId + (int)i);
+            AddTip(it.helpMark, it.help);
+        }
+        break;
+    case Kind::Radio: {
+        const int v = (int)std::lround(ReadValue(it));
+        for (size_t k = 0; k < it.choices.size(); ++k) {
+            // WS_GROUP on the first: each set of radios is a group of its own
+            HWND b = Make(page, L"BUTTON", it.choices[k], BS_AUTORADIOBUTTON | BS_MULTILINE | WS_TABSTOP | (k == 0 ? WS_GROUP : 0),
+                          kRadioId + (int)i * 8 + (int)k);
+            SendMessageW(b, BM_SETCHECK, v == (int)it.min + (int)k ? BST_CHECKED : BST_UNCHECKED, 0);
+            AddTip(b, it.tip);
+            it.radios.push_back(b);
+            if ((int)k >= it.soon || (it.soonMask >> k & 1u)) EnableWindow(b, FALSE);
+        }
+        break;
+    }
+    case Kind::Status:
+        if (wcscmp(it.key, L"bklist") == 0) {   // the Backups list: a Windows list (BuildListMake), not a status line
+            it.ctl = BuildListMake(page, id);
+            FillBuildRows(it.ctl);
+            break;
+        }
+        // the weapon list's rows take clicks (SS_NOTIFY): one picks that kind for the sliders
+        {
+            const bool clickRow = it.key[0] == L'w' && it.key[1] == L'k' && iswdigit(it.key[2]);
+            it.ctl = Make(page, L"STATIC", it.hasText ? it.text.c_str() : it.label, SS_LEFT | SS_NOPREFIX | (clickRow || it.cell >= 0 ? SS_NOTIFY : 0),
+                          clickRow ? id : -1);   // wraps to two lines
+        }
+        break;
+    case Kind::File:
+    case Kind::Color:
+        it.name = Make(page, L"STATIC", it.label, kLabel, -1);
+        it.ctl = Make(page, L"EDIT", ReadPath(it).c_str(), ES_AUTOHSCROLL | ES_READONLY | WS_BORDER, id);
+        it.browse = Make(page, L"BUTTON", L"...", BS_PUSHBUTTON | WS_TABSTOP, kBrowseId + (int)i);
+        it.clear = Make(page, L"BUTTON", L"x", BS_PUSHBUTTON | WS_TABSTOP, kClearId + (int)i);
+        if (it.kind == Kind::Color) ShowColor(it);
+        AddTip(it.browse, it.kind == Kind::Color ? TR(L"button.pick_colour", L"Pick a colour") : TR(L"button.pick_picture", L"Pick a picture"));
+        AddTip(it.clear, TR(L"button.clear", L"Clear"));
+        break;
+    case Kind::Slider: {
+        const float v = ReadValue(it);
+        it.name = Make(page, L"STATIC", it.nameText.empty() ? it.label : it.nameText.c_str(), it.band >= 0 ? kLabel | SS_CENTER : kLabel, -1);   // (SS_LEFT is 0: a band's name centred under it)
+        it.ctl = Make(page, TRACKBAR_CLASSW, L"", (it.band >= 0 ? TBS_VERT | TBS_BOTH : TBS_HORZ) | TBS_NOTICKS | TBS_FIXEDLENGTH | WS_TABSTOP, id);
+        SendMessageW(it.ctl, TBM_SETRANGEMIN, FALSE, 0);
+        SendMessageW(it.ctl, TBM_SETRANGEMAX, FALSE, Steps(it));
+        SendMessageW(it.ctl, TBM_SETPAGESIZE, 0, std::max(1, Steps(it) / 20));
+        SendMessageW(it.ctl, TBM_SETPOS, TRUE, ToPos(it, v));
+        // A box to type the number into as well: Enter or leaving it takes the value.
+        it.value = Make(page, L"EDIT", L"", ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP, kValueId + (int)i);
+        SetWindowSubclass(it.value, ValueEditProc, 0, 0);
+        ShowValue(it, v);
+        break;
+    }
+    case Kind::Choice: {
+        it.name = Make(page, L"STATIC", it.label, kLabel, -1);
+        it.ctl = Make(page, WC_COMBOBOXW, L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, id);
+        for (const wchar_t* c : it.choices) SendMessageW(it.ctl, CB_ADDSTRING, 0, (LPARAM)c);
+        SendMessageW(it.ctl, CB_SETCURSEL, ToPos(it, ReadValue(it)), 0);
+        break;
+    }
+    case Kind::Button:
+        it.ctl = Make(page, L"BUTTON", it.hasText ? it.text.c_str() : it.label, BS_PUSHBUTTON | WS_TABSTOP, id);
+        break;
+    case Kind::Toggle:
+    case Kind::Invert: {
+        const float v = ReadValue(it);
+        it.ctl = Make(page, L"BUTTON", it.label, BS_AUTOCHECKBOX | BS_MULTILINE | WS_TABSTOP, id);   // (BS_MULTILINE: long words wrap - LayoutPage gives the lines)
+        SendMessageW(it.ctl, BM_SETCHECK, Ticked(it, v) ? BST_CHECKED : BST_UNCHECKED, 0);
+        break;
+    }
+    }
+    AddTip(it.name, it.tip);
+    AddTip(it.ctl, it.tip);
+    if ((it.cell >= 0 || it.band >= 0) && it.kind == Kind::Slider) AddTip(it.value, it.tip);   // (a table's slider shows its number box only; a band's box is under it)
+    ItemFonts(it);
+    if (!NeedsOn(it)) {   // (greyed as UpdateEnabled would have it)
+        for (HWND h : {it.name, it.ctl, it.value, it.browse, it.clear})
+            if (h) EnableWindow(h, FALSE);
+        for (HWND h : it.radios) EnableWindow(h, FALSE);
+    }
+    if (it.codeOff && it.ctl) EnableWindow(it.ctl, FALSE);
+}
+
+// One item's windows gone (its tab no longer shown): their tooltips out first; what the code set stays in the item.
+void DropItem(Item& it) {
+    auto drop = [](HWND& field) {
+        HWND h = field;
+        if (!h) return;
+        field = nullptr;   // (first: what the window says while it goes - the Backups list's last notes - finds no item of it)
+        TTTOOLINFOW ti{sizeof ti};
+        ti.hwnd = GetParent(h);
+        ti.uId = (UINT_PTR)h;
+        SendMessageW(g_tip, TTM_DELTOOLW, 0, (LPARAM)&ti);
+        DestroyWindow(h);
+    };
+    for (HWND* h : {&it.name, &it.ctl, &it.value, &it.browse, &it.clear, &it.line, &it.helpMark}) drop(*h);
+    for (HWND& h : it.radios) drop(h);
+    it.radios.clear();
+}
+
+int g_madeTab = -1;   // the tab whose windows are made (-1: none)
+int g_madeCount = 0;  // ... how many windows that took (the log)
+void ShowPreset();
+void RefreshControls();
+// The shown tab's windows made, the one before's dropped (LayoutPage and SelectTab call it: nothing to do while the tab is the same).
+void MakeTab() {
+    if (!g_page || g_madeTab == g_tab) return;
+    if (HWND f = GetFocus(); f && IsChild(g_page, f)) SetFocus(g_tabs);   // (the focused control may go)
+    SendMessageW(g_page, WM_SETREDRAW, FALSE, 0);
+    if (g_madeTab >= 0)
+        for (Item& it : g_items)
+            if (it.tab == g_madeTab && it.kind != Kind::Tab) DropItem(it);
+    g_madeTab = g_tab;
+    int made = 0;
+    for (size_t i = 0; i < g_items.size(); ++i) {
+        Item& it = g_items[i];
+        if (it.tab != g_tab || it.kind == Kind::Tab) continue;
+        MakeItem(g_page, i);
+        for (HWND h : {it.name, it.ctl, it.value, it.browse, it.clear, it.line, it.helpMark}) made += h ? 1 : 0;
+        made += (int)it.radios.size();
+    }
+    g_madeCount = made;
+    SendMessageW(g_page, WM_SETREDRAW, TRUE, 0);
+    RefreshControls();   // (the weapon boxes' kind, a key shown on two tabs)
+    ShowPreset();
 }
 
 // Greys out what the current values make unused (the FOV slider while the FOV comes from FlatVR...).
@@ -9445,16 +9572,24 @@ void UpdateEnabled() {
     }
     if (moved && g_page) LayoutPage();
     for (const Item& it : g_items) {
+        if (!it.ctl && !it.name && it.radios.empty()) continue;   // (its tab not shown: MakeItem greys it when it is made)
         const bool noVrs = it.section && it.key && SettingsNoVrs() && wcscmp(it.section, L"render") == 0 && VrsKey(it.key);
         if (it.needs.empty() && !noVrs) continue;
-        BOOL on = noVrs ? FALSE : TRUE;
-        for (const Item::Need& nd : it.needs)
-            if (nd.item >= 0 && std::lround(ReadValue(g_items[nd.item])) != std::lround(nd.value) &&
-                !(nd.orItem >= 0 && std::lround(ReadValue(g_items[nd.orItem])) == std::lround(nd.value))) on = FALSE;
+        const BOOL on = NeedsOn(it) ? TRUE : FALSE;
         for (HWND h : {it.name, it.ctl, it.value, it.browse, it.clear})
             if (h) EnableWindow(h, on);
         for (HWND h : it.radios) EnableWindow(h, on);
+        if (on && it.codeOff && it.ctl) EnableWindow(it.ctl, FALSE);
     }
+}
+// Its needs met (the keys it needs have their values) and not a VRS key on a card without VRS: shown live, else greyed.
+bool NeedsOn(const Item& it) {
+    const bool noVrs = it.section && it.key && SettingsNoVrs() && wcscmp(it.section, L"render") == 0 && VrsKey(it.key);
+    if (noVrs) return false;
+    for (const Item::Need& nd : it.needs)
+        if (nd.item >= 0 && std::lround(ReadValue(g_items[nd.item])) != std::lround(nd.value) &&
+            !(nd.orItem >= 0 && std::lround(ReadValue(g_items[nd.orItem])) == std::lround(nd.value))) return false;
+    return true;
 }
 
 // Every control as the ini has it now: after a preset wrote several keys, the same key
@@ -9598,6 +9733,7 @@ int LineH() {   // one more line of text, in the page's font
 // Places the current tab's groups in as many columns as fit, each group in the
 // shortest column so far (its sub-headings with it); hides the other tabs' controls.
 void LayoutPage() {
+    MakeTab();   // (the shown tab's windows, if it changed)
     RECT pr; GetClientRect(g_page, &pr);
     const int W = pr.right, m = S(14), gap = S(32), rowH = S(kRowH), headH = S(34), groupGap = S(16);
     struct Span { size_t first, end; };
@@ -9833,13 +9969,7 @@ void ApplyScale() {
     EnumChildWindows(g_main, SetFontProc, (LPARAM)g_font);
     SendMessageW(g_tip, WM_SETFONT, (WPARAM)g_font, TRUE);
     SendMessageW(g_tip, TTM_SETMAXTIPWIDTH, 0, S(420));
-    for (const Item& it : g_items) {
-        if (it.kind == Kind::Group) SendMessageW(it.name, WM_SETFONT, (WPARAM)g_bold, TRUE);
-        if (it.helpMark) SendMessageW(it.helpMark, WM_SETFONT, (WPARAM)g_bold, TRUE);
-        if (it.kind == Kind::Status && it.warn) SendMessageW(it.ctl, WM_SETFONT, (WPARAM)g_bold, TRUE);
-        if (it.kind == Kind::Button && it.big) SendMessageW(it.ctl, WM_SETFONT, (WPARAM)g_big, TRUE);
-        if (it.kind == Kind::Slider) SendMessageW(it.ctl, TBM_SETTHUMBLENGTH, S(20), 0);
-    }
+    for (const Item& it : g_items) ItemFonts(it);   // (the shown tab's: MakeItem gives the others theirs when they are made)
     if (oldFont) DeleteObject(oldFont);
     if (oldBold) DeleteObject(oldBold);
     if (oldBig) DeleteObject(oldBig);
@@ -9861,6 +9991,8 @@ void SelectTab(int t) {
     g_tab = g_tabIds[t];
     SendMessageW(g_tabs, TCM_SETCURSEL, t, 0);
     g_scrollY = 0;
+    MakeTab();   // (its windows made, the tab before's dropped)
+    LogLine(L"window: tab " + std::to_wstring(g_tab) + L" shown - " + std::to_wstring(g_madeCount) + L" controls made (only the shown tab has them)");
     RefreshControls();   // a key shown on two tabs (Performance and its own) changed on the other
     RefreshStrikeCm();
     LayoutPage();
@@ -10052,12 +10184,11 @@ void SetStatus(const wchar_t* key, int state, const wchar_t* text) {
         const COLORREF c = state == kUnknown ? GetSysColor(COLOR_GRAYTEXT) : kColor[state];
         std::wstring line = L"\u25CF  ";
         line += text;
-        wchar_t now[512];
-        GetWindowTextW(it.ctl, now, 512);
-        if (line != now || c != it.color) {
+        if (!it.hasText || line != it.text || c != it.color) {
             it.color = c;
-            SetWindowTextW(it.ctl, line.c_str());
-            InvalidateRect(it.ctl, nullptr, TRUE);
+            it.hasText = false;   // (SetItemText: the colour alone changed - the words again all the same, for the redraw)
+            SetItemText(it, line);
+            if (!it.ctl) continue;   // (its tab not shown: the line waits in the item)
             // a line that now needs more (or fewer) lines than it was given: the page again (only on a change of the line count)
             if (g_page && it.lines > 0 && IsWindowVisible(it.ctl) && it.cell < 0) {
                 RECT r{};
@@ -11125,12 +11256,9 @@ void LaunchButton() {
     const bool hide = !Exists(GameFolder() + L"D2RLoader.exe");
     const bool running = ProcessRunning(L"D2RLoader.exe") || ProcessRunning(L"D2R.exe");
     if (b->hidden != hide) { b->hidden = hide; LayoutPage(); }
-    static int shown = -1;   // (only on a change: a button redrawn twice a second flickers)
-    if (b->ctl && shown != (running ? 1 : 0)) {   // while the game runs the big button stays, greyed, and says so
-        shown = running ? 1 : 0;
-        EnableWindow(b->ctl, running ? FALSE : TRUE);
-        SetWindowTextW(b->ctl, running ? TR(L"button.start.running", L"The game is running") : TR(L"@run.d2r_launch.label", L"START"));
-    }
+    // while the game runs the big button stays, greyed, and says so (only on a change: a button redrawn twice a second flickers)
+    if (b->codeOff != running) EnableItem(b, !running);
+    SetItemText(*b, running ? TR(L"button.start.running", L"The game is running") : TR(L"@run.d2r_launch.label", L"START"));
 }
 
 void StartBodyWalk() {
@@ -12008,11 +12136,7 @@ void RefreshStatsFile() {
                 for (Item& it : g_items) {
                     if (it.kind != Kind::Status || it.cell != c || wcscmp(it.key, key.c_str()) != 0) continue;
                     if (it.hidden != !use) { it.hidden = !use; relayout = true; }
-                    if (it.ctl) {
-                        wchar_t now[128];
-                        GetWindowTextW(it.ctl, now, 128);
-                        if (texts[c] != now) SetWindowTextW(it.ctl, texts[c].c_str());
-                    }
+                    SetItemText(it, texts[c]);
                 }
             }
         }
@@ -12310,11 +12434,7 @@ bool StatsCell(const std::wstring& key, int c, const std::wstring& text, bool us
     for (Item& it : g_items) {
         if (it.kind != Kind::Status || it.cell != c || wcscmp(it.key, key.c_str()) != 0) continue;
         if (it.hidden != !use) { it.hidden = !use; relayout = true; }
-        if (it.ctl) {
-            wchar_t now[128];
-            GetWindowTextW(it.ctl, now, 128);
-            if (text != now) SetWindowTextW(it.ctl, text.c_str());
-        }
+        SetItemText(it, text);
     }
     return relayout;
 }
@@ -14540,9 +14660,9 @@ void FollowHeadsetShot() {   // (the 500 ms timer)
 void StartCollectLogs(bool send = false, std::wstring problem = std::wstring()) {
     if (g_collectBusy.exchange(true)) return;
     g_collectSend.store(send);
-    if (Item* b = FindItem(L"@run", L"collect_logs")) EnableWindow(b->ctl, FALSE);
-    if (Item* b = FindItem(L"@run", L"send_logs")) EnableWindow(b->ctl, FALSE);
-    if (Item* b = FindItem(L"@run", L"report_problem")) EnableWindow(b->ctl, FALSE);
+    EnableItem(FindItem(L"@run", L"collect_logs"), false);
+    EnableItem(FindItem(L"@run", L"send_logs"), false);
+    EnableItem(FindItem(L"@run", L"report_problem"), false);
     SetStatus(L"collect", kUnknown, TR(L"status.collect.collecting", L"Collecting the logs..."));
     try {
         std::thread(CollectThread, g_main, GameFolder(), ProcessRunning(L"D2R.exe"), std::move(problem)).detach();
@@ -14557,8 +14677,8 @@ void OnCollectProgress(D2RLProgress* raw) {
     SetStatus(L"collect", p->state, p->text.c_str());
     if (!p->done) return;
     g_collectBusy.store(false);
-    if (Item* b = FindItem(L"@run", L"collect_logs")) EnableWindow(b->ctl, TRUE);
-    if (Item* b = FindItem(L"@run", L"send_logs")) EnableWindow(b->ctl, TRUE);
+    EnableItem(FindItem(L"@run", L"collect_logs"), true);
+    EnableItem(FindItem(L"@run", L"send_logs"), true);
     UpdateEnabled();   // (Report a problem: greyed again by its own rule when the reporter is not there)
 }
 
@@ -14817,18 +14937,32 @@ int BuildListHeight() {
 void BuildButtonsState() {
     const bool busy = g_buildBusy.load();
     const buildbackup::Info* b = BuildPicked();
-    auto set = [](const wchar_t* key, bool on) { if (Item* it = FindItem(L"@run", key)) if (it->ctl) EnableWindow(it->ctl, on ? TRUE : FALSE); };
+    auto set = [](const wchar_t* key, bool on) { EnableItem(FindItem(L"@run", key), on); };
     set(L"build_backup", !busy);
     set(L"settings_backup", !busy);
     set(L"build_restore", !busy && b && b->complete);
     set(L"build_delete", !busy && b);
-    if (HWND lv = BuildList()) EnableWindow(lv, busy ? FALSE : TRUE);
+    EnableItem(FindItem(L"@status", L"bklist"), !busy);
 }
 // The list as g_builds has it, the picked row selected; shown only with a backup in it (the page laid out again when that or its height changes).
 void ShowBuildRows() {
     Item* list = FindItem(L"@status", L"bklist");
-    if (!list || !list->ctl) return;
-    HWND lv = list->ctl;
+    if (!list) return;
+    FillBuildRows(list->ctl);
+    static int shownRows = -1;
+    const int rows = std::min((int)g_builds.size(), kBuildRows);
+    const bool show = !g_builds.empty();
+    if (list->hidden == show || rows != shownRows) {
+        list->hidden = !show;
+        shownRows = rows;
+        if (g_page) LayoutPage();
+    }
+    if (list->ctl) BuildListColumns(list->ctl);
+    BuildButtonsState();
+}
+// The list's rows as g_builds has them, the picked one selected (ShowBuildRows; MakeItem when the list is made).
+void FillBuildRows(HWND lv) {
+    if (!lv) return;
     SendMessageW(lv, WM_SETREDRAW, FALSE, 0);
     ListView_DeleteAllItems(lv);
     for (size_t i = 0; i < g_builds.size(); ++i) {
@@ -14848,16 +14982,6 @@ void ShowBuildRows() {
     }
     SendMessageW(lv, WM_SETREDRAW, TRUE, 0);
     InvalidateRect(lv, nullptr, TRUE);
-    static int shownRows = -1;
-    const int rows = std::min((int)g_builds.size(), kBuildRows);
-    const bool show = !g_builds.empty();
-    if (list->hidden == show || rows != shownRows) {
-        list->hidden = !show;
-        shownRows = rows;
-        if (g_page) LayoutPage();
-    }
-    BuildListColumns(lv);
-    BuildButtonsState();
 }
 void RefreshBuildStatus() {   // (RefreshStatus: after a tab switch)
     if (!g_buildText.empty()) SetStatus(L"buildbak", g_buildState, g_buildText.c_str());
@@ -15066,7 +15190,7 @@ void OnBuildDone(BuildDone* raw) {
                                     {{L"pending", p->pending}}).c_str(), kAppName, MB_ICONWARNING);
         }
     } else {
-        ShellExecuteW(nullptr, L"open", exe.c_str(), nullptr, GameFolder().c_str(), SW_SHOWNORMAL);
+        ShellExecuteW(nullptr, L"open", exe.c_str(), L"--reopen", GameFolder().c_str(), SW_SHOWNORMAL);   // (waits for this window's turn)
     }
     DestroyWindow(g_main);
 }
@@ -15124,7 +15248,7 @@ int FinishRestoreCli(unsigned long pid, const std::wstring& pending, const std::
     const bool ok = buildbackup::FinishPending(pid, pending, target, 60000);
     const std::wstring game = target.substr(0, target.find_last_of(L'\\') + 1);
     BuildCliLog(game, L"backup restore: the restored D2R_VR_Settings.exe " + std::wstring(ok ? L"put in place after the old one exited" : L"could NOT be put in place - it waits as " + pending));
-    if (ok && open) ShellExecuteW(nullptr, L"open", target.c_str(), nullptr, game.c_str(), SW_SHOWNORMAL);
+    if (ok && open) ShellExecuteW(nullptr, L"open", target.c_str(), L"--reopen", game.c_str(), SW_SHOWNORMAL);
     return ok ? 0 : 1;
 }
 
@@ -15133,7 +15257,7 @@ constexpr UINT WM_APP_HREPORT = WM_APP + 51;
 std::atomic<bool> g_hreportBusy{false};
 void StartHeadsetReport() {
     if (g_hreportBusy.exchange(true)) return;
-    if (Item* b = FindItem(L"@run", L"headset_report")) EnableWindow(b->ctl, FALSE);
+    EnableItem(FindItem(L"@run", L"headset_report"), false);
     SetStatus(L"hreport", kUnknown, TR(L"status.hreport.running", L"Making the headset report: keep the headset on and both controllers in front of you (about 20 s)..."));
     const std::wstring out = HeadsetReportFile();
     try {
@@ -15148,7 +15272,7 @@ void StartHeadsetReport() {
         }, g_main).detach();
     } catch (const std::exception&) {
         g_hreportBusy.store(false);
-        if (Item* b = FindItem(L"@run", L"headset_report")) EnableWindow(b->ctl, TRUE);
+        EnableItem(FindItem(L"@run", L"headset_report"), true);
         SetStatus(L"hreport", kBad, TR(L"status.hreport.not_started", L"Could not start the headset report"));
     }
 }
@@ -15156,7 +15280,7 @@ void OnHeadsetReportDone(D2RLProgress* raw) {
     std::unique_ptr<D2RLProgress> p(raw);
     SetStatus(L"hreport", p->state, p->text.c_str());
     g_hreportBusy.store(false);
-    if (Item* b = FindItem(L"@run", L"headset_report")) EnableWindow(b->ctl, TRUE);
+    EnableItem(FindItem(L"@run", L"headset_report"), true);
     LogLine(L"headset report: " + p->text);
     if (p->state == kOk) ShellExecuteW(g_main, L"open", L"notepad.exe", (L"\"" + HeadsetReportFile() + L"\"").c_str(), nullptr, SW_SHOWNORMAL);
 }
@@ -15286,7 +15410,7 @@ void FrameGenThread(HWND wnd, std::wstring folder) {
 
 void StartFrameGenInstall() {
     if (g_fgBusy.exchange(true)) return;
-    if (Item* b = FindItem(L"@run", L"framegen_get")) EnableWindow(b->ctl, FALSE);
+    EnableItem(FindItem(L"@run", L"framegen_get"), false);
     SetStatus(L"framegen", kUnknown, TR(L"status.framegen.downloading", L"Downloading OFXR Bridge 0.2.1 from GitHub..."));
     try {
         std::thread(FrameGenThread, g_main, FrameGenFolder()).detach();
@@ -15302,7 +15426,7 @@ void OnFrameGenProgress(D2RLProgress* raw) {
     if (!p->done) return;
     g_fgBusy.store(false);
     g_fgError = p->state == kOk ? L"" : p->text;
-    if (Item* b = FindItem(L"@run", L"framegen_get")) EnableWindow(b->ctl, TRUE);
+    EnableItem(FindItem(L"@run", L"framegen_get"), true);
     if (p->state == kOk) FrameGenStatus();
 }
 
@@ -15319,7 +15443,7 @@ void StartD2RLoaderInstall() {
         if (r != IDYES) { LogLine(L"d2rloader: the update to 1.4.0-beta not wanted - 1.3.1 kept"); return; }
     }
     if (g_d2rlBusy.exchange(true)) return;
-    if (Item* b = FindItem(L"@run", L"d2rloader_get")) EnableWindow(b->ctl, FALSE);
+    EnableItem(FindItem(L"@run", L"d2rloader_get"), false);
     SetStatus(L"d2rloader", kUnknown, TR(L"status.d2rloader.downloading", L"Downloading D2RLoader 1.4.0-beta from GitHub..."));
     try {
         std::thread(D2RLoaderThread, g_main, GameFolder()).detach();
@@ -15335,7 +15459,7 @@ void OnD2RLProgress(D2RLProgress* raw) {
     if (!p->done) return;
     g_d2rlBusy.store(false);
     g_d2rlError = p->state == kOk ? L"" : p->text;
-    if (Item* b = FindItem(L"@run", L"d2rloader_get")) EnableWindow(b->ctl, TRUE);
+    EnableItem(FindItem(L"@run", L"d2rloader_get"), true);
     if (p->state == kOk) D2RLoaderStatus();   // the button goes away with D2RLoader there
 }
 
@@ -15373,7 +15497,7 @@ void OnUpdateResult(UpdateResult* raw) {
     }
     SetStatus(L"update", kWarn, TRF(L"status.update.available", L"Update available: v{version}", {{L"version", r->version}}).c_str());
     g_updateUrl = r->url;
-    if (Item* d = FindItem(L"@update", L"download")) SetWindowTextW(d->ctl, TRF(L"button.download_version", L"Download v{version}", {{L"version", r->version}}).c_str());
+    if (Item* d = FindItem(L"@update", L"download")) SetItemText(*d, TRF(L"button.download_version", L"Download v{version}", {{L"version", r->version}}).c_str());
     // The changelog on one line, if it is short enough for the page.
     std::wstring text;
     for (wchar_t ch : r->changelog) {
@@ -15384,7 +15508,7 @@ void OnUpdateResult(UpdateResult* raw) {
     while (!text.empty() && text.back() == L' ') text.pop_back();
     const bool shortText = !text.empty() && text.size() <= kShortChangelog;
     if (shortText)
-        if (Item* c = FindItem(L"@status", L"changelog")) SetWindowTextW(c->ctl, TRF(L"status.update.whats_new", L"What's new: {text}", {{L"text", text}}).c_str());
+        if (Item* c = FindItem(L"@status", L"changelog")) SetItemText(*c, TRF(L"status.update.whats_new", L"What's new: {text}", {{L"text", text}}).c_str());
     ShowUpdateRow(true, shortText);
 }
 
@@ -15883,6 +16007,74 @@ int StartHeadless() {
     return 0;
 }
 
+// One window of this program a game folder. Each window holds thousands of the desktop's window objects (every control is one): five
+// copies opened by clicks on a PC where the window is slow to come (the 4 GB small PC, 2026-12-10: 5 copies, about 25 600 objects)
+// emptied the desktop's heap - Virtual Desktop could make no window of its own and the headset went black. A second start brings the
+// first's window to the front and ends. The name carries the program's own path: another game folder's copy is another program.
+std::wstring SelfPath() {
+    wchar_t exe[MAX_PATH * 2];
+    const DWORD n = GetModuleFileNameW(nullptr, exe, (DWORD)std::size(exe));
+    std::wstring p(exe, n);
+    for (wchar_t& c : p) c = (wchar_t)towlower(c);
+    return p;
+}
+
+// reopen: this program started by itself as the window before it closes (a backup restored, --reopen) - that one's turn waited for
+// (10 s at most) instead of bringing its closing window to the front.
+HANDLE TakeWindowMutex(bool reopen) {
+    const std::wstring path = SelfPath();
+    uint32_t h = 2166136261u;   // FNV-1a of the path (a mutex name may not hold backslashes)
+    for (wchar_t c : path) { h ^= (uint32_t)c; h *= 16777619u; }
+    wchar_t name[64];
+    swprintf_s(name, L"Local\\D2RVR_SettingsWindow_%08X", h);
+    HANDLE m = CreateMutexW(nullptr, TRUE, name);
+    if (!m) return INVALID_HANDLE_VALUE;   // (no mutex at all: the window opens as before)
+    if (GetLastError() != ERROR_ALREADY_EXISTS) return m;
+    if (reopen) {
+        const DWORD r = WaitForSingleObject(m, 10000);
+        if (r == WAIT_OBJECT_0 || r == WAIT_ABANDONED) return m;
+    }
+    CloseHandle(m);
+    return nullptr;
+}
+
+// The first copy's window (same program path, class D2RVRSettings), or none yet.
+HWND FirstWindow() {
+    struct Find { std::wstring path; HWND found; } f{SelfPath(), nullptr};
+    EnumWindows([](HWND w, LPARAM l) -> BOOL {
+        auto* f = (Find*)l;
+        wchar_t cls[32];
+        if (!GetClassNameW(w, cls, 32) || wcscmp(cls, L"D2RVRSettings") != 0) return TRUE;
+        DWORD pid = 0;
+        GetWindowThreadProcessId(w, &pid);
+        if (pid == GetCurrentProcessId()) return TRUE;
+        HANDLE p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+        if (!p) return TRUE;
+        wchar_t exe[MAX_PATH * 2];
+        DWORD n = (DWORD)std::size(exe);
+        const bool ok = QueryFullProcessImageNameW(p, 0, exe, &n) != 0;
+        CloseHandle(p);
+        if (!ok) return TRUE;
+        std::wstring e(exe, n);
+        for (wchar_t& c : e) c = (wchar_t)towlower(c);
+        if (e != f->path) return TRUE;
+        f->found = w;
+        return FALSE;
+    }, (LPARAM)&f);
+    return f.found;
+}
+
+// A second start: the first's window to the front (it may still be building: waited for up to 20 s), then this copy ends.
+void ShowFirstWindow() {
+    HWND w = nullptr;
+    for (int i = 0; i < 80 && !(w = FirstWindow()); ++i) Sleep(250);
+    LogLine(w ? L"window: already open - that window brought to the front, this second copy ends"
+              : L"window: already open (its window still coming) - this second copy ends");
+    if (!w) return;
+    if (IsIconic(w)) ShowWindow(w, SW_RESTORE);
+    SetForegroundWindow(w);
+}
+
 }  // namespace
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
@@ -16040,6 +16232,15 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
         }
         if (argv) LocalFree(argv);
     }
+    bool reopen = false;
+    {
+        int argc = 0;
+        wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+        reopen = argv && argc >= 2 && wcscmp(argv[1], L"--reopen") == 0;
+        if (argv) LocalFree(argv);
+    }
+    HANDLE oneWindow = TakeWindowMutex(reopen);   // one window a game folder (TakeWindowMutex)
+    if (!oneWindow) { FindIni(); ShowFirstWindow(); return 0; }
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);   // ShellExecute of the download page asks for it
 
@@ -16161,12 +16362,13 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
         }
         if (!IsDialogMessageW(wnd, &m)) { TranslateMessage(&m); DispatchMessageW(&m); }
     }
+    if (oneWindow && oneWindow != INVALID_HANDLE_VALUE) { CloseHandle(oneWindow); oneWindow = nullptr; }   // (before the relaunch: the new copy takes it)
     if (g_relaunch) {   // a language picked: the window has saved its size and closed; the program again, in that language
         wchar_t exe[MAX_PATH];
         if (GetModuleFileNameW(nullptr, exe, MAX_PATH)) {
             STARTUPINFOW si{sizeof si};
             PROCESS_INFORMATION pi{};
-            std::wstring cmd = std::wstring(L"\"") + exe + L"\"";
+            std::wstring cmd = std::wstring(L"\"") + exe + L"\" --reopen";   // (its mutex let go above; --reopen waits anyway)
             if (CreateProcessW(exe, cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
                 CloseHandle(pi.hThread);
                 CloseHandle(pi.hProcess);

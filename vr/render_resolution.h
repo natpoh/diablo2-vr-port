@@ -76,10 +76,15 @@ bool UiBandActive();
 // [render] vram_guard (vr/vram_guard.h; live, off = as before): xr.cpp's ini read. Off clears a cap it made (the size picked again).
 void SetVramGuard(bool on);
 bool VramGuardOn();
+// [render] vram_guard_early and vram_guard_game_scale (vr/vram_guard.h, live, off = as before): xr.cpp's ini read.
+// [render] vram_guard_small_floor and vram_guard_precheck too (vram_guard.h Floor, PreCap).
+void SetVramGuardOptions(bool early, bool gameScale, bool smallFloor, bool precheck);
 // The 10 s line's thread (vr/render/effects/effects.cpp), every vramguard::kSampleMs while the guard is on: the process's video memory use
 // and its budget (bytes, the local segment, QueryVideoMemoryInfo). Over the budget a few readings in a row with a size of ours in force: the
-// render size lowered a step (or more), logged.
-void VramSample(uint64_t usage, uint64_t budget);
+// render size lowered a step (or more), logged. dedicatedBytes: the game's graphics card's own memory (0 not known) - [render] vram_guard_early
+// judges a card under 7 GiB at 90 % of the budget. Returns > 0 when the game's own Resolution Scale must go down ([render] vram_guard_game_scale,
+// no size of ours in force): the share of a side the pixels must shrink to (vramguard::ScaleTarget) - the caller hands it to the game's setter.
+double VramSample(uint64_t usage, uint64_t budget, uint64_t dedicatedBytes);
 // The cap on the render size's long side the guard holds now (0 = none). Any thread.
 uint32_t VramCap();
 

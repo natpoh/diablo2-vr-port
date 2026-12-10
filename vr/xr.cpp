@@ -8071,7 +8071,12 @@ void LoadSettings(const wchar_t* ini) {
         g_cfg.vrPick = rendersize::FromIni(mode, px);
         g_cfg.menuWide = GetPrivateProfileIntW(L"render", L"menu_wide", 1, ini) != 0;   // [render] menu_wide (live)
         // [render] vram_guard (vr/vram_guard.h, live, off = as before): the render size lowered when the game's video memory runs over its budget
-        vrres::SetVramGuard(on && GetPrivateProfileIntW(L"render", L"vram_guard", 1, ini) != 0);
+        // [render] vram_guard_game_scale: with it the guard runs in the flat game too (no size of ours there: only the game's Resolution Scale)
+        const bool guardScale = GetPrivateProfileIntW(L"render", L"vram_guard_game_scale", 0, ini) != 0;
+        vrres::SetVramGuardOptions(GetPrivateProfileIntW(L"render", L"vram_guard_early", 1, ini) != 0, guardScale,
+                                   GetPrivateProfileIntW(L"render", L"vram_guard_small_floor", 1, ini) != 0,
+                                   GetPrivateProfileIntW(L"render", L"vram_guard_precheck", 1, ini) != 0);
+        vrres::SetVramGuard((on || guardScale) && GetPrivateProfileIntW(L"render", L"vram_guard", 1, ini) != 0);
         if (!g_headsetPath[0]) {   // what the runtime says of the headset goes beside the ini for D2R VR Settings (WriteHeadsetInfo)
             wcscpy_s(g_headsetPath, ini);
             if (wchar_t* slash = wcsrchr(g_headsetPath, L'\\')) slash[1] = 0;

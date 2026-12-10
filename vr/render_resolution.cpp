@@ -47,6 +47,14 @@ std::mutex g_guardLock;
 vramguard::Guard g_guard;
 std::atomic<bool> g_guardOn{false};
 std::atomic<uint32_t> g_guardCap{0};
+std::atomic<bool> g_guardEarly{false};   // [render] vram_guard_early
+std::atomic<bool> g_guardScale{false};   // [render] vram_guard_game_scale
+std::atomic<bool> g_guardSmallFloor{false};   // [render] vram_guard_small_floor
+std::atomic<bool> g_guardPrecheck{false};     // [render] vram_guard_precheck
+std::atomic<uint64_t> g_lastUsage{0}, g_lastBudget{0}, g_dedicated{0};   // the last reading (the 10 s line's thread) and the card's own memory
+std::atomic<bool> g_precheckDue{false};       // a new size picked: judged before it is asked for (the draw thread's)
+uint64_t g_precheckSince = 0;
+constexpr uint64_t kPrecheckWaitMs = 5000;    // no reading yet: the size held back this long at most, then asked for as before
 
 // -- the pointer: the game reads its cursor as GetCursorPos + ScreenToClient and moves it as ClientToScreen +
 // SetCursorPos (D2R.exe 3.3.93787 under D2RLoader 1.3.1: 0x14120A020 and 0x14120A290, read off the memory image).
@@ -241,10 +249,46 @@ void Update(HWND window, bool running, Size recommended, Size maximum, Size outp
             g_guardCap.store(0);
         }
         if (had) Say("vrcam: render size - a new size picked: the video memory guard's cap let go ([render] vram_guard)");
+        g_precheckDue.store(true);
+        g_precheckSince = GetTickCount64();
+    }
+    // [render] vram_guard_precheck (vram_guard.h PreCap): a size bigger than what runs is judged against the last reading before it is asked
+    // for - the picture grows only as far as the budget holds (the guard's own cap, let go with the next pick). No reading yet: held back a
+    // few seconds (the window's own size meanwhile), then asked for as before.
+    bool precheckHold = false;
+    if (g_precheckDue.load() && sel) {
+        if (!g_guardOn.load() || !g_guardPrecheck.load() || !running) {
+            if (!running) { /* no session: judged when one runs */ } else g_precheckDue.store(false);
+        } else if (const uint64_t budget = g_lastBudget.load(); budget) {
+            g_precheckDue.store(false);
+            Size now = g_ctl.InForce();
+            RECT rc{};
+            if (!now && GetClientRect(window, &rc)) now = {(uint32_t)rc.right, (uint32_t)rc.bottom};
+            const uint64_t usage = g_lastUsage.load(), own = g_dedicated.load();
+            double bpp;
+            uint32_t pre;
+            {
+                std::lock_guard<std::mutex> g(g_guardLock);
+                bpp = g_guard.Bpp();
+                pre = vramguard::PreCap(sel, now, usage, budget, bpp, vramguard::Floor(g_guardSmallFloor.load(), own));
+                if (pre && (!g_guard.Cap() || pre < g_guard.Cap())) { g_guard.SetCap(pre); g_guardCap.store(pre); }
+            }
+            if (pre)
+                Say("vrcam: render size - %ux%u judged before it is asked for: %llu of %llu MiB now at %ux%u, about %.0f bytes a pixel more - it "
+                    "would not fit in %.0f %% of the budget: a long side of %u at most ([render] vram_guard_precheck; a new pick judges again)",
+                    sel.w, sel.h, (unsigned long long)(usage >> 20), (unsigned long long)(budget >> 20), now.w, now.h, bpp, vramguard::kAim * 100.0, pre);
+        } else if (GetTickCount64() - g_precheckSince < kPrecheckWaitMs) {
+            precheckHold = true;
+        } else {
+            g_precheckDue.store(false);
+            Say("vrcam: render size - no video memory reading in %llu s: the size asked for unjudged ([render] vram_guard_precheck)",
+                (unsigned long long)(kPrecheckWaitMs / 1000));
+        }
     }
     const uint32_t cap = g_guardOn.load() ? g_guardCap.load() : 0;
     const Size uncapped = sel;
     sel = vramguard::Capped(sel, cap);
+    if (precheckHold) sel = {};   // (the window's own size until a reading judges it)
     // [render] menu_wide: the menus' 16:9 picture, as wide as the size picked - or the window, the window's own size picked
     Size wide;
     if (menuWide && running && maximum) {
@@ -328,26 +372,56 @@ void SetVramGuard(bool on) {
         (unsigned)(vramguard::kSampleMs / 1000), vramguard::kOverSamples, vramguard::kFloor);
 }
 bool VramGuardOn() { return g_guardOn.load(); }
+void SetVramGuardOptions(bool early, bool gameScale, bool smallFloor, bool precheck) {
+    const bool e = g_guardEarly.exchange(early), s = g_guardScale.exchange(gameScale);
+    const bool f = g_guardSmallFloor.exchange(smallFloor), p = g_guardPrecheck.exchange(precheck);
+    if (e == early && s == gameScale && f == smallFloor && p == precheck) return;
+    Say("vrcam: render size - the video memory guard: a bigger size %s ([render] vram_guard_precheck); on a card under 7 GB its least is %u a side "
+        "([render] vram_guard_small_floor), the game's Resolution Scale next %s", precheck ? "judged before it is asked for" : "asked for at once, judged after",
+        vramguard::Floor(smallFloor, 1), gameScale ? "(vram_guard_game_scale)" : "- off");
+    Say("vrcam: render size - the video memory guard: on a graphics card with under 7 GB of its own memory it judges at %s ([render] "
+        "vram_guard_early); with no render size of ours (the flat game, the window's own picture) %s ([render] vram_guard_game_scale)",
+        early ? "90 % of the budget" : "the budget itself", gameScale ? "the game's own Resolution Scale goes down a step" : "nothing to lower");
+}
 uint32_t VramCap() { return g_guardOn.load() ? g_guardCap.load() : 0; }
-void VramSample(uint64_t usage, uint64_t budget) {
-    if (!g_guardOn.load()) return;
+double VramSample(uint64_t usage, uint64_t budget, uint64_t dedicatedBytes) {
+    if (!g_guardOn.load()) return 0.0;
     const Size inForce = g_ctl.InForce();
+    g_lastUsage.store(usage);
+    g_lastBudget.store(budget);
+    g_dedicated.store(dedicatedBytes);
+    const double trigger = vramguard::Trigger(g_guardEarly.load(), dedicatedBytes);
+    const uint32_t floor = vramguard::Floor(g_guardSmallFloor.load(), dedicatedBytes);
     vramguard::Step st;
+    double learnt;
     {
         std::lock_guard<std::mutex> g(g_guardLock);
-        st = g_guard.Sample(GetTickCount64(), usage, budget, inForce);
+        const uint64_t now = GetTickCount64();
+        learnt = g_guard.Learn(now, usage, inForce);
+        st = g_guard.Sample(now, usage, budget, inForce, trigger, g_guardScale.load(), floor);
         if (st.event == vramguard::Event::Lowered) g_guardCap.store(g_guard.Cap());
+    }
+    if (learnt > 0.0)
+        Say("vrcam: render size - a resize read: about %.0f bytes of video memory a pixel of the picture on this card ([render] vram_guard_precheck "
+            "judges the next bigger size by it)", learnt);
+    if (st.event == vramguard::Event::ScaleDue) {
+        Say("vrcam: render size - video memory at %llu of the game's budget of %llu MiB (%d readings in a row over %.0f %%) %s: the game's own "
+            "Resolution Scale asked down ([render] vram_guard_game_scale; a side x %.2f)",
+            (unsigned long long)(st.usage >> 20), (unsigned long long)(st.budget >> 20), vramguard::kOverSamples, trigger * 100.0,
+            inForce ? "with the render size at the guard's least" : "with no render size of ours", st.factor);
+        return st.factor;
     }
     if (st.event == vramguard::Event::Lowered) {
         const Size to = vramguard::Capped(inForce, st.to);
-        Say("vrcam: render size - video memory over the game's budget (%llu of %llu MiB, %d readings in a row) with %ux%u in force: lowered to "
+        Say("vrcam: render size - video memory over %.0f %% of the game's budget (%llu of %llu MiB, %d readings in a row) with %ux%u in force: lowered to "
             "%ux%u, a long side of %u ([render] vram_guard; the ini keeps the size picked - a new pick lets the cap go)",
-            (unsigned long long)(st.usage >> 20), (unsigned long long)(st.budget >> 20), vramguard::kOverSamples, inForce.w, inForce.h, to.w, to.h, st.to);
+            trigger * 100.0, (unsigned long long)(st.usage >> 20), (unsigned long long)(st.budget >> 20), vramguard::kOverSamples, inForce.w, inForce.h, to.w, to.h, st.to);
     } else if (st.event == vramguard::Event::AtFloor) {
-        Say("vrcam: render size - video memory over the game's budget (%llu of %llu MiB) with %ux%u in force, already at the guard's least (%u a "
+        Say("vrcam: render size - video memory over %.0f %% of the game's budget (%llu of %llu MiB) with %ux%u in force, already at the guard's least (%u a "
             "side): nothing lower to ask ([render] vram_guard) - other settings (the game's texture quality, DLSS, shadows) must give room",
-            (unsigned long long)(st.usage >> 20), (unsigned long long)(st.budget >> 20), inForce.w, inForce.h, vramguard::kFloor);
+            trigger * 100.0, (unsigned long long)(st.usage >> 20), (unsigned long long)(st.budget >> 20), inForce.w, inForce.h, floor);
     }
+    return 0.0;
 }
 
 void OptionsApplied() { g_ctl.OptionsApplied(GetTickCount64()); }
