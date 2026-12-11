@@ -4009,6 +4009,13 @@ std::vector<Item> g_items = {
            L"bands start from the height's default (25 at 30% of your mana). Off: \"Height\" as before. Live.")),
     ManaBand(0), ManaBand(1), ManaBand(2), ManaBand(3), ManaBand(4), ManaBand(5),
     ManaBand(6), ManaBand(7), ManaBand(8), ManaBand(9), ManaBand(10), ManaBand(11),
+    // [hud] close_stray_overlay (vr/stray_overlay.h, rivas_10's report 2026-12-11, Serg's log 13:08:46): the controller frame left over the view after a waypoint
+    Group(L"Waypoint frame", L"After a waypoint is taken with the laser the game could leave its empty menu frame over the view until the inventory was opened and closed."),
+    Toggle(L"hud", L"close_stray_overlay", L"Close the game's empty menu frame left after a waypoint (F4)", 1,
+           L"VR first person (F4). The game's controller layout draws one frame under all its menus (the stone background, the lattice sides, a dark "
+           L"veil over the screen). After a waypoint is taken with the laser the game closed the waypoint list but left that frame open, so it hung "
+           L"over the view in the new town until the inventory was opened and closed. Ticked: when the frame stays open half a second with none of "
+           L"its menus, D2R VR sends the game the same close message the game sends itself, and the log says so. Unticked: as before."),
     Group(L"Quest and level-up notices", L"The game's notices (\"Quest log updated\", new skill or stat points) cannot be seen in the headset in F4. Tick to show them on a small card in the room in front of you (native OpenXR), for the seconds you set."),
     Needs(L"openxr", L"on", 1, Toggle(L"hud", L"notice_card", L"Quest and level-up notices on a card in the room (F4)", 0,
            L"VR first person (F4), native OpenXR. The game's own notice (\"Quest log updated\", new skill or stat points) sits low in the "

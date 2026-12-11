@@ -1,5 +1,13 @@
 # What's new in D2R VR
 
+## 0.231.1
+
+- **Fixed: the game's empty menu frame stayed in front of your eyes after a waypoint** (`[hud] close_stray_overlay`, on; UI: F4 body,
+  "Close the game's empty menu frame left after a waypoint (F4)"): after a waypoint was taken with the laser in VR F4, the game closed
+  the waypoint list but left the frame its controller menus sit in (the stone background, the lattice sides, the dark veil) open, so it
+  hung over the view in the new town until the inventory was opened and closed. When that frame stays open half a second with none of its
+  menus, D2R VR now sends the game the same close message the game sends itself. Thanks to the player who showed it in a video.
+
 ## 0.231.0
 
 Fewer crashes on graphics cards with 6 GB or less, and a much lighter D2R VR Settings.

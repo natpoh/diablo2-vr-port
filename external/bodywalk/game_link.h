@@ -12,7 +12,9 @@
 // zones to draw (VrZones) and the runes the player draws in the air (VrRunes:
 // BodyWalk scores them, the game draws them). With BodyWalk's Output set to
 // Game Link the walk itself comes this way too, as the stick it would have
-// pushed (Walk). Any process - the game, its settings program - may ask
+// pushed (Walk). A game with skills of its own lists them (Skills); the player
+// gives each a button or a gesture he records, and BodyWalk says which skill to
+// cast when (Casts) - the game casts it its own way. Any process - the game, its settings program - may ask
 // BodyWalk for FlatVR things (Requests); BodyWalk says what it can do (Host).
 //
 // Every block is named shared memory, Local\BodyWalk.Link.<Block>, always
@@ -61,6 +63,10 @@
 #define BW_LINK_WALK_NAME      L"Local\\BodyWalk.Link.Walk"       // BodyWalk -> game
 #define BW_LINK_VRZONES_NAME   L"Local\\BodyWalk.Link.VrZones"    // BodyWalk -> game (its own OpenXR)
 #define BW_LINK_VRRUNES_NAME   L"Local\\BodyWalk.Link.VrRunes"    // BodyWalk -> game (its own OpenXR)
+#define BW_LINK_SKILLS_NAME    L"Local\\BodyWalk.Link.Skills"     // game -> BodyWalk
+#define BW_LINK_CASTS_NAME     L"Local\\BodyWalk.Link.Casts"      // BodyWalk -> game
+#define BW_LINK_GESTURES_NAME  L"Local\\BodyWalk.Link.Gestures"   // BodyWalk -> game
+#define BW_LINK_GESTURECMDS_NAME L"Local\\BodyWalk.Link.GestureCmds"   // game -> BodyWalk
 
 #if defined(__cplusplus)
 #define BW_LINK_STATIC_ASSERT(c, m) static_assert(c, m)
@@ -413,6 +419,249 @@ typedef struct BW_LinkVrRunes {
     BW_LinkVrRune rune[BW_LINK_VRRUNES_MAX];
 } BW_LinkVrRunes;
 BW_LINK_STATIC_ASSERT(sizeof(BW_LinkVrRunes) == 24 + 8 + 4 * 1636, "BW_LinkVrRunes is a wire format");
+
+// ---------------------------------------------------------------------------
+// Skills (game -> BodyWalk): the skills the player's character can cast now,
+// for the player to give each a button or a gesture of his own (BodyWalk keeps
+// those per game and per `setKey`: D2R's character class - a Sorceress's
+// gestures are not a Paladin's). Written when the list changes and at least
+// every 2 s while a character is in the game; count 0 and setKey "" with no
+// character. A skill is known by its `id`, the game's own number - never by its
+// place in the list or its name, which is in the game's language.
+//
+// Recording: the player may start a gesture's recording from inside the game
+// (its own menu in the headset). recordSequence / recordSkill is a wish as in
+// Requests: the skill put first, then the sequence moved; recordSkill -1 stops
+// a recording under way. BodyWalk answers in Casts (record*).
+#define BW_LINK_SKILLS_VERSION 1u
+#define BW_LINK_SKILLS_MAX 192u
+#define BW_LINK_SKILL_CHARS 48u
+#define BW_LINK_SKILL_GROUPS 4u
+#define BW_LINK_SKILL_SLOTS 16u
+
+enum {
+    BW_LINK_SKILL_LEARNED = 1u << 0,   // the character has it now (points put in it, or an item grants it)
+    BW_LINK_SKILL_ITEM = 1u << 1,      // an item grants it, not the character's own points
+    BW_LINK_SKILL_ON_SLOT = 1u << 2,   // it sits on one of the game's own skill buttons now (slot says which)
+};
+
+typedef struct BW_LinkSkill {
+    int32_t id;                        // the game's own skill number: what a binding is kept by
+    uint32_t flags;                    // BW_LINK_SKILL_*
+    int16_t level;                     // 0 not known
+    int8_t group;                      // groupName[group]: D2R 1..3 the class's skill trees, 0 general / items; -1 not known
+    int8_t slot;                       // slotName[slot]: the game's skill button it sits on; -1 none
+    char name[BW_LINK_SKILL_CHARS];    // UTF-8, in the game's language
+} BW_LinkSkill;
+BW_LINK_STATIC_ASSERT(sizeof(BW_LinkSkill) == 60, "BW_LinkSkill is a wire format");
+
+typedef struct BW_LinkSkills {
+    BW_LinkHeader header;
+    char gameId[32];                   // the Manifest's
+    uint32_t revision;                 // + 1 whenever the list, the set or a name changed (not for a record wish)
+    uint32_t count;                    // used entries in skill[]
+    char setKey[32];                   // the bindings' set: lower case, stable ("sorceress"); "" no character in the game
+    char setName[64];                  // the set as the game names it, to show ("Sorceress")
+    char heroName[32];                 // the character's name, UTF-8; "" not known
+    char groupName[BW_LINK_SKILL_GROUPS][BW_LINK_SKILL_CHARS];   // the groups' names to show, "" none
+    char slotName[BW_LINK_SKILL_SLOTS][16];                       // the game's skill buttons, "B", "LT + B"; "" none
+    uint32_t recordSequence;           // moved = a new record wish
+    int32_t recordSkill;               // the skill to record a gesture for; -1 stop recording
+    BW_LinkSkill skill[BW_LINK_SKILLS_MAX];
+} BW_LinkSkills;
+BW_LINK_STATIC_ASSERT(sizeof(BW_LinkSkills) == 24 + 32 + 8 + 32 + 64 + 32 + 4 * 48 + 16 * 16 + 8 + 192 * 60, "BW_LinkSkills is a wire format");
+
+// ---------------------------------------------------------------------------
+// Casts (BodyWalk -> game): which skill to cast, when. The game casts it the
+// way its own controls would (D2R: the skill put on a skill button, then that
+// button pressed) - BodyWalk only says which. Written every BodyWalk frame
+// while the game's Skills block is alive (by BodyWalk itself, which keeps the
+// bindings, not by game_link.dll): its pulse is how the game knows a BodyWalk
+// that takes skills is there.
+//
+//  - A cast fired (a gesture recognised, a button pressed): lastSequence moves
+//    by one and ring[lastSequence % BW_LINK_CASTS_RING] is it. A reader keeps
+//    the last sequence it acted on and acts on each newer one still in the
+//    ring; it skips casts older than half a second (it was not reading).
+//  - held[]: the skills whose button is held down now, for a skill the game
+//    repeats while its button is held. A button-bound skill is in both: one cast
+//    at the press, held while held.
+//  - bound[]: every skill of the set that has a button or a gesture (for the
+//    game's own menu to show).
+//  - record*: how the recording the game (or BodyWalk's window) asked for
+//    stands: recordSequence the Skills wish answered (0 one BodyWalk's window
+//    started), recordSkill the skill, recordState BW_LINK_REC_*.
+#define BW_LINK_CASTS_VERSION 1u
+#define BW_LINK_CASTS_RING 16u
+#define BW_LINK_CASTS_HELD 8u
+
+enum {
+    BW_LINK_CAST_GESTURE = 1,          // a recorded gesture was recognised
+    BW_LINK_CAST_BUTTON = 2,           // a button bound to the skill was pressed
+};
+enum {
+    BW_LINK_BOUND_BUTTON = 1u << 0,    // a button casts it
+    BW_LINK_BOUND_GESTURE = 1u << 1,   // a recorded gesture casts it
+};
+enum {
+    BW_LINK_REC_NONE = 0,              // no recording
+    BW_LINK_REC_READY = 1,             // waiting for the player to draw (hold the grip, draw, let go)
+    BW_LINK_REC_DRAWING = 2,           // the hand is drawing it now
+    BW_LINK_REC_SAVED = 3,             // recorded and bound to recordSkill
+    BW_LINK_REC_FAILED = 4,            // too short or too small: nothing kept
+    BW_LINK_REC_CANCELLED = 5,         // stopped before the end
+};
+
+typedef struct BW_LinkCast {
+    uint32_t sequence;                 // 1, 2, ...; 0 empty
+    int32_t skill;                     // the Skills id
+    uint32_t source;                   // BW_LINK_CAST_*
+    uint32_t stamp;                    // BW_LinkStampNow() when it fired
+} BW_LinkCast;
+BW_LINK_STATIC_ASSERT(sizeof(BW_LinkCast) == 16, "BW_LinkCast is a wire format");
+
+typedef struct BW_LinkBound {
+    int32_t skill;                     // the Skills id
+    uint32_t kinds;                    // BW_LINK_BOUND_*
+} BW_LinkBound;
+BW_LINK_STATIC_ASSERT(sizeof(BW_LinkBound) == 8, "BW_LinkBound is a wire format");
+
+typedef struct BW_LinkCasts {
+    BW_LinkHeader header;
+    uint32_t stamp;                    // BW_LinkStampNow() when written
+    uint32_t skillsRevision;           // the Skills revision BodyWalk read last
+    char setKey[32];                   // the set the bindings are of (the Skills setKey BodyWalk read)
+    uint32_t lastSequence;             // the newest cast; 0 none yet
+    uint32_t heldCount;
+    int32_t held[BW_LINK_CASTS_HELD];
+    BW_LinkCast ring[BW_LINK_CASTS_RING];
+    uint32_t recordSequence;
+    int32_t recordSkill;
+    uint32_t recordState;              // BW_LINK_REC_*
+    uint32_t boundCount;
+    BW_LinkBound bound[BW_LINK_SKILLS_MAX];
+} BW_LinkCasts;
+BW_LINK_STATIC_ASSERT(sizeof(BW_LinkCasts) == 24 + 8 + 32 + 8 + 8 * 4 + 16 * 16 + 16 + 192 * 8, "BW_LinkCasts is a wire format");
+
+// ---------------------------------------------------------------------------
+// Gestures (BodyWalk -> game) and GestureCmds (game -> BodyWalk): the player's
+// gestures, managed from inside the game. The game draws the screens (a list,
+// recording, a review) and sends what the player chose; BodyWalk records,
+// recognises and keeps the gestures - none of that is in the game - and sends
+// back the list with a picture of each, how a recording stands, and how the
+// last stroke matched.
+//
+// Gestures: written every BodyWalk frame while a game's Skills block is
+// alive (same pulse as Casts), of the set the game lists (setKey). A gesture
+// is known by `id` (stable while it lives). Its picture depends on its type:
+//  - GLYPH: pts[] = the glyph's icon (the shape as BodyWalk reads it);
+//  - MOTION: pts[] = the hand's path on the plane it moved in most, start
+//    first (draw a dot at pts[0], an arrow at the end);
+//  - POSE: joints[] = the body as it was held (a stick figure), grip[] how
+//    closed each hand was;
+//  - BUTTON: button[] = the button's name.
+// pts[] are fitted to [-0.5, 0.5] x [-0.5, 0.5] keeping proportions, y up.
+// joints[] are metres from the pelvis in the body's own frame: x to the
+// body's right, y up, z behind the body.
+//
+// GestureCmds: one writer (the game), a ring as Casts: a command is put at
+// ring[sequence % BW_LINK_GESTURECMDS_RING], then lastSequence moved to it.
+// BodyWalk acts on each newer one in order and answers in Gestures (cmdDone,
+// cmdResult). Commands made before this BodyWalk ran are not acted on.
+#define BW_LINK_GESTURES_VERSION 1u
+#define BW_LINK_GESTURES_MAX 64u
+#define BW_LINK_GESTURE_POINTS 48u
+#define BW_LINK_GESTURE_JOINTS 5u
+#define BW_LINK_GESTURECMDS_VERSION 1u
+#define BW_LINK_GESTURECMDS_RING 8u
+
+enum {
+    BW_LINK_GT_NONE = 0,
+    BW_LINK_GT_GLYPH = 1,     // a shape drawn in the air, the trigger held as the pen
+    BW_LINK_GT_POSE = 2,      // a pose held (hands where they are, a grab): taken at the trigger's press
+    BW_LINK_GT_MOTION = 3,    // a movement of the hand / body: the trigger starts it, the trigger again ends it
+    BW_LINK_GT_BUTTON = 4,    // a controller button (chosen in BodyWalk; not recorded)
+    BW_LINK_GT_VOICE = 5,     // a word said (the gesture engine's voice gestures: its word in the list's `button`)
+};
+enum { BW_LINK_GH_LEFT = 0, BW_LINK_GH_RIGHT = 1, BW_LINK_GH_BOTH = 2 };
+enum {
+    BW_LINK_GF_RECORDED = 1u << 0,    // it has a take
+    BW_LINK_GF_LIVE = 1u << 1,        // it fires now (enabled, of the game's set)
+    BW_LINK_GF_REVIEW = 1u << 2,      // its new take waits for KEEP / DISCARD
+    BW_LINK_GF_RECORDING = 1u << 3,   // being recorded now
+};
+enum { BW_LINK_J_HEAD = 0, BW_LINK_J_CHEST = 1, BW_LINK_J_PELVIS = 2, BW_LINK_J_LHAND = 3, BW_LINK_J_RHAND = 4 };
+
+typedef struct BW_LinkGesture {
+    uint32_t id;                       // stable while it lives; never 0
+    uint8_t type;                      // BW_LINK_GT_*
+    uint8_t hand;                      // BW_LINK_GH_*
+    uint8_t flags;                     // BW_LINK_GF_*
+    uint8_t pointCount;                // used entries in pts[]
+    int32_t skill;                     // the Skills id it casts; -1 none (it does something else, or nothing)
+    uint32_t rgba;                     // its colour, R in the low byte
+    float lastPercent;                 // how far the last stroke matched it; -1 none yet
+    float threshold;                   // percent it must match to fire
+    char name[48];                     // UTF-8
+    float pts[BW_LINK_GESTURE_POINTS][2];
+    float joints[BW_LINK_GESTURE_JOINTS][3];
+    float grip[2];                     // left, right: 0 open .. 1 closed
+    uint32_t jointValid;               // bit per BW_LINK_J_*
+    char button[32];                   // BUTTON: its name, UTF-8
+} BW_LinkGesture;
+BW_LINK_STATIC_ASSERT(sizeof(BW_LinkGesture) == 24 + 48 + 48 * 8 + 5 * 12 + 8 + 4 + 32, "BW_LinkGesture is a wire format");
+
+typedef struct BW_LinkGestures {
+    BW_LinkHeader header;
+    uint32_t stamp;                    // BW_LinkStampNow() when written
+    uint32_t revision;                 // + 1 whenever the list or a picture changed
+    char setKey[32];                   // the set the list is of (the Skills setKey)
+    uint32_t count;                    // used entries in g[]
+    uint32_t cmdDone;                  // the last GestureCmds sequence acted on
+    uint32_t cmdResult;                // its result: 0 done, else BW_LINK_GR_*
+    uint32_t recordState;              // BW_LINK_REC_*: the recording under way, or how the last one ended
+    uint32_t recordGesture;            // its gesture's id (0: none yet - a new one before its first take)
+    uint8_t recordType, recordHand, reserved8[2];
+    int32_t recordSkill;               // the skill it is for; -1 none
+    uint32_t lastStamp;                // the last stroke read (a glyph pen let go): when; 0 none
+    uint32_t lastGesture;              // the gesture it matched best (0: none over its threshold)
+    float lastPercent;
+    uint32_t lastRuns;                 // its runs: how many (up to 32) ...
+    uint32_t lastMatched;              // ... and bit n set = run n matched (unset = missing)
+    BW_LinkGesture g[BW_LINK_GESTURES_MAX];
+} BW_LinkGestures;
+BW_LINK_STATIC_ASSERT(sizeof(BW_LinkGestures) == 24 + 8 + 32 + 8 + 8 + 4 + 4 + 4 + 20 + 64 * 560, "BW_LinkGestures is a wire format");
+
+enum {
+    BW_LINK_GC_RECORD = 1,       // record: gesture != 0 its new take; gesture 0 a new gesture of `type` and `hand` for `skill`
+    BW_LINK_GC_STOP = 2,         // stop the recording under way
+    BW_LINK_GC_KEEP = 3,         // keep the new take waiting for review
+    BW_LINK_GC_DISCARD = 4,      // discard it: the previous take comes back (or the new gesture goes)
+    BW_LINK_GC_CLEAR = 5,        // remove `gesture`
+    BW_LINK_GC_BIND = 6,         // `gesture` casts `skill` (-1: casts nothing)
+    BW_LINK_GC_COLOR = 7,        // `gesture`'s colour = rgba
+    BW_LINK_GC_THRESHOLD = 8,    // `gesture` must match `value` percent
+};
+enum { BW_LINK_GR_OK = 0, BW_LINK_GR_NO_GESTURE = 1, BW_LINK_GR_BAD = 2, BW_LINK_GR_BUSY = 3, BW_LINK_GR_NO_SET = 4 };
+
+typedef struct BW_LinkGestureCmd {
+    uint32_t sequence;           // 1, 2, ...; 0 empty
+    uint32_t op;                 // BW_LINK_GC_*
+    uint32_t gesture;            // a gesture's id; 0 none
+    int32_t skill;               // a Skills id; -1 none
+    uint8_t type, hand, reserved8[2];
+    uint32_t rgba;
+    float value;
+} BW_LinkGestureCmd;
+BW_LINK_STATIC_ASSERT(sizeof(BW_LinkGestureCmd) == 28, "BW_LinkGestureCmd is a wire format");
+
+typedef struct BW_LinkGestureCmds {
+    BW_LinkHeader header;
+    uint32_t lastSequence;       // the newest command; 0 none
+    uint32_t reserved;
+    BW_LinkGestureCmd ring[BW_LINK_GESTURECMDS_RING];
+} BW_LinkGestureCmds;
+BW_LINK_STATIC_ASSERT(sizeof(BW_LinkGestureCmds) == 24 + 8 + 8 * 28, "BW_LinkGestureCmds is a wire format");
 
 #pragma pack(pop)
 

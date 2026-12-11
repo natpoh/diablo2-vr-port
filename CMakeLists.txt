@@ -1000,6 +1000,9 @@ target_compile_options(swing_timer_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
 add_executable(swing_reason_test cleanroom/tests/swing_reason_test.cpp)
 target_include_directories(swing_reason_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/shared ${CMAKE_CURRENT_SOURCE_DIR}/vr)
 target_compile_options(swing_reason_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
+# [hud] close_stray_overlay (vr/stray_overlay.h): the game's controller frame left open with none of its panels, closed after a grace, once an episode.
+add_executable(stray_overlay_test cleanroom/tests/stray_overlay_test.cpp)
+target_compile_options(stray_overlay_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
 # [hud] labels_own (vr/own_labels.h): the names' colour codes and colours, the size steps, the atlas's shelves, where a cell stands, the painter and the
 # worker's atlas (--dump <prefix> writes the painted cells and the atlas as .bmp to look at).
 add_executable(own_labels_test cleanroom/tests/own_labels_test.cpp vr/own_labels_paint.cpp vr/own_labels_wire.cpp vr/game_ui.cpp vr/wheel_icons.cpp)

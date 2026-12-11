@@ -1956,6 +1956,12 @@ hud.low_mp_cover_eq.label = Wie weit es hinaufreicht, nach Mana (Equalizer): % b
 hud.low_mp_cover_eq.tip = Lege fest, wie weit das Blau bei welchem Mana hinaufreicht: ein Band je 5 % deines Manas, von 60 % abwärts bis 5 %, jeweils 0 - 100 - in % der halben Höhe der Ansicht vom unteren Rand (100 = bis zur Mitte). Ein kleiner Wert ist auch schwächer, 0 = nichts bei diesem Mana. Zwischen zwei Bändern verläuft es geradlinig über dein Mana. Aktiviert, ersetzen die Bänder "Height"; die Intensitätsregler bestimmen weiter, wie satt das Blau ist, und der Puls bleibt wie gehabt. Die Bänder beginnen beim Standardwert der Höhe (25 bei 30 % deines Manas). Aus: "Height" wie bisher. Sofort.
 hud.low_mp_cover_eq_60.tip = Wie weit das Blau hinaufreicht, solange dein Mana bei diesem Anteil des Maximums liegt, 0 - 100: in % der halben Höhe der Ansicht vom unteren Rand (100 = bis zur Mitte der Ansicht). Ein kleiner Wert ist auch schwächer (unter 30 verblasst das Blau mit), 0 = kein Blau bei diesem Mana. Zwischen zwei Bändern verläuft es geradlinig über dein Mana; über 60 % gilt das Band bei 60 %, unter 5 % das Band bei 5 %. Bänder über "Low mana: from" werden nie gezeigt. Sofort.
 
+# --- Waypoint frame ---
+group.waypoint_frame = Wegpunkt-Rahmen
+group.waypoint_frame.help = Nachdem ein Wegpunkt mit dem Laser genommen wurde, konnte das Spiel seinen leeren Menürahmen vor der Sicht lassen, bis das Inventar geöffnet und geschlossen wurde.
+hud.close_stray_overlay.label = Den leeren Menürahmen des Spiels nach einem Wegpunkt schließen (F4)
+hud.close_stray_overlay.tip = VR-Ego-Perspektive (F4). Die Controller-Oberfläche des Spiels zeichnet einen Rahmen unter all seinen Menüs (der Steinhintergrund, die Gitterseiten, ein dunkler Schleier über dem Bild). Nachdem ein Wegpunkt mit dem Laser genommen wurde, schloss das Spiel die Wegpunktliste, ließ den Rahmen aber offen, sodass er in der neuen Stadt vor der Sicht hing, bis das Inventar geöffnet und geschlossen wurde. An: Bleibt der Rahmen eine halbe Sekunde ohne eines seiner Menüs offen, schickt D2R VR dem Spiel dieselbe Schließen-Nachricht, die das Spiel selbst schickt, und das Log sagt es. Aus: wie bisher.
+
 # --- Quest and level-up notices ---
 group.quest_and_level_up_notices = Quest- und Stufenaufstiegs-Hinweise
 group.quest_and_level_up_notices.help = Die Hinweise des Spiels („Questlog aktualisiert“, neue Fertigkeits- oder Attributspunkte) sind im Headset in F4 nicht zu sehen. Hake an, um sie auf einer kleinen Karte im Raum vor dir zu zeigen (natives OpenXR), für die Sekunden, die du einstellst.

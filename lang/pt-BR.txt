@@ -1956,6 +1956,12 @@ hud.low_mp_cover_eq.label = Até onde ele sobe, pela mana (equalizador): % a cad
 hud.low_mp_cover_eq.tip = Define até onde o azul sobe em cada nível de mana: uma faixa a cada 5% da sua mana, de 60% até 5%, cada uma de 0 a 100 (em % da meia altura da visão a partir da borda inferior; 100 = até o meio). Um valor pequeno também é mais fraco, 0 = nada com essa mana. Entre duas faixas ele varia em linha reta com a sua mana. Marcado, as faixas tomam o lugar de "Height"; os controles de intensidade continuam definindo quão sólido é o azul, e a batida é a de sempre. As faixas partem do padrão da altura (25 a 30% da sua mana). Desligado: "Height" como antes. Ao vivo.
 hud.low_mp_cover_eq_60.tip = Até onde o azul sobe enquanto a sua mana está nesta porcentagem do máximo, 0 - 100: em % da meia altura da visão a partir da borda inferior (100 = até o meio da visão). Um valor pequeno também é mais fraco (abaixo de 30 o azul some junto), 0 = sem azul com essa mana. Entre duas faixas ele varia em linha reta com a sua mana; acima de 60% vale a faixa de 60%, abaixo de 5% a de 5%. Faixas acima de "Low mana: from" nunca aparecem. Ao vivo.
 
+# --- Waypoint frame ---
+group.waypoint_frame = Moldura do Ponto de Passagem
+group.waypoint_frame.help = Depois de pegar um Ponto de Passagem com o laser, o jogo podia deixar a moldura vazia do seu menu na frente da visão até o inventário ser aberto e fechado.
+hud.close_stray_overlay.label = Fechar a moldura vazia do menu do jogo que fica após um Ponto de Passagem (F4)
+hud.close_stray_overlay.tip = VR em primeira pessoa (F4). A interface de controle do jogo desenha uma moldura sob todos os seus menus (o fundo de pedra, as laterais em treliça, um véu escuro sobre a tela). Depois de pegar um Ponto de Passagem com o laser, o jogo fechava a lista de Pontos de Passagem mas deixava essa moldura aberta, então ela ficava na frente da visão na nova cidade até o inventário ser aberto e fechado. Marcado: quando a moldura fica aberta meio segundo sem nenhum dos seus menus, o D2R VR envia ao jogo a mesma mensagem de fechamento que o próprio jogo envia, e o log informa. Desmarcado: como antes.
+
 # --- Quest and level-up notices ---
 group.quest_and_level_up_notices = Avisos de missão e de subida de nível
 group.quest_and_level_up_notices.help = Os avisos do jogo ("Diário de missões atualizado", novos pontos de habilidade ou de atributo) não podem ser vistos no headset em F4. Marque para mostrá-los num pequeno cartão na sala à sua frente (OpenXR nativo), pelos segundos que você definir.

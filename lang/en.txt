@@ -1961,6 +1961,12 @@ hud.low_mp_cover_eq.label = How far up it reaches, by mana (equalizer): % at eac
 hud.low_mp_cover_eq.tip = Set how far up the blue reaches at which mana: a band each 5% of your mana, from 60% down to 5%, each 0 - 100 - in % of the view's half-height from the bottom edge (100 = up to the middle). A small value is fainter too, 0 = none at that mana. Between two bands it goes in a straight line of your mana. Ticked, the bands take the place of "Height"; the intensity sliders still set how solid the blue is, and the beat is as ever. The bands start from the height's default (25 at 30% of your mana). Off: "Height" as before. Live.
 hud.low_mp_cover_eq_60.tip = How far up the blue reaches while your mana is at this share of its maximum, 0 - 100: in % of the view's half-height from the bottom edge (100 = up to the middle of the view). A small value is also fainter (under 30 the blue fades with it), 0 = no blue at this mana. Between two bands it goes in a straight line of your mana; above 60% it is the 60% band's, under 5% the 5% band's. Bands above "Low mana: from" never show. Live.
 
+# --- Waypoint frame ---
+group.waypoint_frame = Waypoint frame
+group.waypoint_frame.help = After a waypoint is taken with the laser the game could leave its empty menu frame over the view until the inventory was opened and closed.
+hud.close_stray_overlay.label = Close the game's empty menu frame left after a waypoint (F4)
+hud.close_stray_overlay.tip = VR first person (F4). The game's controller layout draws one frame under all its menus (the stone background, the lattice sides, a dark veil over the screen). After a waypoint is taken with the laser the game closed the waypoint list but left that frame open, so it hung over the view in the new town until the inventory was opened and closed. Ticked: when the frame stays open half a second with none of its menus, D2R VR sends the game the same close message the game sends itself, and the log says so. Unticked: as before.
+
 # --- Quest and level-up notices ---
 group.quest_and_level_up_notices = Quest and level-up notices
 group.quest_and_level_up_notices.help = The game's notices ("Quest log updated", new skill or stat points) cannot be seen in the headset in F4. Tick to show them on a small card in the room in front of you (native OpenXR), for the seconds you set.

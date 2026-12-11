@@ -739,6 +739,7 @@ static DWORD UpdateThreadBody() {
         }
         plateworld::SetOurs(MonsterNamesOwnNow());   // our own plate in force: the old plate's ways stand aside (vr/plate_world.h ours)
         gamestate::CinemaTick(nowMs);   // [cinema] world_screen: a cinematic longer than any is over (the cap)
+        gamestate::StrayOverlayTick(nowMs, g_set.closeStrayOverlay.load() && viewgate::F4());   // [hud] close_stray_overlay (vr/stray_overlay.h)
         fx::PlateWorldTick(nowMs);   // [hud] monster_bar_room
         fx::NoticeCardTick(nowMs);   // [hud] notice_card
         HandInventoryTick(nowMs);    // [openxr] hand_inventory

@@ -61,6 +61,7 @@ namespace vrc { void LootBeamsUiRead(); }   // [hud] loot_beams: the floor's ite
 #include "vr_keyboard_unleashed.h"   // [openxr] name_keyboard: the name box (NameBox; MPL 2.0, from D2R VR Unleashed)
 #include "notice_card.h"   // [hud] notice_card: the game's quest / level-up notice, counted and its panel's rect read here
 #include "unleashed_cinema_screen.h"   // [cinema] world_screen: whether one of the game's cinematics plays (MPL 2.0, from D2R VR Unleashed)
+#include "stray_overlay.h"   // [hud] close_stray_overlay: the controller frame left open with none of its panels
 
 namespace skel { int HeroClass(); }   // the hero's class from the posed model's folder (vr/skeletons.cpp): -1 not known
 namespace xr { void EndOnExit(int trigger); }   // [openxr] end_session_on_exit: the title screen's Exit ends the headset session first (vr/xr.cpp)
@@ -91,6 +92,7 @@ std::atomic<uint32_t> g_menu{0};
 std::atomic<bool> g_pause{false};   // the game's pause menu (Esc: PauseLayout, PauseLayoutGarden) is open - [hud] game_menu_settings' button (vr/flat_menu.h)
 std::atomic<bool> g_npcTalkOnly{false};     // the menus open are only an NPC's talk (its box, its speech scroll): [hud] npc_dialog_keep_view (vr/npc_dialog_view.h)
 std::atomic<bool> g_npcDialogOnly{false};   // the only menu open is an NPC's small dialogue box (Talk / Trade / Cancel), [hud] npc_dialog_no_bar
+std::atomic<bool> g_overlayOrphan{false};   // [hud] close_stray_overlay: ControllerOverlay open with none of its panels (vr/stray_overlay.h), as the last panel message left it
 std::atomic<bool> g_laserPanels{false};   // [openxr] laser on: d2r-pcvr's extra modal panels are menus too (IsMenuPanel)
 std::atomic<uint32_t> g_set{0};      // 1 / 2: the active weapon set
 std::atomic<uint32_t> g_view{0};     // vrcam's view: 0 off, 1 first person, 2 third person, 3 F1 in perspective, 4 the game on the floor
@@ -1273,6 +1275,7 @@ SharedEvents::UiMessageAction __cdecl OnUiMessage(const PluginContext* ctx, cons
         else if (!strcmp(command, "ClosePanel") || !strcmp(command, "UnloadPanel")) g_panels.erase(text);
         else if (!strcmp(command, "UnloadAll") || !strcmp(command, "CloseAll")) g_panels.clear();
         g_autoMap.store(g_panels.count("AutoMap") ? 1 : 0);
+        g_overlayOrphan.store(strayoverlay::Orphan(g_panels));   // [hud] close_stray_overlay
         {
             bool pause = false;
             for (const std::string& n : g_panels) if (n.rfind("PauseLayout", 0) == 0) pause = true;
@@ -1900,6 +1903,28 @@ bool QueueHandWalk(void (*fn)()) {
     if (g_threads->runOnUiThread(g_ctx, &RunHandWalk, uiticket::ToUser(token)) == Threads::Result::Success) return true;
     g_handWalkQueued.Claim(token);
     return false;
+}
+
+// [hud] close_stray_overlay (vr/stray_overlay.h): on the UI thread, the message the game itself sends to close its controller frame.
+void __cdecl DispatchCloseOverlay(const PluginContext* ctx, void*) noexcept {
+    if (!g_widgets || !g_widgets->dispatchUiAction) return;
+    Widgets::UiAction a{};
+    a.structSize = sizeof a;
+    a.target = "PanelManager";
+    a.command = "ClosePanel";
+    a.text = strayoverlay::kOverlay;
+    const Widgets::Result r = g_widgets->dispatchUiAction(ctx, &a);
+    char b[200];
+    snprintf(b, sizeof b, "gamestate: the controller frame left open with none of its panels - ClosePanel 'ControllerOverlay' sent to the game (result %u; [hud] close_stray_overlay)", (unsigned)r);
+    Log(b);
+}
+// Each tick: the frame orphaned for the grace (once an episode, a retry or two) - `on` is the key and VR F4.
+void StrayOverlayTick(uint64_t now, bool on) {
+    static strayoverlay::Watch watch;
+    if (!watch.Step(g_overlayOrphan.load(), on, now)) return;
+    if (!g_ctx || !g_threads || !g_threads->runOnUiThread || !g_widgets) return;
+    if (g_threads->runOnUiThread(g_ctx, &DispatchCloseOverlay, nullptr) != Threads::Result::Success)
+        Log("gamestate: the controller frame left open - its close could not be queued on the UI thread ([hud] close_stray_overlay)");
 }
 
 bool SetAutoMap(bool open) {

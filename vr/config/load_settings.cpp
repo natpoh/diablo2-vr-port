@@ -1818,6 +1818,7 @@ void LoadSettings() {
     g_set.headsHang.store(IniB(L"shield", L"heads_hang", true));
     g_set.headsCone.store(IniB(L"shield", L"heads_hang_cone", false));   // [shield] heads_hang_cone: off = it hangs straight down whatever the hand does, as before
     g_set.headsConeDeg.store(std::clamp(IniF(L"shield", L"heads_hang_cone_angle", 100.0f), 30.0f, 170.0f));   // (heads_hang_cone_deg, the first cone's - about the game's hold line - is not read)
+    g_set.closeStrayOverlay.store(IniB(L"hud", L"close_stray_overlay", true));   // [hud] close_stray_overlay (vr/stray_overlay.h)
     g_set.headsOtherHand.store(IniB(L"shield", L"heads_hang_other_hand", true));    // [shield] heads_hang_other_hand: on since 0.231; off = the right-forearm strap
     g_set.townHeadsLook.store(IniB(L"world", L"town_heads_look", false));
     g_set.townHeadsRangeM.store(std::clamp(IniF(L"world", L"town_heads_look_range_m", 7.0f), 2.0f, 20.0f));
