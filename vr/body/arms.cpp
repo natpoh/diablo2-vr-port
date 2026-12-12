@@ -1003,8 +1003,17 @@ void PushArms() {
     in.grabProps = in.grabProps && in.grabOn;
     {
         const uint32_t wc = gamestate::WeaponClass();
-        const bool ranged = wc == 3 || wc == 4;   // D2RVR_WEAPON_BOW, D2RVR_WEAPON_CROSSBOW: the bow hand holds it, the string hand is free (grabbodies::BusyWhy)
+        // A crossbow held the staff's way ([bow] xbow_two_hands, in.staff): its hands are vrcam's own handFree - the right holds it, and with staff_free_left the
+        // left is free unless it is on the crossbow (the skeleton hook's word). The bow's rule took the aim hand - the left with [bow] ranged_left - as the one
+        // holding it, and the free left hand took no NPC (Serg 2026-12-12: "the left holds nothing, the crossbow is in the right").
+        const bool xbowStaff = wc == 4 && in.staff;
+        const bool ranged = (wc == 3 || wc == 4) && !xbowStaff;   // D2RVR_WEAPON_BOW, D2RVR_WEAPON_CROSSBOW: the bow hand holds it, the string hand is free (grabbodies::BusyWhy)
         const int bowHand = ranged ? AimHand() : -1;
+        bool leftOnXbow = false;
+        if (xbowStaff && in.staffFreeLeft) {
+            float axis[3];
+            if (!skel::StaffAxis(axis, nullptr, &leftOnXbow)) leftOnXbow = false;
+        }
         // [shapeshift] a grafted werewolf / werebear holds nothing: the druid's weapon is in her slots, not in the paws - both paws are free for the grab, as empty hands
         // (the gestures that own a grip - a bottle, the throw, a shoulder - still keep it). Its grip point is the paw's palm (grab_wire, skel::PawGrip).
         const bool paws = in.formGraft && skel::GraftedForm() != 0;
@@ -1022,7 +1031,7 @@ void PushArms() {
             c.weightHolds = in.weight.on && weight::HoldsWeapon(side);
             c.secondHere = in.weight.on && weight::SecondHand() == side;
             c.weightSlot = in.weight.on && side == in.weight.slot;
-            c.slotFree = in.handFree[side];   // (the staff in both hands too: vrcam's own word)
+            c.slotFree = in.handFree[side] && !(side == 1 && leftOnXbow);   // (the staff in both hands too: vrcam's own word; the left on the crossbow holds it)
             c.ranged = ranged;
             c.bowHand = side == bowHand;
             if (paws) {   // (a paw: no weapon in it, none of the weight model's, no bow)

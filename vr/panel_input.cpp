@@ -11,7 +11,11 @@
 // pad's, it stays the pad's:
 //   - the input-event preflight (0x13B480: asks for KB/M through LayoutRequest(0) and clears the
 //     pads) is skipped - false is "no layout change pending", the event goes on to the widgets;
-//   - LayoutRequest(0) (0x847630) is refused; LayoutRequest(1), the pad's, is left alone.
+//   - LayoutRequest(0) (0x847630) is refused; LayoutRequest(1), the pad's, is left alone. D2RLoader 1.4.1 replaces
+//     LayoutRequest with its own code (its bytes int3, its callers sent to relays in the game image) that still ends in the
+//     transition behind it (0x8A5440, (UI root, method)): then the transition is hooked instead, the same refusal there, and
+//     the pad's layout is asked for through it. The preflight's call is checked without its target, which 1.4.1 points at
+//     its own relay. Found by bearstonem/d2r-pcvr #689 (MIT, 2026-12-08); written again here.
 // Only the UI's pointer handling sees KB/M - "pointer context", thread-local on the UI thread:
 //   - UISystem's six pointer callbacks (move, left down/up, right down/up, wheel), and UI dispatch
 //     of InputMessage's mouse commands (FNV-1a of the names at +0 and +0x88, as the game hashes
@@ -75,9 +79,16 @@ constexpr uint64_t RVA_POINTER[6] = {0x83F340, 0x83F400, 0x83F870, 0x83FCC0, 0x8
 // sub rsp, 48h; call; test al, al; jne
 const uint8_t kSigInputActivity[17] = {0x48,0x83,0xEC,0x48,0xE8,0xF7,0xC8,0xF3,0xFF,0x84,0xC0,0x0F,0x85,0xC2,0x01,0x00,0x00};
 // xor ecx, ecx; call LayoutRequest - the preflight asks for KB/M
-const uint8_t kSigActivityAsksKbm[7] = {0x33,0xC9,0xE8,0x3F,0xC0,0x70,0x00};
+// (only checked, never patched; the call's target is not compared: the game's LayoutRequest, or D2RLoader 1.4.1's relay)
+const uint8_t kSigActivityAsksKbm[3] = {0x33,0xC9,0xE8};
+// lea rdi, [rbx+0E40h]; movzx esi, al - right after that call (its 5 bytes)
+const uint8_t kSigAfterAsksKbm[10] = {0x48,0x8D,0xBB,0x40,0x0E,0x00,0x00,0x0F,0xB6,0xF0};
 // mov edx, ecx; mov rcx, [manager]; test rcx, rcx; jne transition; xor al, al; ret
 const uint8_t kSigLayoutRequest[21] = {0x8B,0xD1,0x48,0x8B,0x0D,0x37,0x8B,0xBF,0x02,0x48,0x85,0xC9,0x0F,0x85,0xFE,0xDD,0x05,0x00,0x32,0xC0,0xC3};
+// the transition LayoutRequest jumps to with rcx = the UI root ([UiSystem]), edx = the method: push rbp; push rbx; push rsi;
+// lea rbp, [rsp-220h]; sub rsp, 320h - hooked in LayoutRequest's place where D2RLoader 1.4.1 replaced it
+constexpr uint64_t RVA_LAYOUT_TRANSITION = 0x8A5440;
+const uint8_t kSigLayoutTransition[19] = {0x40,0x55,0x53,0x56,0x48,0x8D,0xAC,0x24,0xE0,0xFD,0xFF,0xFF,0x48,0x81,0xEC,0x20,0x03,0x00,0x00};
 // sub rsp, 28h; call GameGlobals; cmp byte [rax+0DC8h], 0; jne; cmp byte [forced], 0
 const uint8_t kSigIsController[25] = {0x48,0x83,0xEC,0x28,0xE8,0xF7,0xE1,0xFF,0xFF,0x80,0xB8,0xC8,0x0D,0x00,0x00,0x00,0x75,0x10,
                                       0x80,0x3D,0x4B,0xB4,0x9A,0x02,0x00};
@@ -112,6 +123,7 @@ constexpr uint64_t RVA_UI_SYSTEM = 0x3440170;
 
 using ActivityFn = bool (*)(void* event);
 using RequestFn = bool (*)(int method);
+using TransitionFn = bool (*)(void* root, int method);
 using QueryFn = bool (*)();
 using DispatchFn = void (*)(const void* message);
 using FocusFn = void (*)(void* self, bool sound);
@@ -121,11 +133,13 @@ using KeyFn = int (*)(int vk);
 const PluginContext* g_ctx = nullptr;
 ActivityFn g_origActivity = nullptr;
 RequestFn g_origRequest = nullptr;
+TransitionFn g_origTransition = nullptr;
 QueryFn g_origIsController = nullptr, g_origCursorSnap = nullptr;
 DispatchFn g_origDispatch = nullptr;
 FocusFn g_origFocus = nullptr;
 PointerFn g_origPointer[6] = {};
-struct In { bool activity, request, controller, dispatch, focus, snap, pointer[6]; };
+struct In { bool activity, request, transition, controller, dispatch, focus, snap, pointer[6]; };
+int g_requestForm = -1;   // the timer thread's: -1 not known yet, 0 the game's LayoutRequest, 1 the transition (D2RLoader 1.4.1 replaced the request)
 In g_in{};   // the timer thread's: which hooks are in
 std::atomic<bool> g_ready{false};
 std::atomic<ULONGLONG> g_until{0};   // GetTickCount64: the laser owns the pointer until then
@@ -194,6 +208,17 @@ bool Keep() {
 
 bool HookActivity(void* event) { return Keep() ? false : g_origActivity(event); }
 bool HookRequest(int method) { return method == 0 && Keep() ? false : g_origRequest(method); }
+bool HookTransition(void* root, int method) { return method == 0 && Keep() ? false : g_origTransition(root, method); }
+// A layout asked for (1 the pad's): through the game's request, or as it does it where D2RLoader replaced the request.
+bool RequestLayout(int method) {
+    if (g_origRequest) return g_origRequest(method);
+    if (!g_origTransition) return false;
+    const uintptr_t at = d2rsig::Addr(RVA_UI_SYSTEM);
+    void* root = nullptr;
+    if (!at) return false;
+    memcpy(&root, reinterpret_cast<const void*>(at), sizeof root);
+    return root && g_origTransition(root, method);
+}
 void TellFirst(std::atomic<bool>& told, const char* text) { if (!told.exchange(true)) Log(text); }
 
 bool HookIsController() {
@@ -350,7 +375,6 @@ void Install() {
     const Need need[] = {
         {"InputActivity", RVA_INPUT_ACTIVITY, kSigInputActivity, sizeof kSigInputActivity, g_in.activity},
         {"ActivityAsksKbm", RVA_ACTIVITY_ASKS_KBM, kSigActivityAsksKbm, sizeof kSigActivityAsksKbm, false},
-        {"LayoutRequest", RVA_LAYOUT_REQUEST, kSigLayoutRequest, sizeof kSigLayoutRequest, g_in.request},
         {"IsControllerLayout", RVA_IS_CONTROLLER, kSigIsController, sizeof kSigIsController, g_in.controller},
         {"UiDispatch", RVA_UI_DISPATCH, kSigUiDispatch, sizeof kSigUiDispatch, g_in.dispatch},
         {"MessageCommand", RVA_MESSAGE_COMMAND, kSigMessageCommand, sizeof kSigMessageCommand, false},
@@ -361,6 +385,20 @@ void Install() {
     std::string missing;
     for (const Need& n : need)
         if (!n.in && !d2rsig::Check(n.rva, n.sig, n.size)) missing += std::string(missing.empty() ? "" : ", ") + n.name;
+    // the preflight's call: the bytes after it (where this build has the preflight)
+    if (const uint64_t asks = d2rsig::Rva(RVA_ACTIVITY_ASKS_KBM); !asks || !d2rsig::Check(asks + 7, kSigAfterAsksKbm, sizeof kSigAfterAsksKbm))
+        missing += std::string(missing.empty() ? "" : ", ") + "ActivityAsksKbm (after its call)";
+    // the layout request: the game's own, else the transition behind D2RLoader 1.4.1's replacement (once known, not looked at again)
+    if (g_requestForm < 0) {
+        if (d2rsig::Check(RVA_LAYOUT_REQUEST, kSigLayoutRequest, sizeof kSigLayoutRequest)) {
+            g_requestForm = 0;
+        } else if (d2rsig::Check(RVA_LAYOUT_TRANSITION, kSigLayoutTransition, sizeof kSigLayoutTransition) && d2rsig::Addr(RVA_UI_SYSTEM)) {
+            g_requestForm = 1;
+            Log("vrcam: laser - the game's layout request is replaced (D2RLoader 1.4.1): the controller layout is kept at the transition behind it");
+        } else {
+            missing += std::string(missing.empty() ? "" : ", ") + "LayoutRequest (or the transition behind it, with UiSystem)";
+        }
+    }
     static const char* const kPointerName[6] = {"UiPointerMove", "UiLeftDown", "UiLeftUp", "UiRightDown", "UiRightUp", "UiScroll"};
     for (int i = 0; i < 6; ++i)
         if (!g_in.pointer[i] && !d2rsig::Check(RVA_POINTER[i], PointerSig(i), PointerSigSize(i)))
@@ -379,7 +417,10 @@ void Install() {
         return;
     }
     if (!g_in.controller) g_in.controller = d2rsig::Hook(RVA_IS_CONTROLLER, kSigIsController, sizeof kSigIsController, (void*)&HookIsController, (void**)&g_origIsController);
-    if (!g_in.request) g_in.request = d2rsig::Hook(RVA_LAYOUT_REQUEST, kSigLayoutRequest, sizeof kSigLayoutRequest, (void*)&HookRequest, (void**)&g_origRequest);
+    if (g_requestForm == 0 && !g_in.request)
+        g_in.request = d2rsig::Hook(RVA_LAYOUT_REQUEST, kSigLayoutRequest, sizeof kSigLayoutRequest, (void*)&HookRequest, (void**)&g_origRequest);
+    if (g_requestForm == 1 && !g_in.transition)
+        g_in.transition = d2rsig::Hook(RVA_LAYOUT_TRANSITION, kSigLayoutTransition, sizeof kSigLayoutTransition, (void*)&HookTransition, (void**)&g_origTransition);
     if (!g_in.activity) g_in.activity = d2rsig::Hook(RVA_INPUT_ACTIVITY, kSigInputActivity, sizeof kSigInputActivity, (void*)&HookActivity, (void**)&g_origActivity);
     if (!g_in.dispatch) g_in.dispatch = d2rsig::Hook(RVA_UI_DISPATCH, kSigUiDispatch, sizeof kSigUiDispatch, (void*)&HookDispatch, (void**)&g_origDispatch);
     if (!g_in.focus) g_in.focus = d2rsig::Hook(RVA_FOCUS_UPDATE, kSigFocusUpdate, sizeof kSigFocusUpdate, (void*)&HookFocus, (void**)&g_origFocus);
@@ -407,7 +448,7 @@ void Install() {
                 "(a panel a laser click opens may flip to the mouse layout for that click)");
         }
     }
-    bool all = g_in.controller && g_in.request && g_in.activity && (g_in.dispatch || dispatchGone) && g_in.focus && g_in.snap;
+    bool all = g_in.controller && (g_in.request || g_in.transition) && g_in.activity && (g_in.dispatch || dispatchGone) && g_in.focus && g_in.snap;
     for (int i = 0; i < 6; ++i) {
         if (!g_in.pointer[i])
             g_in.pointer[i] = d2rsig::Hook(RVA_POINTER[i], PointerSig(i), PointerSigSize(i), (void*)kHookPointer[i], (void**)&g_origPointer[i]);
@@ -415,14 +456,26 @@ void Install() {
     }
     if (!all) {
         static bool told = false;
-        if (!told) { told = true; Log("vrcam: laser - a hook would not go in (tried again): the game may switch to its mouse layout on the laser's clicks"); }
+        if (!told) {
+            told = true;
+            char b[300];
+            snprintf(b, sizeof b, "vrcam: laser - a hook would not go in (tried again): the game may switch to its mouse layout on the laser's clicks - in: "
+                     "layout query %d, request %d, transition %d, preflight %d, dispatch %d (given up %d), focus %d, snap %d, pointers %d%d%d%d%d%d",
+                     g_in.controller, g_in.request, g_in.transition, g_in.activity, g_in.dispatch, (int)dispatchGone, g_in.focus, g_in.snap,
+                     g_in.pointer[0], g_in.pointer[1], g_in.pointer[2], g_in.pointer[3], g_in.pointer[4], g_in.pointer[5]);
+            Log(b);
+        }
         return;
     }
     g_ready.store(true, std::memory_order_release);
-    Log(g_in.dispatch ? "vrcam: laser - the controller layout is kept while the laser is the mouse: preflight, layout request, layout query, "
-                        "UI dispatch, focus and its snap, and the six pointer callbacks hooked"
-                      : "vrcam: laser - the controller layout is kept while the laser is the mouse: preflight, layout request, layout query, "
-                        "focus and its snap, and the six pointer callbacks hooked (not the UI dispatch)");
+    {
+        char b[300];
+        snprintf(b, sizeof b, "vrcam: laser - the controller layout is kept while the laser is the mouse: preflight, %s, layout query, %s"
+                 "focus and its snap, and the six pointer callbacks hooked%s",
+                 g_in.transition ? "layout transition (D2RLoader 1.4.1)" : "layout request", g_in.dispatch ? "UI dispatch, " : "",
+                 g_in.dispatch ? "" : " (not the UI dispatch)");
+        Log(b);
+    }
     InstallTooltips();
 }
 
@@ -471,7 +524,7 @@ static void KeepPadForPlate(bool inGame, bool menu) {
     if (!plateworld::ShouldAskPad(!plateworld::Ours() && (plateworld::Active() || (plateworld::LiftWanted() && viewgate::F4())), inGame, menu, Owns(), g_padLayout.load(), GetTickCount64(), &since, &last)) return;
     static std::atomic<int> told{0};
     if (told.fetch_add(1) < 6) Log("vrcam: monster_over_head - the game has been in its mouse layout (the plate would sit at the top, ignoring its anchor): the controller layout asked for");
-    g_origRequest(1);
+    RequestLayout(1);
 }
 
 int PadLayout() { return g_ready.load(std::memory_order_acquire) ? g_padLayout.load() : -1; }
@@ -488,7 +541,7 @@ void UiTick(bool inGame, bool menu) {
     if (GetTickCount64() - at > 10000 || g_origIsController()) return;   // long ago (the pad has pressed since), or the pad's already
     Log("vrcam: laser - in a game with no panel open in the mouse layout after the laser: the controller layout asked for "
         "(the pad's aim and pick-up targets)");
-    g_origRequest(1);
+    RequestLayout(1);
 }
 
 }  // namespace panelinput

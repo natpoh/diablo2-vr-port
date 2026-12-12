@@ -91,6 +91,27 @@ int main() {
         CHECK(replaypause::BiomeIsNew("", "act2_town"));
         CHECK(replaypause::BiomeIsNew(nullptr, "act2_town"));
     }
+    {   // [stereo] replay_menu_hitch: the first inventory's 197 ms frame with a menu open - the replay stays on, counted for the log
+        Settle s; double t = 0;
+        Pairs(s, 300, &t);
+        Why w; t += 197000;
+        CHECK(s.Step(0, t, true, &w, 0, true) && w == Why::kNone);
+        CHECK(Pairs(s, 1, &t));
+        CHECK(s.TakeMenuHitches() == 1 && s.TakeMenuHitches() == 0);
+        // the same frame without a menu (or the key off): a load, as before
+        t += 197000;
+        CHECK(!s.Step(0, t, true, &w, 0, false) && w == Why::kLongFrame);
+        // a menu open never hides a load the other signs show: another biome, a resize, no world
+        Pairs(s, 300, &t);
+        t += 421000;
+        CHECK(!s.Step(1, t, true, &w, 0, true) && w == Why::kArea);
+        Pairs(s, 300, &t, 1);
+        t += 421000;
+        CHECK(!s.Step(1, t, true, &w, 1, true) && w == Why::kResize);
+        Pairs(s, 300, &t, 1);
+        t += 421000;
+        CHECK(!s.Step(1, t, false, &w, 1, true) && w == Why::kNoWorld);
+    }
     {   // the first pair ever: no gap to judge
         Settle s;
         Why w;

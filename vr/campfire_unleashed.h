@@ -69,6 +69,12 @@ bool MenusKeepSize();
 // the graphics card (about 100 game frames a second at 1920x1920): a pair that waited for both eyes came 40-60 times a second in a 90 Hz
 // headset, and the menu's board, the laser and the keyboard with it ("почему меню лагает", Serg 2026-11-27). 0 = both eyes of one frame, as before.
 bool FramePerEye();
+// [campfire] pair_one_pose (default 0, a test; with frame_per_eye): the second eye of a pair is drawn at the head pose the first was drawn at, and the
+// headset's projection is always the last WHOLE pair - both eyes of one pose (the left eye drawn into a second swapchain until its right one
+// is there; vr/xr.cpp). Each eye at its own frame's pose, as frame_per_eye alone gives, juddered on a head turn in PICO Connect, SteamVR and
+// the headset bridge (the runtimes take one head pose for the frame; Virtual Desktop alone turns each eye by its own) - 2026-12-12, the
+// bridge session's measure. The board, the laser and the keyboard stay at the headset's rate. 0 = as frame_per_eye alone.
+bool PairOnePose();
 // [frontend] menu_16x9 (default 1): the main menu laid out in the 16:9 band (a render size in force), 0 square; the icons over its panel switch it
 bool FrontMenuWide();               // the main menu's scene up and the key on
 bool FrontBandAll();                // [frontend] band_all (default 1): the 16:9 band to every interface caller of the size query there

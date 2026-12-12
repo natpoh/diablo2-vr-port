@@ -70,6 +70,7 @@ extern double g_lateReplayMaxMs;
 extern std::atomic<bool> g_fxAtHold;
 extern std::atomic<bool> g_fxFence;
 extern std::atomic<bool> g_resizeDrain;   // [render] resize_drain (vr/resize_drain.h)
+extern std::atomic<bool> g_menuHitch;     // [stereo] replay_menu_hitch (vr/replay_pause.h)
 extern std::atomic<bool> g_fxSync;
 extern std::atomic<bool> g_holdSignalsOn;
 extern std::atomic<bool> g_resetGuard;   // [stereo] replay_reset_guard

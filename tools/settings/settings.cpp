@@ -1201,8 +1201,8 @@ std::vector<Item> g_items = {
                  L"(Steam: Properties - Installed Files - Verify integrity), then start again.")),
     Status(L"d2rloader", L"D2RLoader"),
     // Download and install D2RLoader: shown while there is no D2RLoader.exe beside D2R.exe, or the one there is 1.3.1 (D2RLoaderStatus).
-    Hide(Button(L"@run", L"d2rloader_get", L"Download and install D2RLoader 1.4.0-beta",
-           L"Downloads D2RLoader 1.4.0-beta from D2RLoader's releases on GitHub, checks it against the SHA-256 published there and unpacks it "
+    Hide(Button(L"@run", L"d2rloader_get", L"Download and install D2RLoader 1.4.1-beta",
+           L"Downloads D2RLoader 1.4.1-beta from D2RLoader's releases on GitHub, checks it against the SHA-256 published there and unpacks it "
            L"into the game's folder, beside D2R.exe (your D2RLoader settings stay). The mod runs only under D2RLoader. Over 1.3.1: once you "
            L"play under 1.4, it saves your characters in its own format, which 1.3.1 cannot read.")),
     // the mod's effect (ReShadeStatus): D2R_DepthFog.fx where D2R VR's own runtime reads it; the player's dxgi.dll ReShade left as it is
@@ -3035,6 +3035,11 @@ std::vector<Item> g_items = {
     Only(kVr, Needs(L"stereo", L"native_replay", 1, Toggle(L"stereo", L"replay_hang_fallback", L"... two passes the next start after a hang", 1,
            L"With one pass: if the graphics card hangs while one pass runs (the game ends, or stands still for 5 s), the next game start draws two "
            L"passes instead and says why in the log. The start after that tries one pass again. Unticked: every start as chosen."))),
+    Only(kVr, Needs(L"stereo", L"native_replay", 1, Toggle(L"stereo", L"replay_menu_hitch", L"... and stays on when a game menu opens slowly", 0,
+           L"With one pass: the first time a menu opens (the inventory, a trader), the game can stall for a fifth of a second while it makes the "
+           L"panel. One pass took that for an area loading and drew two passes for about 4 s - half the frames, and the headset can judder. "
+           L"Ticked: a stall with a game menu open is not taken for a load, one pass stays on. A new area, a loading screen or a resize still "
+           L"switch it off as before. Unticked: as before."))),
     Only(kVr, Needs(L"stereo", L"pair_per_tick", 0, Toggle(L"stereo", L"turn_warp", L"Eyes by turns: make the other eye from the depth", 1,
            L"Native OpenXR with the eyes by turns: the eye not drawn this frame is made on the graphics card for where the head is now - "
            L"its own last picture moved with the depth it was drawn with (what the hero holds goes with him), at this frame's pose. "
@@ -13084,15 +13089,15 @@ void ShowUpdateRow(bool download, bool changelog) {
 // manual: the "Check for updates" button - asks even with [update] check=0.
 // ---------------------------------------------------------------------------
 // D2RLoader: its row on the Home page's Status, and the button that puts it in.
-// The mod runs under D2RLoader 1.4.0-beta since 0.228 (2026-12-02: a Battle.net game update moved players to it) and
+// The mod runs under D2RLoader 1.4.1-beta since 0.232 (1.4.0-beta since 0.228, 2026-12-02: a Battle.net game update moved players to it) and
 // still under 1.3.1. A player found D2RLoader's download refused by Edge and Chrome (2026-10-08): the button fetches
 // the GitHub release's pinned ZIP (d2rloader.net offers only its Installer now, which takes whatever release is current),
 // checks it against the SHA-256 GitHub publishes and unpacks it beside D2R.exe - only when the player clicks it. Any
 // other file is not taken. A D2RLoader.exe that is 1.3.1's (by its SHA-256) gets the button too: the update, asked first.
 constexpr wchar_t kD2RLoaderHost[] = L"github.com";
-constexpr wchar_t kD2RLoaderPath[] = L"/D2RLoader/D2RLoader/releases/download/v1.4.0-beta/D2RLoader-1.4.0-beta.zip";   // (WinHTTP follows GitHub's redirect)
-constexpr wchar_t kD2RLoaderZip[] = L"D2RLoader-1.4.0-beta.zip";
-constexpr char kD2RLoaderSha256[] = "a4f45cbf28b597874e802019162bb19b1a6d40336761a4c3bf6b0ce9d64c0c95";
+constexpr wchar_t kD2RLoaderPath[] = L"/D2RLoader/D2RLoader/releases/download/v1.4.1-beta/D2RLoader-1.4.1-beta.zip";   // (WinHTTP follows GitHub's redirect)
+constexpr wchar_t kD2RLoaderZip[] = L"D2RLoader-1.4.1-beta.zip";
+constexpr char kD2RLoaderSha256[] = "7c7bae39ca2be7a24afe8e968bbf6166c0e6c9152c9d68d8718988d9e4a3b03b";
 constexpr char kD2RLoader131ExeSha256[] = "93021dad48533bcfca8a95c69a0cc00cdb9008a3ce6ceba1d04c7aca71985a10";   // D2RLoader.exe of the 1.3.1-beta ZIP
 constexpr UINT WM_APP_D2RL = WM_APP + 2;
 std::atomic<bool> g_d2rlBusy{false};
@@ -13145,7 +13150,7 @@ bool D2RLoaderIs131(const std::wstring& exe) {
     std::vector<uint8_t> data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     std::string hex;
     is131 = !data.empty() && Sha256Hex(data, &hex) && hex == kD2RLoader131ExeSha256;
-    LogLine(std::wstring(L"d2rloader status: D2RLoader.exe is ") + (is131 ? L"1.3.1-beta's" : L"not 1.3.1-beta's (1.4.0-beta or another)"));
+    LogLine(std::wstring(L"d2rloader status: D2RLoader.exe is ") + (is131 ? L"1.3.1-beta's" : L"not 1.3.1-beta's (1.4.1-beta or another)"));
     return is131;
 }
 
@@ -13160,7 +13165,7 @@ void D2RLoaderStatus() {
             SetStatus(L"d2rloader", kWarn, g_d2rlError.c_str());   // the update failed: said until it is in (1.3.1 still there)
         } else if (old) {
             EnableGlobalExtensions(game);
-            SetStatus(L"d2rloader", kWarn, TR(L"status.d2rloader.old", L"D2RLoader 1.3.1 installed - D2R VR runs under it; 1.4.0-beta is the current one (the button below)"));
+            SetStatus(L"d2rloader", kWarn, TR(L"status.d2rloader.old", L"D2RLoader 1.3.1 installed - D2R VR runs under it; 1.4.1-beta is the current one (the button below)"));
         } else if (have) {
             EnableGlobalExtensions(game);
             SetStatus(L"d2rloader", kOk, TR(L"status.d2rloader.ok", L"D2RLoader installed"));
@@ -13248,7 +13253,7 @@ void D2RLoaderThread(HWND wnd, std::wstring game) {
                 const int pct = total ? (int)((uint64_t)data.size() * 100 / total) : -1;
                 if (pct >= 0 && pct / 5 != shown / 5) {
                     shown = pct;
-                    PostD2RL(wnd, kUnknown, TRF(L"status.d2rloader.downloading_pct", L"Downloading D2RLoader 1.4.0-beta from GitHub... {pct}%", {{L"pct", std::to_wstring(pct)}}), false);
+                    PostD2RL(wnd, kUnknown, TRF(L"status.d2rloader.downloading_pct", L"Downloading D2RLoader 1.4.1-beta from GitHub... {pct}%", {{L"pct", std::to_wstring(pct)}}), false);
                 }
             }
         }
@@ -13260,7 +13265,7 @@ void D2RLoaderThread(HWND wnd, std::wstring game) {
     }
     std::string hex;
     if (!Sha256Hex(data, &hex) || hex != kD2RLoaderSha256) {
-        fail(SAY(L"status.d2rloader.sha", L"The downloaded D2RLoader is not the 1.4.0-beta ZIP D2RLoader publishes (SHA-256 differs) - nothing was installed"));
+        fail(SAY(L"status.d2rloader.sha", L"The downloaded D2RLoader is not the 1.4.1-beta ZIP D2RLoader publishes (SHA-256 differs) - nothing was installed"));
         return;
     }
     wchar_t tmp[MAX_PATH];
@@ -13308,8 +13313,8 @@ void D2RLoaderThread(HWND wnd, std::wstring game) {
         return;
     }
     EnableGlobalExtensions(game);
-    LogLine(L"d2rloader: 1.4.0-beta installed into " + game);
-    PostD2RL(wnd, kOk, TR(L"status.d2rloader.installed", L"D2RLoader 1.4.0-beta installed - start the game with D2RLoader.exe; when it asks whether to load D2R VR's plugins, click \"Always allow this mod\""), true);
+    LogLine(L"d2rloader: 1.4.1-beta installed into " + game);
+    PostD2RL(wnd, kOk, TR(L"status.d2rloader.installed", L"D2RLoader 1.4.1-beta installed - start the game with D2RLoader.exe; when it asks whether to load D2R VR's plugins, click \"Always allow this mod\""), true);
 }
 
 // ---------------------------------------------------------------------------
@@ -15443,15 +15448,15 @@ void StartD2RLoaderInstall() {
     const std::wstring game = GameFolder();
     if (Exists(game + L"D2RLoader.exe") && D2RLoaderIs131(game + L"D2RLoader.exe")) {
         const int r = MessageBoxW(g_main,
-                                  TR(L"msg.d2rloader_update", L"Update D2RLoader 1.3.1 to 1.4.0-beta?\n\nOnce you play under 1.4.0-beta, it saves your characters in "
+                                  TR(L"msg.d2rloader_update", L"Update D2RLoader 1.3.1 to 1.4.1-beta?\n\nOnce you play under 1.4.1-beta, it saves your characters in "
                                                              L"its own format, which D2RLoader 1.3.1 cannot read (going back to 1.3.1 then needs a backup of the "
                                                              L"saves from before). Your D2RLoader settings stay.\n\nClose the game first. D2R VR runs under 1.3.1 as well."),
                                   kAppName, MB_YESNO | MB_ICONQUESTION);
-        if (r != IDYES) { LogLine(L"d2rloader: the update to 1.4.0-beta not wanted - 1.3.1 kept"); return; }
+        if (r != IDYES) { LogLine(L"d2rloader: the update to 1.4.1-beta not wanted - 1.3.1 kept"); return; }
     }
     if (g_d2rlBusy.exchange(true)) return;
     EnableItem(FindItem(L"@run", L"d2rloader_get"), false);
-    SetStatus(L"d2rloader", kUnknown, TR(L"status.d2rloader.downloading", L"Downloading D2RLoader 1.4.0-beta from GitHub..."));
+    SetStatus(L"d2rloader", kUnknown, TR(L"status.d2rloader.downloading", L"Downloading D2RLoader 1.4.1-beta from GitHub..."));
     try {
         std::thread(D2RLoaderThread, g_main, GameFolder()).detach();
     } catch (const std::exception&) {

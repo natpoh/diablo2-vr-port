@@ -494,20 +494,22 @@ void ApplyBackgroundSleep() {
     static int told = -1;
     if (!g_ctx) return;
     const bool want = g_set.bgFullSpeed.load();
-    int done = 0;
-    for (uint64_t rva : kSites) {
-        if (Matches(rva, want ? kZero : kTen, 5)) { ++done; continue; }
-        if (Matches(rva, want ? kTen : kZero, 5) && d2rsig::Patch(rva, want ? kTen : kZero, 5, want ? kZero : kTen, 5)) ++done;
-    }
-    // D2RLoader 1.4.0-beta rewrites this wait itself (seen 2026-12-02 in its image): the second site jumps over its
-    // mov ecx, 10 / call Sleep (EB 0A), the window-state reads around both are gone - nothing of ours to patch there.
+    // D2RLoader 1.4.0-beta / 1.4.1-beta rewrite this wait themselves (seen 2026-12-02 and 2026-12-12 in their images): the second site
+    // jumps over its mov ecx, 10 / call Sleep (EB 0A), the first has its argument taken out (NOPs) - nothing of ours to patch. Asked
+    // first: since 0.232 game_sigs.h finds both sites under 1.4 too (bearstonem/d2r-pcvr's patterns), so the dead mov is left alone.
     static const uint8_t kLoaderSkips[7] = {0xEB, 0x0A, 0xB9, 0x0A, 0x00, 0x00, 0x00};
     static int loaderSkips = -1;   // read once (the main loop's code, readable from the first frame)
-    if (loaderSkips < 0 && done == 0 && g_base) {
+    if (loaderSkips < 0 && g_base) {
         uint8_t at[7] = {};
         if (env::SafeRead((void*)(g_base + 0xB6C90), at, sizeof at)) loaderSkips = memcmp(at, kLoaderSkips, sizeof at) == 0 ? 1 : 0;
     }
-    const bool loaders = done == 0 && loaderSkips == 1;
+    const bool loaders = loaderSkips == 1;
+    int done = 0;
+    if (!loaders)
+        for (uint64_t rva : kSites) {
+            if (Matches(rva, want ? kZero : kTen, 5)) { ++done; continue; }
+            if (Matches(rva, want ? kTen : kZero, 5) && d2rsig::Patch(rva, want ? kTen : kZero, 5, want ? kZero : kTen, 5)) ++done;
+        }
     const int state = loaders ? 3 : done == 2 ? (want ? 1 : 0) : 2;
     if (state != told) {
         told = state;

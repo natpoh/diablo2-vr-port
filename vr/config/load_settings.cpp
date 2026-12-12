@@ -704,6 +704,7 @@ void LoadSettings() {
     replay::g_fxSync.store(IniB(L"stereo", L"replay_fx_sync", true));
     replay::g_marksOn.store(std::clamp((int)IniF(L"debug", L"replay_marks", 1.0f), 0, 4));   // how the replayed lists are submitted (replay_groups.h): 0 batched, 1 one by one with a signal after each, 2 one by one, 3 as the game's calls, 4 the same with a signal after each
     replay::g_fxFence.store(IniB(L"render", L"fx_fence", false));   // our effects' constants kept apart by fences (F4)
+    replay::g_menuHitch.store(IniB(L"stereo", L"replay_menu_hitch", false));   // a long frame with a game menu open is no load: the replay stays on (vr/replay_pause.h)
     replay::g_resizeDrain.store(IniB(L"render", L"resize_drain", true));   // the GPU drained at an Apply / resize / DLSS release (every render type), no replay of a pass recorded across one (vr/resize_drain.h)
     applykeep::g_gate.on.store(IniB(L"render", L"apply_keep_size", true));   // the game's Apply's resize inside its frame left out (vr/apply_keep_size.h)
     replay::g_dlssBoth.store(IniB(L"stereo", L"replay_dlss", false));

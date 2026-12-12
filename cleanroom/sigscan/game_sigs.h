@@ -218,11 +218,15 @@ inline constexpr Sig kSigs[] = {
     {"ComputeSelfWorldPose", 0xF78740, Kind::Code, "48 8B C4 53 56 57 48 81 EC A0 00 00 00 48 89 68 10 4C 89 60 E0", 0xF78740, 0, 0, 0, 0, "48 8B C4 53 56 57 48 81 EC A0 00 00 00 48 89 68 10", nullptr, "first-person body", "Body, sky, frame"},
     // biome change, hooked
     {"SetBiome", 0xE68C20, Kind::Code, "4C 8B DC 49 89 5B 20 56 57 41 57 48 81 EC C0 00 00 00 48 8B 05 ?? ?? ?? ??", 0xE68C20, 0, 0, 0, 0, "4C 8B DC 49 89 5B 20 56 57 41 57 48 81 EC C0 00 00 00", nullptr, "sky knows the area", "Body, sky, frame"},
-    {"WeatherPlace", 0x5F2330, Kind::Code, "48 89 5C 24 10 57 48 81 EC B0 00 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 84 24 A0 00 00 00 48 8B D9 E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B F8 E8 ?? ?? ?? ?? 48 85 FF 0F 84 ?? ?? ?? ?? 48 8B 48 70 44 8B 43 64", 0x5F2330, 0, 0, 0, 0, "48 89 5C 24 10 57 48 81 EC B0 00 00 00", nullptr, "the game's rain and snow stay at its camera in first person", "Body, sky, frame"},
-    // mov ecx, 10 before the background Sleep
-    {"BgSleep1", 0xB6C32, Kind::Code, "B9 ?? ?? ?? ?? 48 89 46 28 E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B 80 20 01 00 00 49 3B C6", 0xB6C32, 0, 0, 0, 0, "B9 0A 00 00 00 48 89 46 28", nullptr, "full speed behind other windows", "Body, sky, frame"},
-    // mov ecx, 10 before the background Sleep
-    {"BgSleep2", 0xB6C92, Kind::Code, "B9 ?? ?? ?? ?? E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 0F B6 80 18 01 00 00 84 C0", 0xB6C92, 0, 0, 0, 0, "B9 0A 00 00 00 E8 ?? ?? ?? ??", nullptr, "full speed behind other windows", "Body, sky, frame"},
+    // The weather update as it stands in the image under D2RLoader (3.4.95041, 1.4.1; taken while it rained): the 0x5F2330 pattern was from a plain
+    // D2R.exe image and never matched under the loader. Same body - the entity at this+0x64, the 0xD0 transform record - other registers.
+    {"WeatherPlace", 0x7CC9D0, Kind::Code, "40 55 53 57 41 55 48 8D 6C 24 C1 48 81 EC F8 00 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45 27 48 8B D9 E8 ?? ?? ?? ?? 48 8B C8 E8 ?? ?? ?? ?? 4C 8B E8 E8 ?? ?? ?? ?? 48 8B C8 E8 ?? ?? ?? ?? 48 8B F8 4D 85 ED 0F 84 ?? ?? ?? ?? 48 8B 08 4C 89 BC 24 F0 00 00 00 44 8B 7B 64", 0x7CC9D0, 0, 0, 0, 0, "40 55 53 57 41 55 48 8D 6C 24 C1 48 81 EC F8 00 00 00", nullptr, "the game's rain and snow stay at its camera in first person", "Body, sky, frame"},
+    // The background Sleep's first site as D2RLoader 1.4.0 / 1.4.1 leave it: its argument taken out with the profiler zones around it
+    // (NOPs, the call, xor eax, eax, NOPs, cmp rax, r14 / jne). D2RLoader 1.4 drops the background wait itself (ApplyBackgroundSleep: left
+    // to it); the entries only find the sites again. Pattern from bearstonem/d2r-pcvr (MIT, December 4), unique in 3.4.95041 under 1.4.1.
+    {"BgSleep1", 0xB6C32, Kind::Code, "90 90 90 90 90 90 90 90 90 E8 ?? ?? ?? ?? 33 C0 90 90 90 90 90 90 90 90 90 90 49 3B C6 75 4B", 0xB6C32, 0, 0, 0, 0, "90 90 90 90 90", nullptr, "full speed behind other windows", "Body, sky, frame"},
+    // mov ecx, 10 before the background Sleep, its second site (D2RLoader 1.4 jumps over it: EB 0A): the call, xor eax, eax, NOPs, test al, al
+    {"BgSleep2", 0xB6C92, Kind::Code, "B9 ?? ?? ?? ?? E8 ?? ?? ?? ?? 33 C0 90 90 90 90 90 90 90 90 90 90 84 C0 E9", 0xB6C92, 0, 0, 0, 0, "B9 0A 00 00 00 E8 ?? ?? ?? ??", nullptr, "full speed behind other windows", "Body, sky, frame"},
     // sDrawGameScreen, hooked
     {"DrawGameScreen", 0x93B40, Kind::Code, "4C 8B DC 49 89 5B 18 56 57 41 56 48 83 EC 60 48 8B 05 ?? ?? ?? ?? 48 33 C4", 0x93B40, 0, 0, 0, 0, "4C 8B DC 49 89 5B 18 56 57 41 56 48 83 EC 60 48 8B 05 ?? ?? ?? ??", nullptr, "stereo pair per game frame", "Body, sky, frame"},
     // GetFrameTime()

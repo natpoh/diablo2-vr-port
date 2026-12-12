@@ -10,6 +10,11 @@
 // drawn again, were not the left eye's ("two different views ... like the frames were from different points in time"). A load
 // in the same biome (the sewer's next level) still has its loading screen or its long frame. Pure: vrcam's replay::Wanted
 // drives it once a pair, cleanroom/tests/replay_pause_test.cpp proves it.
+//
+// [stereo] replay_menu_hitch (default 0 = as before): a long frame while a menu of the game's is open (the first
+// inventory of a session took 197 ms, 2026-12-12) is the panel being made, not a load - in the world, no other biome, no resize: the
+// settle goes on and the replay stays on (before: two passes for 240 pairs, ~4 s at half the eyes' rate, the headset juddering under
+// the BodyWalk Bridge). Such frames counted in menuHitches for the log.
 #pragma once
 
 #include <cstdint>
@@ -32,12 +37,14 @@ struct Settle {
     uint32_t seenResize = 0;
     double lastUs = 0.0;
     int pairs = 0;
+    uint32_t menuHitches = 0;    // long frames let through by [stereo] replay_menu_hitch (for the log), till TakeMenuHitches
     uint32_t restarts[5] = {};   // the settle started again, by Why (for the log: what kept the replay off), till TakeRestarts
 
     // Once a pair, at its start. areaChanges: the game's biome sets so far; nowUs: a steady clock; inWorld: the world flags;
     // resizes: [render] resize_drain's count of resizes / DLSS releases / Applies so far (0 always with the tick off: as before).
+    // menuHitchOk: [stereo] replay_menu_hitch on and a menu of the game's open - a long frame is then no load.
     // True: the replay may run this pair. *stopped: why a running (settled) replay stops now, else kNone.
-    bool Step(uint32_t areaChanges, double nowUs, bool inWorld, Why* stopped, uint32_t resizes = 0) {
+    bool Step(uint32_t areaChanges, double nowUs, bool inWorld, Why* stopped, uint32_t resizes = 0, bool menuHitchOk = false) {
         *stopped = Why::kNone;
         const double gapMs = lastUs > 0.0 ? (nowUs - lastUs) / 1000.0 : 0.0;
         lastUs = nowUs;
@@ -49,7 +56,10 @@ struct Settle {
         if (!inWorld) why = Why::kNoWorld;
         else if (resized) why = Why::kResize;
         else if (newArea) why = Why::kArea;
-        else if (gapMs > kLongFrameMs) why = Why::kLongFrame;
+        else if (gapMs > kLongFrameMs) {
+            if (menuHitchOk) ++menuHitches;
+            else why = Why::kLongFrame;
+        }
         if (why != Why::kNone) {
             if (pairs >= kPairs) *stopped = why;
             ++restarts[(int)why];
@@ -60,6 +70,7 @@ struct Settle {
         return pairs >= kPairs;
     }
     bool Settled() const { return pairs >= kPairs; }
+    uint32_t TakeMenuHitches() { const uint32_t n = menuHitches; menuHitches = 0; return n; }
     // the restarts since the last call (no world, another biome, a long frame), counted again from 0
     void TakeRestarts(uint32_t* noWorld, uint32_t* area, uint32_t* longFrame) {
         *noWorld = restarts[(int)Why::kNoWorld];

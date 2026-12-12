@@ -1624,6 +1624,7 @@ std::atomic<uint32_t> g_areaWaits{0};
 // pair is the picture as it stands), the settle starts again (two passes, then 240 settled pairs), and the last replay is waited for first.
 // Only while the replay is on: everything else the game's own waits and DXGI's already cover. Off: as before.
 std::atomic<bool> g_resizeDrain{true};
+std::atomic<bool> g_menuHitch{false};   // [stereo] replay_menu_hitch (vr/replay_pause.h)
 std::atomic<uint32_t> g_resizes{0};   // the events so far (counted only with the tick on and the replay on)
 uint32_t g_captureEpoch = 0;          // g_resizes when this pair's left pass began (the draw thread)
 std::atomic<uint32_t> g_resizeDrops{0}, g_resizeDrains{0}, g_resizeLate{0};
@@ -1708,8 +1709,17 @@ bool Wanted() {
     if (!g_on.load() || !g_want.load()) return false;
     const bool wasSettled = g_settle.Settled();
     replaypause::Why stopped;
+    // [stereo] replay_menu_hitch: a game menu open at the pair after the long frame (the panel's OpenPanel comes before the frame it is
+    // made in). Open now only, no grace after it closes: a waypoint's click closes its panel and the load follows.
+    const bool menuHitchOk = g_menuHitch.load() && gamestate::MenuOpen();
     const bool settled = g_settle.Step(g_areaChanges.load(), pairtime::UsNow(), g_inWorld.load() && d2rcam::InWorld(), &stopped,
-                                       g_resizeDrain.load() ? g_resizes.load() : 0u);
+                                       g_resizeDrain.load() ? g_resizes.load() : 0u, menuHitchOk);
+    if (const uint32_t mh = g_settle.TakeMenuHitches()) {
+        static uint32_t told = 0;
+        if (++told <= 10 || told % 100 == 0)
+            LogF("vrcam: replay - a game frame over 150 ms with a menu open: the panel made, no load - the replay stays on ([stereo] replay_menu_hitch; %u such so far)", told);
+        (void)mh;
+    }
     if (stopped == replaypause::Why::kResize) {   // ([render] resize_drain) the last replay done on the GPU before the game's next pass
         Log("vrcam: replay - paused (the game resized its picture, released a DLSS feature or applied its video options) - two passes until it has settled");
         if (!WaitMs(g_lastReplay, 2000)) g_resizeLate.fetch_add(1);

@@ -1,5 +1,31 @@
 # What's new in D2R VR
 
+## 0.232.0
+
+D2RLoader 1.4.1 and a launcher that can install D2RLoader again.
+
+- **D2RLoader 1.4.1-beta is the one Setup and the launcher install**: a new install, or the update offered over a 1.3.1, gets 1.4.1-beta
+  from D2RLoader's GitHub release, checked against the SHA-256 GitHub publishes. A game folder with 1.4.0-beta is left as it is - D2R VR
+  runs under 1.4.1, 1.4.0 and 1.3.1. D2RLoader 1.4.1 fixes the black world with DLSS on RTX 50 cards and guests refused in TCP/IP games;
+  D2R VR Unleashed 0.4.1 needs it.
+- **Fixed: under D2RLoader 1.4.1 a laser click in a menu switched the game to the mouse layout** and the tabbed menus closed: 1.4.1
+  replaces the game's layout request with its own code, so D2R VR now keeps the controller layout one step behind it, where the game makes
+  the switch. The fix is bearstonem's, from D2R VR Unleashed (d2r-pcvr #689, MIT) - thank you.
+- **D2R VR Launcher 0.3.8** (carried by Setup): it installs D2RLoader 1.4.1-beta, and counts 1.4.1, 1.4.0 and 1.3.1 as reviewed. Launcher
+  0.3.7 could not install D2RLoader at all any more: upstream took 1.3.1 down. bearstonem's pull request moved it to D2RLoader's GitHub
+  releases - thank you.
+- The log no longer says "BgSleep1 / BgSleep2 NOT found" under D2RLoader 1.4: D2RLoader 1.4 drops the game's background wait itself; the
+  two addresses are found again (bearstonem's patterns).
+- **Fixed: with a crossbow in the right hand, the free left hand could not grab NPCs, bodies or items** (`[weight]` grab): the crossbow
+  is held like a staff (`[weight] xbow_two_hands`, left hand free with `staff_free_left`), but the grab took the left hand for the bow
+  hand (the aim hand) and called it busy. Now the left hand is busy only while it really holds the crossbow.
+- New option, off by default: **one pass stays on when a game menu opens slowly** (`[stereo] replay_menu_hitch`; UI: VR, under "...
+  two passes the next start after a hang"). The first inventory of a session can stall the game for about 0.2 s; one pass took that
+  for an area loading and drew two passes for about 4 s (half the frames). Ticked: a stall with a game menu open is no load. A new
+  area, a loading screen or a resize still switch one pass off.
+- The game's rain and snow update is found again under D2RLoader (`[sky] weather_first_person`, still 0: the rain is not yet laid
+  round the hero).
+
 ## 0.231.1
 
 - **Fixed: the game's empty menu frame stayed in front of your eyes after a waypoint** (`[hud] close_stray_overlay`, on; UI: F4 body,

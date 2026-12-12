@@ -64,17 +64,18 @@
 #define D2RLoaderSite "https://d2rloader.net"
 ; Microsoft's own permanent link to the Visual C++ 2015-2022 Redistributable (x64), which D2RLoader needs (vc_runtime.inc)
 #define VcRedistUrl "https://aka.ms/vs/17/release/vc_redist.x64.exe"
-; The D2RLoader the mod is made for, fetched only when the player asks (InstallD2RLoader): 1.4.0-beta since 0.228 (2026-12-02,
+; The D2RLoader the mod is made for, fetched only when the player asks (InstallD2RLoader): 1.4.1-beta since 0.232 (1.4.0-beta from
+; 0.228, 2026-12-02,
 ; a Battle.net game update moved players to it; Serg: "everyone updates to it"). d2rloader.net offers only its Installer now, which
-; installs whatever release is current when it runs - so the pinned ZIP of the GitHub release v1.4.0-beta is fetched instead, checked
+; installs whatever release is current when it runs - so the pinned ZIP of the GitHub release v1.4.1-beta is fetched instead, checked
 ; against the SHA-256 GitHub publishes for it (its D2RLoader.exe, D2RCore.dll and d2rloader.mpq: the hashes the Installer put in on
 ; Serg's PC). Any other file is refused.
-#define D2RLoaderVersion "1.4.0-beta"
-#define D2RLoaderZipUrl "https://github.com/D2RLoader/D2RLoader/releases/download/v1.4.0-beta/D2RLoader-1.4.0-beta.zip"
-#define D2RLoaderZip "D2RLoader-1.4.0-beta.zip"
-#define D2RLoaderSha256 "a4f45cbf28b597874e802019162bb19b1a6d40336761a4c3bf6b0ce9d64c0c95"
+#define D2RLoaderVersion "1.4.1-beta"
+#define D2RLoaderZipUrl "https://github.com/D2RLoader/D2RLoader/releases/download/v1.4.1-beta/D2RLoader-1.4.1-beta.zip"
+#define D2RLoaderZip "D2RLoader-1.4.1-beta.zip"
+#define D2RLoaderSha256 "7c7bae39ca2be7a24afe8e968bbf6166c0e6c9152c9d68d8718988d9e4a3b03b"
 ; D2RLoader.exe of the 1.3.1-beta ZIP (both of its packings): an install found with it is offered the update - never forced, D2R VR
-; still runs under 1.3.1. Any other D2RLoader.exe (1.4.0, a newer one) is left alone.
+; still runs under 1.3.1. Any other D2RLoader.exe (1.4.0, 1.4.1, a newer one) is left alone.
 #define D2RLoader131ExeSha256 "93021dad48533bcfca8a95c69a0cc00cdb9008a3ce6ceba1d04c7aca71985a10"
 ; Per user and writable: BodyWalk writes config.json, imgui.ini and plugins\ beside its exe.
 ; BodyWalk Portable is part of the mod, in the mod's folder (an earlier install's, beside D2R.exe, is moved there). It writes nothing
@@ -275,7 +276,7 @@ end;
 // (BundleLauncher after the mod is in; launcher_bundle.inc - installer\tests\mod_layout_test.iss runs it for real with a stand-in).
 #include "launcher_bundle.inc"
 
-// D2RLoader 1.4.0-beta into the game's folder, on the player's click (a new install, or the update of a 1.3.1 found there):
+// D2RLoader 1.4.1-beta into the game's folder, on the player's click (a new install, or the update of a 1.3.1 found there):
 // the GitHub release's ZIP (checked against the SHA-256 GitHub publishes for it), unpacked by PowerShell to a folder of
 // its own, and the contents of the folder D2RLoader.exe is in copied beside D2R.exe - the player's own settings
 // (d2rloader\config: d2rloader.toml with default_mod, the mods they trust) kept where they are there already. A player

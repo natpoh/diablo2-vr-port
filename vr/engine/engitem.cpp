@@ -3112,14 +3112,14 @@ bool SummitBackdropOff() {
     return FlatRules() ? FlatRulesView() == 3 : FullBody();   // (VR F5: flat F3)
 }
 
-// [sky] weather_first_person (vr/weather_place.h): the game's weather box - rain, snow - laid at its own camera every update (0x5F2330 in the
-// decrypted image of dump_ingame; found by its pattern, game_sigs.h "WeatherPlace"). After the game's update, in VR F4 and flat F3: hidden
+// [sky] weather_first_person (vr/weather_place.h): the game's weather box - rain, snow - laid at its own camera every update (0x7CC9D0 in the
+// image under D2RLoader - 0x5F2330 in the plain D2R.exe of dump_ingame, never found under the loader; game_sigs.h "WeatherPlace"). After the game's update, in VR F4 and flat F3: hidden
 // far under the world, or laid at our head. Only the weather entity's own matrices (its local and, a root, its world) are written - on the
 // game's thread, right after the game wrote them itself. The hook goes in once the setting asks for it; 0 again, the call passes through.
 namespace weather {
-constexpr uint64_t RVA_PLACE = 0x5F2330;
-// mov [rsp+10h],rbx; push rdi; sub rsp,0B0h (the cookie's rip-relative load follows: not in the bytes)
-constexpr uint8_t kPlaceBytes[13] = {0x48, 0x89, 0x5C, 0x24, 0x10, 0x57, 0x48, 0x81, 0xEC, 0xB0, 0x00, 0x00, 0x00};
+constexpr uint64_t RVA_PLACE = 0x7CC9D0;
+// push rbp; push rbx; push rdi; push r13; lea rbp,[rsp-3Fh]; sub rsp,0F8h (the cookie's rip-relative load follows: not in the bytes)
+constexpr uint8_t kPlaceBytes[18] = {0x40, 0x55, 0x53, 0x57, 0x41, 0x55, 0x48, 0x8D, 0x6C, 0x24, 0xC1, 0x48, 0x81, 0xEC, 0xF8, 0x00, 0x00, 0x00};
 constexpr size_t kSystemOffEntity = 0x64, kXformLocal = 0x00, kXformWorld = 0x40, kXformParent = 0xC0;
 using PlaceFn = void(__fastcall*)(void* system);
 PlaceFn g_orig = nullptr;

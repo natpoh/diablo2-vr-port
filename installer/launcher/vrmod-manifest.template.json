@@ -31,13 +31,14 @@
   "requires": [
     {
       "id": "d2rloader",
-      "version": "1.4.0-beta",
+      "version": "1.4.1-beta",
       "provider": "launcher",
-      "note": "File hashes of D2RLoader 1.4.0-beta (GitHub release v1.4.0-beta, its ZIP in x-archive), and of 1.3.1-beta, which D2R VR still runs under and the launcher's own pin installs until it moves to 1.4.0-beta.",
+      "note": "File hashes of D2RLoader 1.4.1-beta (GitHub release v1.4.1-beta, its ZIP in x-archive), then of 1.4.0-beta and 1.3.1-beta, which D2R VR still runs under: a game folder with those is left as it is.",
       "files": [
         {
           "path": "{game}/D2RLoader.exe",
           "sha256_any_of": [
+            "d8d59687b0a10a477764362e76f14f417bbce6d837bdbbcf51d5488c2fb98330",
             "ebca4731f2a9e0115b50efe397b0c4028c40d1f0da9f4d75905c0350ce2d12a5",
             "93021dad48533bcfca8a95c69a0cc00cdb9008a3ce6ceba1d04c7aca71985a10"
           ]
@@ -45,6 +46,7 @@
         {
           "path": "{game}/D2RCore.dll",
           "sha256_any_of": [
+            "2d6a9b406ebc3d10f8e7e07e248406274c2fce5a04a0118a0e97f4ed14fd3ec9",
             "ee2ad5b74b4c2bd2bb76b7dbcf3a6c24e7bb5bad005987995655ccd8e4517d2a",
             "2a868d013d2e0830bd2d9e04b918b19e46a73cf726c833e70d089b948fdeb5a2"
           ]
@@ -52,15 +54,16 @@
         {
           "path": "{game}/d2rloader.mpq",
           "sha256_any_of": [
+            "899d6cec1791a97d94997203b4c20afb7b94194a9dc0f2c4540914710668e882",
             "7051907880932fb9dd88a40ee094ed05902bb378fc472cfb785f6da59584b121",
             "1f02aa4e3179cb8a8417125160aa3ef18003ea81ee1a4f54e0a76fd3f22d933b"
           ]
         }
       ],
       "x-archive": {
-        "url": "https://github.com/D2RLoader/D2RLoader/releases/download/v1.4.0-beta/D2RLoader-1.4.0-beta.zip",
+        "url": "https://github.com/D2RLoader/D2RLoader/releases/download/v1.4.1-beta/D2RLoader-1.4.1-beta.zip",
         "sha256_any_of": [
-          "a4f45cbf28b597874e802019162bb19b1a6d40336761a4c3bf6b0ce9d64c0c95"
+          "7c7bae39ca2be7a24afe8e968bbf6166c0e6c9152c9d68d8718988d9e4a3b03b"
         ]
       }
     }

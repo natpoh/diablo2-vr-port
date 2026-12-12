@@ -18,6 +18,8 @@
 # 0.3.6: the main window's cards check for updates themselves and say "Update available: X -> Y", as the install view did (commit 18c7a52 of claude/cards-show-updates;
 # not a GitHub release of the launcher repository yet - its main and release are the author's to publish).
 # 0.3.7: D2R VR Authentic's updates from the GitHub releases of natpoh/diablo2-vr-port (commit 2e49b78; the Setup in download/ of the launcher's main, 8d06324).
-version=0.3.7
-file=D2R_VR_Launcher_Setup_0.3.7.exe
-sha256=FF4B717CBBA32137D5F3770E250F6516F78C648F4863EF006CAE814B7AA52175
+# 0.3.8: D2RLoader 1.4.1-beta is the pin it installs; 1.4.0-beta and 1.3.1-beta stay reviewed (bearstonem's PR #1 for 1.4.0, then commit 94e6547;
+# the Setup in download/ of the launcher's main).
+version=0.3.8
+file=D2R_VR_Launcher_Setup_0.3.8.exe
+sha256=181023B5E3B2E68EAAF08D3BB55A1CB83C59B314059AFA62387B80444E64C081

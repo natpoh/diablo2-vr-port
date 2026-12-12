@@ -496,6 +496,9 @@ struct Chain {
     uint32_t pw = 0, ph = 0;   // ... and the whole picture's size (= w, h without a crop): eyes by turns keeps and makes whole pictures
 };
 Chain g_eyeChain[2], g_quadChain;
+// [campfire] pair_one_pose: the left eye's second swapchain - the left eye of a new pair is drawn into one while the other, with its pair's
+// right eye, is still what the headset is shown (swapped with g_eyeChain[0] in CopyEye; vr/campfire_unleashed.h PairOnePose)
+Chain g_leftSpare;
 // [openxr] runtime_fov, both eyes from one game frame: each eye's swapchain holds only its own view's box of the picture (CopyEye) and is
 // submitted whole with that box's fov - exactly the headset's own view. A runtime or streamer that ignores the submitted fov and imageRect
 // and lays each eye's image over the headset's own projection (ALVR into SteamVR: its driver reads only the texture, its bounds and the
@@ -625,6 +628,14 @@ const char* g_shotIpdWhy = "";
 // win: [openxr] runtime_fov - the part of the picture that is the runtime's own view, submitted alone (vr/eye_fov.h; whole otherwise).
 struct LastEye { XrPosef pose; XrFovf fov; XrSwapchain sc; bool ok; eyefov::Window win; };
 LastEye g_lastEye[2] = {};
+// [campfire] pair_one_pose: the left eye just drawn waits here for its pair's right eye (only whole pairs go to the projection); the head pose
+// both eyes of the pair are drawn at - taken at the left eye's frame, given to the right eye's camera (OpenCampfireFrame, PairEyes, CloseFrame)
+LastEye g_leftNext = {};
+XrPosef g_pairPose[2] = {};
+ULONGLONG g_pairPoseAt = 0;
+bool g_pairPoseNow = false;              // this frame's eye is the pair's second: drawn at g_pairPose
+std::atomic<int> g_campNextEye{0};       // the eye the menu scene draws next (the last present's other)
+const XrPosef& DrawnPose(int e) { return g_pairPoseNow ? g_pairPose[e] : g_views[e].pose; }   // (OpenFrame clears g_pairPoseNow: a world's frame never at the held pose)
 // A swapchain image acquired whose wait ran out: waited for again next time (NextImage).
 struct PendingImage { XrSwapchain sc; uint32_t idx; };
 PendingImage g_pendingImg[16];
@@ -2533,10 +2544,11 @@ void Teardown() {   // under g_lock or before the session exists
     g_noticeOut = HudOut{};
     g_noticeCard.Reset();
     g_rtvSlots.Reset();   // every chain that held places is gone
-    for (Chain* c : {&g_eyeChain[0], &g_eyeChain[1], &g_quadChain}) {
+    for (Chain* c : {&g_eyeChain[0], &g_eyeChain[1], &g_quadChain, &g_leftSpare}) {
         DestroyChain(c->sc);
         *c = Chain{};
     }
+    g_leftNext.ok = false;
     g_chains.Reset();   // (any left go with the session)
     for (int h = 0; h < 2; ++h) {
         if (g_gripSpace[h]) xrDestroySpace(g_gripSpace[h]);
@@ -5707,6 +5719,7 @@ void PlaceWindow() {
 // controllers on that).
 bool OpenFrame(Kind kind) {
     if (g_kind != kNone || !g_session) return false;
+    g_pairPoseNow = false;   // ([campfire] pair_one_pose: only OpenCampfireFrame sets it, after this; a world's frame never draws at the held pose)
     Poll();
     if (!g_running.load() || !g_session) return false;
     // [openxr] asleep_free: the sleeping headset's empty frames, on their own thread - none of the runtime's frame calls here meanwhile
@@ -7126,17 +7139,28 @@ void CloseFrame() {
     uint32_t nl = 0;
     if (g_kind == kPair) g_flatShown.ok = false;   // the laser's surface is gone with the flat picture (a menu's panel: HangPanel)
     g_layShown.ok = false;   // ([render] ui_band_corner_icons: hung again by HangPanel, over a menu's panel in front only)
-    if (g_kind == kPair && g_viewsOk)
+    // [campfire] pair_one_pose: a left eye alone waits for its right one (g_leftNext); the right eye brings it in - the projection is a whole pair
+    const bool onePose = g_kind == kPair && g_campfire.load() && campfire::PairOnePose() && g_pairMode == kViewsHead;
+    if (g_kind == kPair && g_viewsOk) {
         for (int e = 0; e < 2; ++e)
-            if (g_copied[e])   // drawn with these (runtime_fov's crop: the swapchain is the box - whole, with the box's fov)
-                g_lastEye[e] = g_cropped[e] ? LastEye{g_views[e].pose, g_cropFov[e], g_eyeChain[e].sc, true, eyefov::Window{}}
-                                            : LastEye{g_views[e].pose, g_fovUsed[e], g_eyeChain[e].sc, true, g_winUsed[e]};
-    // ([campfire]: the scene just come up - an eye not drawn in it yet has another scene's picture in its swapchain: not shown)
+            if (g_copied[e]) {   // drawn with these (runtime_fov's crop: the swapchain is the box - whole, with the box's fov)
+                const LastEye le = g_cropped[e] ? LastEye{DrawnPose(e), g_cropFov[e], g_eyeChain[e].sc, true, eyefov::Window{}}
+                                                : LastEye{DrawnPose(e), g_fovUsed[e], g_eyeChain[e].sc, true, g_winUsed[e]};
+                if (onePose && e == 0 && !g_copied[1]) g_leftNext = le;
+                else g_lastEye[e] = le;
+            }
+        if (onePose && g_copied[1] && !g_copied[0] && g_leftNext.ok) { g_lastEye[0] = g_leftNext; g_leftNext.ok = false; }
+        if (!onePose || (g_copied[0] && g_copied[1])) g_leftNext.ok = false;
+    }
+    // ([campfire]: the scene just come up - an eye not drawn in it yet has another scene's picture in its swapchain: not shown; with pair_one_pose
+    // neither shown eye is of the new scene until its first whole pair)
     if (g_campfireFresh.exchange(false))
-        for (int e = 0; e < 2; ++e) if (!g_copied[e]) g_lastEye[e].ok = false;
+        for (int e = 0; e < 2; ++e) if (!g_copied[e] || onePose) g_lastEye[e].ok = false;
     // eyes by turns: this frame's eye and the other's last, still in its swapchain ([campfire] frame_per_eye: the menu scenes so in every mode)
     const bool turns = (g_cfg.byTurns || (g_campfire.load() && campfire::FramePerEye())) && (g_copied[0] || g_copied[1]) && g_lastEye[0].ok && g_lastEye[1].ok &&
-                       g_lastEye[0].sc == g_eyeChain[0].sc && g_lastEye[1].sc == g_eyeChain[1].sc;
+                       (g_lastEye[0].sc == g_eyeChain[0].sc ||
+                        (g_lastEye[0].sc == g_leftSpare.sc && g_leftSpare.w == g_eyeChain[0].w && g_leftSpare.h == g_eyeChain[0].h)) &&   // (pair_one_pose: the pair's left in the spare)
+                       g_lastEye[1].sc == g_eyeChain[1].sc;
     if (g_fs.shouldRender && g_kind == kPair && ((g_copied[0] && g_copied[1]) || turns) && g_viewsOk) {
         if (g_pairMode == kViewsWindow && g_winOk) {
             // F1 in 3D (views_3d): each eye's picture is the game seen through the window from that eye, i.e. the window's own
@@ -7157,7 +7181,7 @@ void CloseFrame() {
         for (int e = 0; e < 2; ++e) {
             pv[e].pose = g_lastEye[e].pose;   // the poses and fovs the eyes were drawn with
             pv[e].fov = g_lastEye[e].fov;
-            pv[e].subImage.swapchain = g_eyeChain[e].sc;
+            pv[e].subImage.swapchain = g_lastEye[e].sc;   // (the chain it was drawn into: [campfire] pair_one_pose's left may be the spare)
             pv[e].subImage.imageRect = {{0, 0}, {(int32_t)g_eyeChain[e].w, (int32_t)g_eyeChain[e].h}};
             if (!g_lastEye[e].win.Whole()) {   // [openxr] runtime_fov: only the runtime's own view, with the fov of exactly those pixels (vr/eye_fov.h)
                 const XrFovf& d = g_lastEye[e].fov;
@@ -8318,7 +8342,7 @@ bool PairEyes(Eyes* out) {
         if (d > g_cfg.leanM && d > 1e-6f) { const float k = 1.0f - g_cfg.leanM / d; g_bodyX += dx * k; g_bodyZ += dz * k; }
     }
     for (int e = 0; e < 2; ++e) {
-        const XrPosef& p = g_views[e].pose;
+        const XrPosef& p = DrawnPose(e);   // ([campfire] pair_one_pose: the pair's second eye at the first's head pose)
         // from the body (over the floor) and the standing eyes' height: a lean or a crouch moves the eyes, a walk does not
         const XrVector3f rel = Rot(back, {p.position.x - g_bodyX, p.position.y - standY, p.position.z - g_bodyZ});
         const XrQuaternionf q = Mul(back, p.orientation);
@@ -8359,6 +8383,18 @@ bool OpenCampfireFrame() {
         g_campfireIdle.store((open && !g_fs.shouldRender) || g_asleep);   // (the headset off, asleep or the session not shown: no failure of the scene's)
         if (open && !ok) { CloseFrame(); g_kind = kNone; }   // nothing to draw for: an empty frame
         if (ok) { g_pairOpen.store(true); g_pairMissed.store(false); g_campfireFrame.store(true); }
+        // [campfire] pair_one_pose: the left eye's frame takes the pair's head pose, the right eye's draws at it (not older than 150 ms: a lost
+        // present starts a new pair)
+        g_pairPoseNow = false;
+        if (ok && campfire::PairOnePose() && g_pairMode == kViewsHead) {
+            const ULONGLONG now = GetTickCount64();
+            if (g_campNextEye.load() == 1 && g_pairPoseAt && now - g_pairPoseAt < 150) {
+                g_pairPoseNow = true;
+            } else {
+                for (int e = 0; e < 2; ++e) g_pairPose[e] = g_views[e].pose;
+                g_pairPoseAt = now;
+            }
+        }
     }
     ReleaseSRWLockExclusive(&g_lock);
     return ok;
@@ -8983,6 +9019,10 @@ void CopyEye(int eye, ID3D12Resource* bb) {
     eyefov::Sub crop;
     const D3D12_RESOURCE_DESC bd = bb->GetDesc();
     bool cropNow = false;
+    // [campfire] pair_one_pose: a new pair's left eye goes into the other left swapchain - the one shown (with its pair's right eye) stays as it is
+    if (g_session && eye == 0 && g_campfire.load() && campfire::PairOnePose() && g_pairMode == kViewsHead && g_lastEye[0].ok &&
+        g_lastEye[0].sc == g_eyeChain[0].sc)
+        std::swap(g_eyeChain[0], g_leftSpare);
     if (g_session && EnsureEye(eye, bd, &crop, &cropNow)) {
         const double t0 = UsNow();
         g_gridTan[eye] = cropNow ? crop.tan : eyefov::FromAngles(g_fovUsed[eye].angleLeft, g_fovUsed[eye].angleRight, g_fovUsed[eye].angleUp,
@@ -9028,6 +9068,7 @@ void OnPresent(ID3D12Device* dev, ID3D12CommandQueue* queue, ID3D12Resource* bb,
     if (DeviceLost()) return;
     if (g_kind != kPair && TakeStop()) Stop(false);
     if (g_campfire.load() && pairEye >= 0) {   // [campfire]: this present is one eye of the frame the camera opened; the right one ends it
+        g_campNextEye.store(pairEye == 0 ? 1 : 0);   // ([campfire] pair_one_pose: the next camera's eye)
         if (g_kind == kPair) {
             if (bb) CopyEye(pairEye, bb);
             // ([campfire] frame_per_eye: either eye ends it - a frame to the headset at every game frame, the other eye as last drawn (CloseFrame's

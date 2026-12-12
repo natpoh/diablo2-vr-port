@@ -102,6 +102,7 @@ struct Cfg {
     std::atomic<bool>  fFog{false};   // (default 0: Serg 2026-11-26 "в меню вообще отключи туман")
     std::atomic<bool>  fBandAll{true};    // band_all: the band to the interface <-> client helpers too (vr/vrcam.cpp HookClientSize)
     std::atomic<bool>  framePerEye{true}; // [campfire] frame_per_eye: a headset frame at every game frame, the eyes new by turns (vr/xr.cpp OnPresent)
+    std::atomic<bool>  pairOnePose{false}; // [campfire] pair_one_pose: with frame_per_eye, both eyes of a pair drawn at one head pose, only whole pairs shown
     std::atomic<bool>  fMenuWide{true};   // menu_16x9: the main menu laid out 16:9 (Serg: "лучше, чтобы оно было прямоугольным по умолчанию")
     std::atomic<float> fFogStart{-1.0f}, fFogEnd{-1.0f};
     std::atomic<uint32_t> fActs{0x3e};     // acts: the acts whose scene is made for the headset, as bits 1..5 ("12345")
@@ -143,7 +144,7 @@ float g_canvas = 1.0f;   // the scene's picture (the pointer's area), w/h: the v
 bool g_gameOk = false;
 struct Lay { float base = 0.0f, p0x = 0.0f, p0z = 0.0f, upm = 1.0f, heading = 0.0f; V3 at{}; bool ok = false; };
 std::atomic<uint32_t> g_faceGen{0};   // moves at every facing (FaceGen: the main menu's panel placed afresh)
-std::atomic<bool> g_toldFramePerEye{false};
+std::atomic<bool> g_toldFramePerEye{false}, g_toldPairOnePose{false};
 Lay g_lay;
 xr::Eyes g_eyes{};   // the frame's eyes as View took them (Proj reads them)
 bool g_eyesOk = false;
@@ -415,6 +416,9 @@ void Load() {
     if (const bool each = IniB(L"campfire", L"frame_per_eye", true); g.framePerEye.exchange(each) != each || !g_toldFramePerEye.exchange(true))
         Log(each ? "vrcam: campfire / frontend - a headset frame at every game frame, the eyes new by turns ([campfire] frame_per_eye=1)"
                  : "vrcam: campfire / frontend - a headset frame for every two game frames, both eyes of one frame ([campfire] frame_per_eye=0)");
+    if (const bool one = IniB(L"campfire", L"pair_one_pose", false); g.pairOnePose.exchange(one) != one || !g_toldPairOnePose.exchange(true))
+        Log(one ? "vrcam: campfire / frontend - eyes by turns at one head pose a pair, the headset shown only whole pairs ([campfire] pair_one_pose=1)"
+                : "vrcam: campfire / frontend - each eye at its own frame's head pose, the other eye as last drawn ([campfire] pair_one_pose=0)");
     g.effects.store(IniB(L"campfire", L"effects", false));
     g.night.store(IniB(L"campfire", L"night", false));
     g.skyCam.store(IniB(L"campfire", L"sky_cam", false));
@@ -884,6 +888,7 @@ bool Frontend() { return g_now.load() && g_kind.load() == kFront; }
 bool FrontMenuWide() { return Frontend() && g.fMenuWide.load(); }
 bool FrontBandAll() { return g.fBandAll.load(); }
 bool FramePerEye() { return g.framePerEye.load(); }
+bool PairOnePose() { return g.framePerEye.load() && g.pairOnePose.load(); }
 void SetFrontMenuWide(bool wide) {
     g_menuWidePickedAt.store(GetTickCount64());
     if (g.fMenuWide.exchange(wide) == wide) return;
