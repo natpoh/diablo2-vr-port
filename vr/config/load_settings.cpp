@@ -365,6 +365,7 @@ void LoadSettings() {
     // far as the 1920 x 1920 picture it was measured on - at the user's 2048 x 2048 (80 %) the horns, the statues' hands and the globes' tops stayed 10 - 55 px over the cut. So the strip
     // can be made taller above (hide_up_pct) and below (hide_down_pct), percent of the picture's height; [debug] hide_strip_tint paints the strip a see-through magenta to see its edges.
     hud::SetToolbarCut(IniF(L"hud", L"hide_up_pct", 0.0f), IniF(L"hud", L"hide_down_pct", 0.0f), IniB(L"debug", L"hide_strip_tint", false));
+    hud::SetLayerStateKept(IniB(L"hud", L"layer_state_kept", false));   // the game's state of its interface layer kept around our copies (vr/hud/layer_state.h)
     g_set.mapCorner.store(std::clamp((int)IniF(L"hud", L"map_corner", 0.0f), 0, 2));
     g_set.mapPlaceFlat.store(std::clamp((int)IniF(L"hud", L"flat_map_place", 0.0f), 0, 3));   // left / middle / right in the flat game: MapRotateFlatTick
     // (the flat game's map put left or right by flat_map_place: its box looked for in either corner, whatever map_corner says)
@@ -1272,6 +1273,7 @@ void LoadSettings() {
     g_set.walkEnterDelay.store(std::clamp((int)IniF(L"input", L"walk_enter_delay_ms", 150.0f), 0, 2000));
     g_set.portalAimBox.store(IniB(L"input", L"portal_aim_box", false));   // vr/obj_box.h; live
     g_set.wasdGuard.store(IniB(L"input", L"wasd_guard", false));          // vr/wasd_guard.h; live
+    g_set.wndProcOnTop.store(IniB(L"input", L"wndproc_on_top", false));   // vr/wndproc_top.h; live (the next check, every 2 s)
     // ([render] floors_stay, was keep_room_heights, removed in 0.209.9: room_stitch fixes the same step - a kept ini's line is ignored)
     g_set.roomStitch.store(IniB(L"render", L"room_stitch", true));             // (D2R VR Unleashed's room stitch, Cal - on since 0.209.9)
     // ([ceiling] top_from_level, D2R VR Unleashed's ceiling top, removed after 0.210.4 - Serg 2026-11-10: it lifted our ceilings; a kept line is ignored)

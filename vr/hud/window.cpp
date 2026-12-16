@@ -6,6 +6,7 @@
 #include "../key_capture_wire.h"   // the overlays' "press a key"
 #include "../render_window.h"   // [openxr] square_window_one_step: vrres::g_windowFollow (SquareFollowNow below)
 #include "../wasd_guard.h"      // [input] wasd_guard: W A S D's presses never the game's while they walk
+#include "../wndproc_top.h"     // [input] wndproc_on_top: ours first again when another went in over it
 
 using namespace D2RL;
 using namespace vrc;   // as in vrcam.cpp
@@ -70,7 +71,27 @@ void InputLogWindow(UINT msg, WPARAM w) {
     }
 }
 
+LRESULT CALLBACK GameWndProcBody(HWND h, UINT msg, WPARAM w, LPARAM l);
+
+// [input] wndproc_on_top (vr/wndproc_top.h): the procedure that was under ours when ours first went in (the game's, or what sat on it then) -
+// where a message goes that came back to ours through the one ours went in over later.
+WNDPROC g_belowFirst = nullptr;
 LRESULT CALLBACK GameWndProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
+    static thread_local wndproctop::Call t_in;
+    if (wndproctop::LoopBack(t_in, msg, (uintptr_t)w, (intptr_t)l) && g_belowFirst && g_belowFirst != g_gameWndProc) {
+        static std::atomic<bool> told{false};
+        if (!told.exchange(true))
+            Log("vrcam: the window procedure ours went in over hands its messages back to ours - they go on to the one under ours at first, once each ([input] wndproc_on_top)");
+        return CallWindowProcW(g_belowFirst, h, msg, w, l);
+    }
+    const wndproctop::Call saved = t_in;
+    t_in.msg = msg; t_in.w = (uintptr_t)w; t_in.l = (intptr_t)l; ++t_in.depth;
+    const LRESULT r = GameWndProcBody(h, msg, w, l);
+    t_in = saved;
+    return r;
+}
+
+LRESULT CALLBACK GameWndProcBody(HWND h, UINT msg, WPARAM w, LPARAM l) {
     // the game's menus not up yet (its start, before step 17 makes their memory): a mouse message would become a UI message they cannot take (menu_ready.h)
     if (menuready::DropBeforeMenu(msg, g_menusUp.load(std::memory_order_relaxed))) {
         static std::atomic<bool> told{false};
@@ -500,7 +521,8 @@ const char* ModuleOf(const void* p, char* out, size_t n) {
 // would have answered them), ours goes in again on top - once a game - and the size is asked for anew.
 void CheckOurWndProc() {
     static ULONGLONG at = 0;
-    static bool toldOther = false, again = false;
+    static bool toldOther = false;
+    static int retakes = 0;   // ours in again, this window ([input] wndproc_on_top: kMaxRetakes at most)
     const ULONGLONG now = GetTickCount64();
     if (!g_gameWnd || now - at < 2000) return;
     at = now;
@@ -517,14 +539,25 @@ void CheckOurWndProc() {
         LogF("vrcam: the game's window procedure is no longer ours first: %p (%s) - another program or the loader put its own in", (void*)now_,
              ModuleOf((const void*)now_, where, sizeof where));
     }
-    if (again || vrres::SizeUnanswered() < 2) return;
-    again = true;
+    const bool onTop = g_set.wndProcOnTop.load();
+    const uint32_t unanswered = vrres::SizeUnanswered();
+    if (!wndproctop::Retake(onTop, retakes, unanswered)) {
+        static bool toldLimit = false;
+        if (onTop && !toldLimit) {
+            toldLimit = true;
+            LogF("vrcam: our window procedure put in again %d times and another went in over it each time - left under it now (%p, %s): the keys the plugin "
+                 "keeps from the game may reach it ([input] wndproc_on_top)", retakes, (void*)now_, ModuleOf((const void*)now_, where, sizeof where));
+        }
+        return;
+    }
+    ++retakes;
     const WNDPROC before = (WNDPROC)SetWindowLongPtrW(g_gameWnd, GWLP_WNDPROC, (LONG_PTR)&GameWndProc);
     if (!before) { Log("vrcam: our window procedure could not go in again (SetWindowLongPtr refused)"); return; }
     g_gameWndProc = before;
-    LogF("vrcam: our window procedure in again on top of %p (%s): the size asked for went unanswered under it ([render] vr_resolution)", (void*)before,
-         ModuleOf((const void*)before, where, sizeof where));
-    vrres::AskAgain();
+    LogF("vrcam: our window procedure in again on top of %p (%s): %s", (void*)before, ModuleOf((const void*)before, where, sizeof where),
+         onTop ? "the keys the plugin keeps from the game (W A S D in F2 / F3, the view keys) are dropped before it again ([input] wndproc_on_top)"
+               : "the size asked for went unanswered under it ([render] vr_resolution)");
+    if (unanswered >= 2) vrres::AskAgain();
 }
 
 void HookGameWindow() {
@@ -551,6 +584,7 @@ void HookGameWindow() {
     if (!h || !GetClientRect(h, &rc) || rc.right < 320 || rc.bottom < 200) return;
     g_gameWndProc = (WNDPROC)SetWindowLongPtrW(h, GWLP_WNDPROC, (LONG_PTR)&GameWndProc);
     if (g_gameWndProc) {
+        g_belowFirst = g_gameWndProc;   // ([input] wndproc_on_top: where a message that came back round goes)
         g_gameWnd = h;
         const uint64_t seen = GetTickCount64();
         g_gameWndSeenAt.store(seen ? seen : 1);

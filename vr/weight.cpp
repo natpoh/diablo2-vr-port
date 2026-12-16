@@ -847,7 +847,9 @@ void StepSecond(const skel::Input& in, const hh::HandIn hi[2], const int drawZon
     }
     for (int h = 0; wt.secondLetsGo && h < 2; ++h) {
         h2[h].grip = hi[h].grip;
-        h2[h].busy = wt.busy[h] || g_out[h].holds || NearShaft(g_hold, h, hi[h], s);
+        // (... or the first is flying into it: one grip press called both back from the back, and the hand the first was still on its way to took the second too -
+        // both in one hand, 16 times in the 2026-12-13 co-op evening's log; the first's hand is kept for it as the second's is in secondBusy)
+        h2[h].busy = wt.busy[h] || g_out[h].holds || (g_hold.Flying() && g_hold.FlyHand() == h) || NearShaft(g_hold, h, hi[h], s);
         h2[h].claimed = wt.claimed[h];
         h2[h].draw = drawZone[h] == side2;
         h2[h].behind = h == side2 && hi[h].behind;

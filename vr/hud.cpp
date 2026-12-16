@@ -61,6 +61,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include <d3d12.h>   // [hud] layer_state_kept: the game's barriers as the plugin's hooks hand them
 
 #include <algorithm>
 #include <cmath>
@@ -89,6 +90,7 @@
 #include "hud_native.h"
 #include "plate_world.h"   // [hud] monster_bar_room: where the plate stands in the layer (BoxOf)
 #include "npc_box_place.h"   // [hud] npc_dialog_box_depth: the talk box's pixels to cut (CutRectPx)
+#include "hud/layer_state.h"   // [hud] layer_state_kept: the state the game left its layer in, on the list that draws it
 
 #include "flatvr_menu_shared.h"   // FlatVR's menu piece, whichever FlatVR header the build sees
 
@@ -186,7 +188,10 @@ std::mutex g_lock;
 // whether the map's draws are being sent to our own target right now. vx..vh: the
 // largest viewport bound since (OnViewports), the canvas the map's box is in.
 // mapRun: the map's scissor is the last one bound - the map is being drawn ([hud] map_direction: its arrow when it is done).
-struct Drawing { resource_view layer{}; bool inMap = false; uint32_t w = 0, h = 0; float vx = 0.0f, vy = 0.0f, vw = 0.0f, vh = 0.0f; bool mapRun = false; };
+struct Drawing { resource_view layer{}; bool inMap = false; uint32_t w = 0, h = 0; float vx = 0.0f, vy = 0.0f, vw = 0.0f, vh = 0.0f; bool mapRun = false;
+                 layerstate::State st{}; };   // st: [hud] layer_state_kept - the game's barriers on the layer in this list since it bound it
+// [hud] layer_state_kept (vr/hud/layer_state.h): ours moves the layer from the state the game left it in, and back. 0 = taken for a render target
+std::atomic<bool> g_layerStateKept{false};
 std::unordered_map<command_list*, Drawing> g_drawing;
 // g_drawing's size, written under g_lock after each change and read without it: while no list has the interface's layer bound (all of the
 // game's recording but the interface's own few lists) the scissor, viewport, bind and reset sinks return before taking g_lock (docs/notes/
@@ -1045,6 +1050,21 @@ void OnBind(command_list* cl, uint32_t count, const resource_view* rtvs, resourc
     auto it = g_drawing.find(cl);
     if (it != g_drawing.end() && it->second.layer.handle != now.handle) {
         const resource_view layerRtv = it->second.layer;
+        // [hud] layer_state_kept: the game has usually moved the layer on (to PIXEL_SHADER_RESOURCE) before it binds the next target - ours
+        // works on it as a render target, so it is moved there first and back to the game's state after (the D3D12 debug layer, 2026-12-16)
+        const layerstate::Wrap wrap = layerstate::Around(g_layerStateKept.load(std::memory_order_relaxed), it->second.st);
+        const resource layerRes = dev->get_resource_from_view(layerRtv);
+        const resource_usage gameState = (resource_usage)it->second.st.state;
+        if (wrap == layerstate::Wrap::kAround) cl->barrier(layerRes, gameState, resource_usage::render_target);
+        static std::atomic<bool> toldWrap{false};
+        if (wrap == layerstate::Wrap::kAround && !toldWrap.exchange(true))
+            LogF("hud: the interface's layer was in the game's state %X when its list moved on - ours moved it to a render target for its copies and "
+                "back ([hud] layer_state_kept)", (unsigned)it->second.st.state);
+        if (wrap == layerstate::Wrap::kSkip) {
+            static std::atomic<bool> toldSkip{false};
+            if (!toldSkip.exchange(true)) Log("hud: the interface's layer in the middle of the game's split barrier - ours left it alone this time ([hud] layer_state_kept)");
+            g_drawing.erase(it);
+        } else {
         const int hideNow = HideNow();
         const bool panel = g_panelOut.load() || g_mapBig.load();   // (the big map: the whole interface out, as a menu)
         // [hud] map_direction: the corner map drawn last, its arrow now; the whole-screen map (no box seen), its arrow in the middle
@@ -1136,7 +1156,9 @@ void OnBind(command_list* cl, uint32_t count, const resource_view* rtvs, resourc
         g_lab.menu = g_lab.on && !labels && g_menu.load();
         if (g_lab.on && labels) cl->clear_render_target_view(layerRtv, kEmpty);
         g_lab.at = GetTickCount64();
+        if (wrap == layerstate::Wrap::kAround) cl->barrier(layerRes, resource_usage::render_target, gameState);
         g_drawing.erase(it);
+        }
     }
     if (now.handle) {
         const resource_desc d = dev->get_resource_desc(dev->get_resource_from_view(now));
@@ -1159,7 +1181,48 @@ void OnReset(command_list* cl) {
 
 // [render] no_reshade: the same handlers, from the plugin's own D3D12 hooks through the stand-in for ReShade's command list and device
 // (vr/native_rsapi.h) - one code path for the interface with ReShade or without it.
+// [hud] layer_state_kept: the game's transitions of its layer on a list that has it bound (vr/hud/layer_state.h)
+void FollowLayer(command_list* cl, uint32_t count, const layerstate::Transition* t) {
+    const uint64_t layer = g_layer.load();
+    if (!layer || t_ours || NoneDrawing() || !g_layerStateKept.load(std::memory_order_relaxed)) return;
+    bool any = false;
+    for (uint32_t i = 0; i < count && !any; ++i) any = t[i].res == layer;
+    if (!any) return;
+    std::lock_guard<std::mutex> g(g_lock);
+    auto it = g_drawing.find(cl);
+    if (it == g_drawing.end()) return;
+    for (uint32_t i = 0; i < count; ++i) layerstate::Follow(it->second.st, layer, t[i]);
+}
+void OnBarrier(command_list* cl, uint32_t count, const resource* res, const resource_usage*, const resource_usage* after) {
+    if (!res || !after || !count) return;
+    const uint64_t layer = g_layer.load();
+    if (!layer || NoneDrawing()) return;
+    layerstate::Transition t[16];
+    for (uint32_t i = 0; i < count; i += 16) {
+        const uint32_t n = std::min<uint32_t>(16, count - i);
+        for (uint32_t k = 0; k < n; ++k) t[k] = layerstate::Transition{res[i + k].handle, (uint32_t)after[i + k], false, false};
+        FollowLayer(cl, n, t);
+    }
+}
+
 namespace native {
+bool BarrierWanted() { return g_layer.load() != 0 && !NoneDrawing() && g_layerStateKept.load(std::memory_order_relaxed); }
+void Barrier(reshade::api::command_list* cl, uint32_t count, const D3D12_RESOURCE_BARRIER* b) {
+    const uint64_t layer = g_layer.load();
+    if (!layer || !b || !count || NoneDrawing()) return;
+    layerstate::Transition t[16];
+    for (uint32_t i = 0; i < count; i += 16) {
+        const uint32_t n = std::min<uint32_t>(16, count - i);
+        uint32_t m = 0;
+        for (uint32_t k = 0; k < n; ++k) {
+            const D3D12_RESOURCE_BARRIER& x = b[i + k];
+            if (x.Type != D3D12_RESOURCE_BARRIER_TYPE_TRANSITION) continue;
+            t[m++] = layerstate::Transition{(uint64_t)(uintptr_t)x.Transition.pResource, (uint32_t)x.Transition.StateAfter,
+                                            (x.Flags & D3D12_RESOURCE_BARRIER_FLAG_BEGIN_ONLY) != 0, (x.Flags & D3D12_RESOURCE_BARRIER_FLAG_END_ONLY) != 0};
+        }
+        if (m) FollowLayer(cl, m, t);
+    }
+}
 void Clear(reshade::api::command_list* cl, reshade::api::resource_view rtv, const float c[4], uint32_t n, const reshade::api::rect* r) { OnClear(cl, rtv, c, n, r); }
 void Bind(reshade::api::command_list* cl, uint32_t count, const reshade::api::resource_view* rtvs) { OnBind(cl, count, rtvs, reshade::api::resource_view{}); }
 void Scissors(reshade::api::command_list* cl, uint32_t count, const reshade::api::rect* rects) { OnScissor(cl, 0, count, rects); }
@@ -1175,9 +1238,11 @@ void Register() {
     reshade::register_event<reshade::addon_event::destroy_command_list>(&d2rvr::D3D12Only<&OnReset>::Call);
     reshade::register_event<reshade::addon_event::bind_scissor_rects>(&d2rvr::D3D12Only<&OnScissor>::Call);
     reshade::register_event<reshade::addon_event::bind_viewports>(&d2rvr::D3D12Only<&OnViewports>::Call);
+    reshade::register_event<reshade::addon_event::barrier>(&d2rvr::D3D12Only<&OnBarrier>::Call);   // [hud] layer_state_kept
 }
 
 void SetHide(int mode) { g_hide.store(mode); }
+void SetLayerStateKept(bool on) { g_layerStateKept.store(on); }
 void SetMenuOpen(bool open) { g_menu.store(open); }
 void SetPanelNoBar(bool on) { g_panelNoBar.store(on); }
 void SetMapMode(int mode) { g_mapMode.store(mode); }

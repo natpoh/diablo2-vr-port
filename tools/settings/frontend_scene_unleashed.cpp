@@ -900,6 +900,9 @@ const double IVY_TREE = 12.0;
 const Strs HIDE = {"act1_sky_01", "act2_sky_01", "act3_sky_01", "act4_sky_01", "act5_sky_01", "ui_skybox_act3_depth_fade01_01",
                    "ui_skybox_act5_depth_fade01_01", "wall_posts01_03", "FX_SandHaze_low_small_gusts_01", "FX_SandHaze_low_small_gusts_03",
                    "FX_UIFrontEndAct2_sand_30x30_01", "FX_UIFrontEndAct2_motes_30x30_01"};
+// [frontend] scene_3d_sky: of HIDE, the skies - kept with the key
+const Strs HIDE_SKY = {"act1_sky_01", "act2_sky_01", "act3_sky_01", "act4_sky_01", "act5_sky_01", "ui_skybox_act3_depth_fade01_01",
+                       "ui_skybox_act5_depth_fade01_01"};
 // MOON, GLOW_RINGS ...: LIGHTS_ON = False - lights() puts none in the scene
 
 // TOWN = {3: ('data/hd/env/preset/act3/docktown/docktown3.json', (265.8, 268.7), 0.7, (-75.0, 75.0, 12.0, 250.0), 420.0, (-245.0, 245.0))}
@@ -1228,6 +1231,10 @@ struct Scene {
     // hide(preset)
     size_t Hide() {
         return RemoveIf([](Value& e, size_t) { return NameIn(e, HIDE); });
+    }
+    // ... with [frontend] scene_3d_sky: the same but the skies (HIDE_SKY: the acts' sky cards and their horizon haze)
+    size_t HideAllButSky() {
+        return RemoveIf([](Value& e, size_t) { return NameIn(e, HIDE) && !NameIn(e, HIDE_SKY); });
     }
 
     // fill_round(preset, act, ids)
@@ -2745,10 +2752,11 @@ bool Build(const Input& in, std::string* out, std::vector<std::string>* report, 
         const Value* ents = s.preset.kind == Value::Object ? Get(s.preset, "entities") : nullptr;
         if (!ents || ents->kind != Value::Array) throw Bad("The main menu preset has no entity list; left as it is");
         if (in.assets) s.MeasureTiles(in.assets, &lines);
-        const size_t clouds = s.WithoutClouds();
+        // [frontend] scene_3d_sky (Serg 2026-12-16: "в меню не было неба"): the acts' sky cards, their clouds and horizon haze stay
+        const size_t clouds = in.keepSky ? 0 : s.WithoutClouds();
         for (Value& e : s.Ents().a) s.ids.insert(Int(Get(e, "id"), 0));
-        const size_t hidden = s.Hide();
-        lines.push_back("clouds out: " + std::to_string(clouds) + ", hidden: " + std::to_string(hidden));
+        const size_t hidden = in.keepSky ? s.HideAllButSky() : s.Hide();
+        lines.push_back("clouds out: " + std::to_string(clouds) + ", hidden: " + std::to_string(hidden) + (in.keepSky ? " (the skies kept: [frontend] scene_3d_sky)" : ""));
         std::map<int, Value> edits;
         for (int act : ACTS) {
             const auto it = in.edits.find(act);
@@ -2824,7 +2832,7 @@ std::map<int, std::string> EmbeddedEdits() {
     return out;
 }
 
-Result Prepare(const std::wstring& game, const std::wstring& modRoot, bool on) {
+Result Prepare(const std::wstring& game, const std::wstring& modRoot, bool on, bool keepSky) {
     Result r;
     // Only into the mod's own data folder (D2RLoader's mods\D2R-VR\D2R-VR.mpq, which Setup's WriteModInfo makes)
     const std::wstring mpq = modRoot.empty() ? std::wstring() : modRoot + L"D2R-VR.mpq\\";
@@ -2880,6 +2888,7 @@ Result Prepare(const std::wstring& game, const std::wstring& modRoot, bool on) {
         if (CascRead(storage, w, &text, 32ull << 20)) in.sources[w] = std::move(text);
     }
     in.edits = EmbeddedEdits();
+    in.keepSky = keepSky;
     in.assets = [storage](const std::string& f, std::string* bytes) { return CascRead(storage, f, bytes, 256ull << 20); };
     std::string made, why;
     const bool built = read && Build(in, &made, &r.report, &why);

@@ -142,6 +142,21 @@ static void MadeUp() {
     Expect(Has(out, R"J({"type":"Entity","name":"keep é \"x\"/\t\u0001 😀","id":18446744073709551617,"components":[],"v":2})J") &&
                Has(out, "\"empty\":{},\"list\":[]") && out.back() == '\n' && !Has(out, ": ") && !Has(out, ", "),
            "Python's compact json text: keys in order, a key twice, escapes, UTF-8, big ints");
+    // [frontend] scene_3d_sky: the sky card and its clouds stay; the rest of HIDE still goes
+    {
+        std::vector<std::string> sky = Act2Pieces();
+        sky.push_back(Named("FX_UIFrontEndAct1_clouds_01", 1));
+        sky.push_back(Named("act1_sky_01", 2));
+        sky.push_back(Named("wall_posts01_03", 3));
+        Input k = SourcesFor(Preset(sky));
+        k.keepSky = true;
+        Expect(Build(k, &out, &report, &why) && Has(out, "\"act1_sky_01\"") && Has(out, "FX_UIFrontEndAct1_clouds_01") && !Has(out, "\"wall_posts01_03\"") &&
+                   !report.empty() && report[0] == "clouds out: 0, hidden: 1 (the skies kept: [frontend] scene_3d_sky)",
+               "scene_3d_sky: the sky card and the clouds kept, the other hidden piece still out");
+        k.keepSky = false;
+        Expect(Build(k, &out, &report, &why) && !Has(out, "\"act1_sky_01\"") && !Has(out, "clouds") && report[0] == "clouds out: 1, hidden: 2",
+               "scene_3d_sky off: as the script");
+    }
     in.preset = Preset(Act2Pieces(), ",\"v\":[1.50,1e-5,1E16,-0.0,0.1,-0,100.0,2.5e-7,1234567890123456.7]");
     Expect(Build(in, &out, &report, &why) && Has(out, "\"v\":[1.5,1e-05,1e+16,-0.0,0.1,0,100.0,2.5e-07,1234567890123456.8]"), "floats as repr, ints as ints");
 

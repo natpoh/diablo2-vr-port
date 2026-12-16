@@ -2282,6 +2282,7 @@ void BindDepth(ID3D12GraphicsCommandList* cl, ID3D12Resource* ds, unsigned colou
 void Barrier(ID3D12GraphicsCommandList* cl, unsigned n, const D3D12_RESOURCE_BARRIER* b) {
     scenedepth::OnBarrierNative(n, b);
     simplersun::OnBarrier(cl, n, b);   // [render] sun_shadow_every: the sun map copied out / back in where its drawing ends (vr/simpler_sun.h)
+    nrs::HudBarrier(cl, n, b);         // [hud] layer_state_kept: the interface layer's state as the game left it (vr/hud/layer_state.h)
 }
 void Viewport(ID3D12GraphicsCommandList* cl, float w, float h) { renderscale::OnViewportNative(cl, w, h); }
 // [stereo] turns_keep_own 3 / 4 without ReShade: the game's effects layer found from these hooks (effectslayer::OnBindNative) - beside

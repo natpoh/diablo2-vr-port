@@ -1092,7 +1092,11 @@ std::vector<Item> g_items = {
            L"highlands. The whole menu is on a board in front of you: point at it with the laser and pull the trigger. D2R VR Settings "
            L"rebuilds the scenes from your game (their clouds taken out, each act's land laid round you). If the scene cannot be shown, "
            L"the flat menu comes back by itself. Restart the game after changing it. Off: the flat main menu, as before.")),
-    // [openxr] name_keyboard (vr/vr_keyboard_unleashed.h, MPL 2.0 from D2R VR Unleashed - Kudlatytrue): letters for the character's name
+    // [frontend] scene_3d_sky: the acts' skies left in the 3D main menu (frontend_scene_unleashed.cpp HIDE_SKY; Serg 2026-12-16)
+    Only(kVr, Needs(L"frontend", L"scene_3d", 1, Toggle(L"frontend", L"scene_3d_sky", L"Main menu in 3D: the sky", 0,
+           L"The 3D main menu is made without the acts' skies (their sky picture, clouds and haze on the horizon) - above the land is "
+           L"black. Ticked: the skies stay in, as in the game's own menu. D2R VR Settings makes the scene again at once; restart the game "
+           L"to see it. Off: no sky, as before."))),
     // (0.214: hidden with the 3D character creation; shown again 2026-11-27 with it, Serg's test - default 0 until he has tried it)
     Only(kVr, Toggle(L"openxr", L"name_keyboard", L"Keyboard for the character's name", 0,
            L"Native OpenXR: when a new character's name box is up, a keyboard under the menu - point at a key with the laser and pull the "
@@ -2315,6 +2319,12 @@ std::vector<Item> g_items = {
            L"commands on those keys (W swaps weapons) stay quiet. Ticked, this also holds with Alt held (showing item names), and for a key you keep "
            L"holding while a panel opens, the hero goes to a new area, F9 is pressed or the view changes - for the game each of those was a new "
            L"press, and weapons swapped mid-walk. A key let go is always the game's. Off = as before (only plain presses while walking). Live."),
+    // [input] wndproc_on_top (vr/wndproc_top.h; rivas_10 2026-12-14: "key binds of isometric mode conflicting with ... WASD" after D2RLoader 1.4.1)
+    Toggle(L"input", L"wndproc_on_top", L"Keys the mod keeps stay the mod's with D2RLoader 1.4", 0,
+           L"The mod keeps some keys from the game: W A S D while they walk in first and third person (W is the game's Swap Weapons, A its "
+           L"Character Screen), the view keys, F9 - F12 and the pick-up key. D2RLoader 1.4 puts its own handler on the game's window a few seconds "
+           L"after the start, and on a fast PC it went in front of the mod's: the game got those keys as its own. Ticked, the mod puts its handler "
+           L"in front again (up to 5 times a game). Off = as before (only for the VR picture's size). Live."),
     File(L"input", L"crosshair", L"Crosshair picture", L"D2R_Sky_ours\\D2R_Crosshair.png",
            L"The pointer while the mouse looks: your own picture (png, jpg, bmp), its middle is where you aim; it is "
            L"fitted into 32-64 pixels by the window's height. A picture with no transparency: its black is see-through. "
@@ -3825,6 +3835,11 @@ std::vector<Item> g_items = {
            L"The game drops the name of an item whose label would reach below its interface's height. Where the interface is smaller than the picture - a "
            L"square or tall VR render size, Safe Screen - items low in the view, the one you look down at, have no name, with Show Items held too. Ticked: "
            L"the labels are kept down to the bottom of the picture. Every view. A test of bearstonem/d2r-pcvr's fix: try it on and off. Live."),
+    Toggle(L"hud", L"layer_state_kept", L"The game's interface layer: our copies keep its state", 0,
+           L"The mod copies the game's interface layer every frame (the toolbar and map for the headset, the labels, the fog's mask). By then the game has "
+           L"usually set the layer for reading; the old way took it for a drawing target and left it one, which the graphics card's debug layer reports "
+           L"as an error every frame. Ticked: the mod follows the state the game left the layer in, moves it for its copies and puts it back. Every "
+           L"view. Live."),
     Slider(L"hud", L"labels_depth_body", L"Item labels: at their items, %", 0, 150, 5, 0,
            L"In stereo the game draws the labels on the same spot in both eyes - in the headset they float far off, not on "
            L"their items. Here each label is set at its own item's depth, by the item's distance from you: 100 = exactly "
@@ -14382,7 +14397,8 @@ std::atomic<bool> g_frontendAgain{false};   // the tick changed while a run was 
 frontendscene::Result PrepareFrontendNow() {
     const std::wstring game = GameFolder();
     const std::wstring modRoot = ModInstall() ? modlayout::ModRoot(game) : std::wstring();
-    return frontendscene::Prepare(game, modRoot, GetPrivateProfileIntW(L"frontend", L"scene_3d", 0, g_ini) != 0);
+    return frontendscene::Prepare(game, modRoot, GetPrivateProfileIntW(L"frontend", L"scene_3d", 0, g_ini) != 0,
+                                  GetPrivateProfileIntW(L"frontend", L"scene_3d_sky", 0, g_ini) != 0);
 }
 
 void StartFrontendScene() {
@@ -15671,7 +15687,7 @@ LRESULT CALLBACK PageProc(HWND wnd, UINT msg, WPARAM w, LPARAM l) {
                 if (wcscmp(it.section, L"holes") == 0 && wcscmp(it.key, L"bazaar_mask_hidden") == 0) StartBazaar();
                 if (wcscmp(it.section, L"hud") == 0 && wcscmp(it.key, L"wrist_game_models") == 0) StartOrbs();
                 if (wcscmp(it.section, L"campfire") == 0 && wcscmp(it.key, L"enabled") == 0) StartCampfireScene();
-                if (wcscmp(it.section, L"frontend") == 0 && wcscmp(it.key, L"scene_3d") == 0) StartFrontendScene();
+                if (wcscmp(it.section, L"frontend") == 0 && (wcscmp(it.key, L"scene_3d") == 0 || wcscmp(it.key, L"scene_3d_sky") == 0)) StartFrontendScene();
                 if (wcscmp(it.section, L"openxr") == 0 && wcscmp(it.key, L"skill_panel_game_look") == 0) StartMenuArt();
                 if (wcscmp(it.section, L"hud") == 0 && wcscmp(it.key, L"allies_place") == 0) StartPortraits();
                 if (wcscmp(it.section, L"openxr") == 0 && wcscmp(it.key, L"skill_wheel") == 0) StartSkillIcons();

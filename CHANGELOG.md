@@ -1,5 +1,23 @@
 # What's new in D2R VR
 
+## 0.233.0
+
+W A S D walk again in the flat game under D2RLoader 1.4, the sky over the 3D main menu, and one weapon a hand.
+
+- **Fixed: under D2RLoader 1.4, W A S D fired the game's own key binds in the flat game** instead of walking (first and third
+  person; `[input] wndproc_on_top`, on; UI: Controls, "Keys the mod keeps stay the mod's with D2RLoader 1.4"). D2RLoader 1.4 puts its own window procedure
+  in front of D2R VR's a few seconds after the game's window opens, and the keys D2R VR keeps from the game went past it. Now D2R VR goes
+  in front again whenever it is no longer first. Thanks to the player who reported it.
+- **The sky over the 3D main menu** (`[frontend] scene_3d_sky`, on; UI: VR, under "Main menu in 3D"): the 3D main menu was made without
+  the acts' skies, so above the land it was black. D2R VR Settings now keeps each act's sky, its clouds and the haze on the horizon when
+  it makes the scene from your game. Untick it for the black sky as before.
+- **Fixed: two weapons in one hand**: with one weapon on your back and the other lying where it fell, one grip behind the shoulder
+  called the fallen weapon back and drew the other into the same hand. The hand the first weapon flies into is now kept for it.
+- **The game's interface layer is left in the state the game expects** (`[hud] layer_state_kept`, on; UI: VR, "The game's interface
+  layer: our copies keep its state"): D2R VR's copies of the game's interface each frame left the layer marked as a drawing target
+  after the game had already marked it for reading. Graphics drivers mostly forgive this, but it is a mistake the graphics card's
+  debug checks reported every frame; now D2R VR puts the layer back as the game left it.
+
 ## 0.232.0
 
 D2RLoader 1.4.1 and a launcher that can install D2RLoader again.

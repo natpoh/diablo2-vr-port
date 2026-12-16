@@ -51,6 +51,8 @@ struct Input {
     std::map<std::string, std::string> sources;  // SourcePresets()' files by their path (a missing one: the build fails, as the script)
     std::map<int, std::string> edits;            // the scene editor's file per act (2, 3, 5); none: no edits for that act
     FileReader assets;                           // empty: no assets (the script's guesses for the water and lava tiles)
+    bool keepSky = false;                        // [frontend] scene_3d_sky: the acts' skies, their clouds and horizon haze left in (the script
+                                                 // takes them out); false: exactly as the script
 };
 
 // prepare(preset_bytes, sources=..., assets=...): the file exactly as the script writes it
@@ -67,7 +69,8 @@ std::map<int, std::string> EmbeddedEdits();
 //   nothing is made). The scene goes into <modRoot>D2R-VR.mpq\data\hd\env\preset\ui\frontendact2.json, the receipt (what we wrote,
 //   by hash) beside the mod as <modRoot>frontend_scene.json.
 // on: off = our file taken out again (the game's own menu then); a file of that name the player made or changed stays.
-Result Prepare(const std::wstring& game, const std::wstring& modRoot, bool on);
+// keepSky: [frontend] scene_3d_sky (Input::keepSky).
+Result Prepare(const std::wstring& game, const std::wstring& modRoot, bool on, bool keepSky = false);
 
 // (for the test) Python's float arithmetic the port leans on, to compare with Python itself.
 namespace detail {

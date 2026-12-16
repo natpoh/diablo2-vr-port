@@ -416,6 +416,7 @@ struct Settings {
     std::atomic<float> flatWalkEnterRadius{2.0f};// [input] flat_walk_enter_radius: cells
     std::atomic<int>   walkEnterDelay{150};      // [input] walk_enter_delay_ms: how long that near, walking at it, before it is entered
     std::atomic<bool>  portalAimBox{false};      // [input] portal_aim_box: F2 / F3, the game's mouse point on a portal / waypoint / stairs object at its own selection box's middle, not its feet (vr/obj_box.h)
+    std::atomic<bool>  wndProcOnTop{false};      // [input] wndproc_on_top: our window procedure first again when another (D2RLoader 1.4's) went in over it (vr/wndproc_top.h)
     std::atomic<bool>  wasdGuard{false};         // [input] wasd_guard: W A S D's presses never the game's while they walk - Alt's system keys, a held key's repeats (vr/wasd_guard.h)
     std::atomic<bool>  roomStitch{true};         // [render] room_stitch: a room built meets its built neighbour nearest the hero (D2R VR Unleashed, Cal; every view; on since 0.209.9)
     std::atomic<bool>  terrainHeights{false};    // [render] terrain_heights: each ground tile at its own floor's height, stitched to its neighbours (vr/terrain_heights.h)

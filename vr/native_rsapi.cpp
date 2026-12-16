@@ -21,6 +21,8 @@ void Bind(reshade::api::command_list* cl, uint32_t count, const reshade::api::re
 void Scissors(reshade::api::command_list* cl, uint32_t count, const reshade::api::rect* rects);
 void Viewports(reshade::api::command_list* cl, uint32_t count, const reshade::api::viewport* vps);
 void Reset(reshade::api::command_list* cl);
+bool BarrierWanted();   // [hud] layer_state_kept: the layer known, bound on some list, the key on
+void Barrier(reshade::api::command_list* cl, uint32_t count, const D3D12_RESOURCE_BARRIER* b);
 }
 
 namespace nrs {
@@ -427,6 +429,12 @@ ID3D12Resource* ResourceOfView(uint64_t view, uint32_t* dxgiFormat) {
         return v.res;
     }
     return natived3d::RtvResource(view);
+}
+
+// [hud] layer_state_kept: the game's barriers, for the interface layer's state on the list that draws it (one atomic load when nothing is bound)
+void HudBarrier(ID3D12GraphicsCommandList* cl, unsigned n, const D3D12_RESOURCE_BARRIER* b) {
+    if (!cl || !n || !b || !hud::native::BarrierWanted()) return;
+    hud::native::Barrier(ListOf(cl), n, b);
 }
 
 }  // namespace nrs

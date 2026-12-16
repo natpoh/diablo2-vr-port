@@ -1674,6 +1674,15 @@ add_executable(obj_box_test cleanroom/tests/obj_box_test.cpp)
 target_include_directories(obj_box_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/vr)
 target_compile_options(obj_box_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
 # [input] wasd_guard (vr/wasd_guard.h): W A S D's presses never the game's while they walk - Alt's system keys, a held key's repeats
+# [input] wndproc_on_top (vr/wndproc_top.h): ours first again over D2RLoader 1.4's window procedure; the chain with real procedures
+add_executable(wndproc_top_test cleanroom/tests/wndproc_top_test.cpp)
+target_include_directories(wndproc_top_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/vr)
+target_compile_options(wndproc_top_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
+target_link_libraries(wndproc_top_test PRIVATE user32)
+# [hud] layer_state_kept: the game's interface layer's state followed around our copies (vr/hud/layer_state.h): hud_layer_state_test
+add_executable(hud_layer_state_test cleanroom/tests/hud_layer_state_test.cpp)
+target_include_directories(hud_layer_state_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/vr)
+target_compile_options(hud_layer_state_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
 add_executable(wasd_guard_test cleanroom/tests/wasd_guard_test.cpp)
 target_include_directories(wasd_guard_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/vr)
 target_compile_options(wasd_guard_test PRIVATE /utf-8 /W4 /EHsc /permissive-)

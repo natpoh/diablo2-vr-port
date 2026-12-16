@@ -277,6 +277,27 @@ void Dump(ID3D12Device* dev, const char* how) {
 
 // -- the debug layer's messages ------------------------------------------------------------------------------------------------
 // Any thread, the one that made the call: each message id told the first few times, then every 200th (a bad call is made every frame).
+// The call an error was raised in: the frames past D3D12's own (the debug layer, the core, d3d12.dll) as module+offset - d2rl-vrcam.dll's own
+// hooks stand in front of the game's calls too, so the frames after them say whose call it was. [debug] d3d12_validation only.
+void SayCaller(D3D12_MESSAGE_ID id) {
+    void* frames[40] = {};
+    const USHORT got = RtlCaptureStackBackTrace(2, 40, frames, nullptr);
+    char line[900];
+    int at = snprintf(line, sizeof line, "vrcam: d3d12 debug layer -   id %d raised in:", (int)id);
+    int shown = 0;
+    for (USHORT i = 0; i < got && shown < 10 && at > 0 && at < (int)sizeof line - 80; ++i) {
+        HMODULE m = nullptr;
+        char path[MAX_PATH] = "?";
+        if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)frames[i], &m) && m)
+            GetModuleFileNameA(m, path, MAX_PATH);
+        const char* name = strrchr(path, '\\') ? strrchr(path, '\\') + 1 : path;
+        if (!_stricmp(name, "D3D12SDKLayers.dll") || !_stricmp(name, "D3D12Core.dll") || !_stricmp(name, "d3d12.dll")) continue;
+        at += snprintf(line + at, sizeof line - at, "%s %s+0x%llX", shown ? " <" : "", name,
+                       (unsigned long long)((uintptr_t)frames[i] - (uintptr_t)m));
+        ++shown;
+    }
+    Say("%s", line);
+}
 void CALLBACK OnMessage(D3D12_MESSAGE_CATEGORY cat, D3D12_MESSAGE_SEVERITY sev, D3D12_MESSAGE_ID id, LPCSTR text, void*) {
     if (sev > D3D12_MESSAGE_SEVERITY_WARNING) return;   // info and plain messages: far too many, and not what is hunted
     static std::atomic<uint32_t> seen[256];
@@ -284,6 +305,7 @@ void CALLBACK OnMessage(D3D12_MESSAGE_CATEGORY cat, D3D12_MESSAGE_SEVERITY sev, 
     if (n > 5 && n % 200 != 0) return;
     static const char* const kSev[] = {"CORRUPTION", "ERROR", "WARNING"};
     Say("vrcam: d3d12 debug layer - %s (category %d, id %d, %u time(s) so far): %.480s", kSev[(int)sev < 3 ? (int)sev : 2], (int)cat, (int)id, n, text ? text : "?");
+    if (sev <= D3D12_MESSAGE_SEVERITY_ERROR && n <= 3) SayCaller(id);   // whose call it was: the game's or ours (2026-12-16: two errors, no owner)
     Note("d3d12 debug layer message", (uint64_t)id, (uint64_t)sev);
 }
 ID3D12InfoQueue1* g_infoQueue = nullptr;

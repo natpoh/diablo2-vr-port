@@ -390,6 +390,44 @@ void TestDualBack() {
 	}
 }
 
+// The 2026-12-13 co-op evening (Serg: «два оружия в одной руке было»): the second on the back, the first lying where it fell, ONE press of the right grip behind
+// the left shoulder - the press called the first back (it flew toward the right hand) and drew the second into the same right hand, the first not in it yet:
+// both in one hand, 16 times in his log. The hand the first flies into takes not the second.
+void TestOnePressBoth() {
+	Rig r(0, (int)heft::hold::Kind::Sword);
+	r.in.weight.drawMode = true;
+	r.in.weight.afterDrop = 1;
+	r.in.weight.drawStowS = 0.3f;
+	r.in.weight.stowAfterS = 0.3f;
+	g_snap = monsterbodies::Snapshot{};
+	r.Steps(5);
+	Drop(r, 1);
+	for (int i = 0; i < 200 && !r.out.stowed2; ++i) r.Step();
+	EXPECT(r.out.stowed2 && weight::CarryingHand() == 0, "the second on the back, the first in its hand (second on the back %d, carrying %d)", r.out.stowed2 ? 1 : 0,
+	       weight::CarryingHand());
+	r.in.weight.rawGrip[0] = 1.0f;   // the first dropped: pressed ...
+	r.Steps(6);
+	r.in.weight.rawGrip[0] = 0.0f;   // ... and let go - it falls where the hand was
+	r.Steps(3);
+	EXPECT(weight::CarryingHand() == -1 && !r.out.stowed, "the first let go, not on the back yet (carrying %d, on the back %d)", weight::CarryingHand(), r.out.stowed ? 1 : 0);
+	HandAt(r, 0, shoulderdraw::Side::Left);   // the right hand behind the left shoulder, where the second hangs, the first lying away from it
+	bool both = false;
+	r.in.weight.rawGrip[0] = 1.0f;
+	for (int i = 0; i < 80; ++i) {
+		r.Step();
+		both = both || (weight::CarryingHand() == 0 && weight::SecondHand() == 0);
+	}
+	const bool flewOrIn = weight::CarryingHand() == 0;
+	EXPECT(flewOrIn, "the press called the first back into the right hand (carrying %d)", weight::CarryingHand());
+	EXPECT(!both && weight::SecondHand() != 0, "... and the same hand took not the second: one weapon a hand (the second's hand %d, both in the right at some step %d)",
+	       weight::SecondHand(), both ? 1 : 0);
+	std::printf("  the second on the back, the first lying, one right press behind the left shoulder: the first %s, the second %s\n",
+	            flewOrIn ? "into the right hand" : "NOT CALLED", both || weight::SecondHand() == 0 ? "ALSO IN THE RIGHT HAND" : "left where it hangs");
+	r.in.weight.on = false;
+	r.Step();
+	g_log.clear();
+}
+
 // The user, 2026-10-24: «если я второе оружие выбрасываю рука не расслабляется я не могу взять первое оружие», «второй рукой»: the left hand drops the second
 // weapon, then closes on the first (in the right hand) as its second hand - it takes it; the second's grip does not call its own weapon back meanwhile.
 void TestDropThenTakeFirst() {
@@ -1223,6 +1261,7 @@ int main(int argc, char** argv) {
 	TestAlone(1, (int)heft::hold::Kind::Dagger);   // the right hand empty, a dagger in the left (the headset 2026-10-23: «если в правой руке пусто, а в левой кинжал ... проходит насквозь»)
 	TestDualDrop();
 	TestDualBack();
+	TestOnePressBoth();
 	TestDropThenTakeFirst();
 	TestOneAHand();
 	TestFullHandTakesNone();
