@@ -124,7 +124,10 @@ PLAYERS_RESHADE_INI = ("[ADDON]\nDisabledAddons=\nOverlayCollapsed=Effect Runtim
                        "TextureSearchPaths=.\\reshade-shaders\\Textures\\**\n\n[OVERLAY]\nDocking=[Docking][Data],DockSpace   ID=0xB0DF600F Pos=8,,8 Size=1008,,1008 Split=X\nShowFPS=2\n"
                        ).replace("\n", "\r\n").encode("utf-8")   # (the shape of a real ReShade 6.8 ini: the player's own, in the game's folder)
 TOML = ('[d2rloader]\r\nallow_global_extensions = false\r\nallow_mod_extensions = true\r\ndefault_mod = ""\r\n'
+        '[d2rloader.developer]\r\n# Set false to hide assert dialogs.\r\nassert_dialog_mode = true\r\n'
         '[logging]\r\nlevel = "info"\r\n')
+# what Setup makes of it: global extensions on, D2RLoader's assert dialogs off (crash reports 503-518), default_mod as each check says
+TOML_SET = TOML.replace("allow_global_extensions = false", "allow_global_extensions = true").replace("assert_dialog_mode = true", "assert_dialog_mode = false")
 
 
 def make_payload(tag, dll, defaults, version, libs=True, settings_exe=None):
@@ -479,7 +482,7 @@ def migration_sections():
               "D2R.exe, D2RLoader.exe, D2RCore.dll, d2rloader.mpq and D2RLoader's other config files are untouched")
         check(all(after.get(k) == v for k, v in before.items() if k.startswith("d2rloader/logs/")), "D2RLoader's logs (d2rloader\\logs) are untouched")
         want_toml = (before_toml := (game / "d2rloader/config/d2rloader.toml").read_bytes())
-        check(b'default_mod = "D2R-VR"' in want_toml and want_toml.replace(b'default_mod = "D2R-VR"', b'default_mod = ""') == TOML.replace("allow_global_extensions = false", "allow_global_extensions = true").encode(),
+        check(b'default_mod = "D2R-VR"' in want_toml and want_toml.replace(b'default_mod = "D2R-VR"', b'default_mod = ""') == TOML_SET.encode(),
               "d2rloader.toml: only default_mod changed (\"\" -> \"D2R-VR\")")
         check(sub(after, "mods/D2R-PCVR/") == bear0, "bearstonem's mods\\D2R-PCVR: every file byte for byte the same")
         left = top_leftovers(after, ("d2rloader/config/", "d2rloader/logs/", "d2rloader/data/"), GAME_OWN + ROOT_PROGRAMS)
@@ -735,8 +738,8 @@ def main():
     mi = rd(game / MOD / "D2R-VR.mpq/modinfo.json")
     check(json.loads(mi)["name"] == "D2R-VR" and json.loads(mi)["savepath"] == "../" and "D2R VR Authentic" in json.loads(mi)["description"], "modinfo.json: name D2R-VR, savepath ../, the display name in the description")
     toml = (game / "d2rloader/config/d2rloader.toml").read_bytes()
-    exp = TOML.replace("allow_global_extensions = false", "allow_global_extensions = true").replace('default_mod = ""', 'default_mod = "D2R-VR"').encode()
-    check(toml == exp, "d2rloader.toml: allow_global_extensions = true and default_mod = \"D2R-VR\", everything else byte for byte")
+    exp = TOML_SET.replace('default_mod = ""', 'default_mod = "D2R-VR"').encode()
+    check(toml == exp, "d2rloader.toml: allow_global_extensions = true, assert_dialog_mode = false and default_mod = \"D2R-VR\", everything else byte for byte")
     # nothing outside the mod but Settings.exe (and the headset report beside it), the uninstaller, the toml
     stray = sorted(k for k in S if not k.startswith(MOD + "/") and k not in B0 and not k.startswith("unins000") and k not in ROOT_PROGRAMS)
     check(not stray, f"Setup wrote nothing outside mods\\D2R-VR but D2R_VR_Settings.exe, D2R_VR_Headset_Report.exe and the uninstaller (stray: {stray})")

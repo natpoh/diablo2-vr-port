@@ -5,6 +5,9 @@
 // And the chain itself with real window procedures: ours, then D2RCore's in over it (D2RLoader 1.4.1 - it does not call ours: the keys reached
 // the game), then ours in again on top - W is dropped, E reaches the game through D2RCore's; and a D2RCore that DOES keep ours under it sends
 // each message back round once, never twice.
+//
+// And a saved procedure whose code is gone (crash report 500, 0.233.0: D2RLoader 1.4's procedure under ours stopped being executable as the
+// game was left - our call to it was the crash): checked before each call, its messages go to the window class's own procedure instead.
 #include "wndproc_top.h"
 
 #include <windows.h>
@@ -44,6 +47,74 @@ static LRESULT CALLBACK OursProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     const LRESULT r = CallWindowProcW(g_below, h, m, w, l);
     t_in = saved;
     return r;
+}
+
+static void Reset();
+
+// ---- a saved procedure checked before the call (vr/hud/window.cpp ProcCallable / CallSaved) ----
+static bool ProcCallable(WNDPROC p) {
+    MEMORY_BASIC_INFORMATION mbi{};
+    const bool queried = p && VirtualQuery((const void*)p, &mbi, sizeof mbi) == sizeof mbi;
+    return Callable((uintptr_t)p, queried, queried ? (uint32_t)mbi.State : 0u, queried ? (uint32_t)mbi.Protect : 0u);
+}
+static int g_deadPassed = 0;
+static LRESULT CallSaved(WNDPROC p, HWND h, UINT m, WPARAM w, LPARAM l) {
+    if (ProcCallable(p)) return CallWindowProcW(p, h, m, w, l);
+    ++g_deadPassed;
+    const WNDPROC cls = (WNDPROC)GetClassLongPtrW(h, GCLP_WNDPROC);
+    const bool clsOk = cls && cls != p && ProcCallable(cls);
+    return Pick(false, clsOk) == Target::Class ? CallWindowProcW(cls, h, m, w, l) : DefWindowProcW(h, m, w, l);
+}
+static WNDPROC g_savedUnder = nullptr;
+static LRESULT CALLBACK CheckedProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    if (m == WM_KEYDOWN && w == 'W') return 0;
+    return CallSaved(g_savedUnder, h, m, w, l);
+}
+
+static void Gone() {
+    // the check on real pages
+    Check(ProcCallable(&GameProc), "a procedure in this program: callable");
+    void* rw = VirtualAlloc(nullptr, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    Check(rw && !ProcCallable((WNDPROC)rw), "a page with no execute right (report 500's DEP fault): not callable");
+    DWORD old = 0;
+    VirtualProtect(rw, 4096, PAGE_EXECUTE_READ, &old);
+    Check(ProcCallable((WNDPROC)rw), "the same page made executable: callable");
+    VirtualProtect(rw, 4096, PAGE_NOACCESS, &old);
+    Check(!ProcCallable((WNDPROC)rw), "no access: not callable");
+    void* reserved = VirtualAlloc(nullptr, 65536, MEM_RESERVE, PAGE_EXECUTE_READ);
+    Check(reserved && !ProcCallable((WNDPROC)reserved), "reserved, not committed: not callable");
+    VirtualFree(reserved, 0, MEM_RELEASE);
+    Check(!ProcCallable((WNDPROC)reserved), "freed: not callable");
+    Check(!ProcCallable(nullptr), "none: not callable");
+    Check(Callable(0xFFFF0520u, false, 0, 0), "Windows' ANSI / Unicode thunk handle: left to CallWindowProc");
+    Check(!Callable(0x1FFFF0520ull, false, 0, 0), "an address above 4 GB is never such a handle");
+    Check(Pick(true, true) == Target::Saved && Pick(false, true) == Target::Class && Pick(false, false) == Target::Default, "saved, else the class's, else Windows'");
+
+    // a window whose procedure under ours lost its code
+    WNDCLASSW wc{};
+    wc.lpfnWndProc = GameProc;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.lpszClassName = L"wndproc_top_gone";
+    RegisterClassW(&wc);
+    HWND h = CreateWindowW(L"wndproc_top_gone", L"t", WS_OVERLAPPEDWINDOW, 0, 0, 100, 100, nullptr, nullptr, wc.hInstance, nullptr);
+    SetWindowLongPtrW(h, GWLP_WNDPROC, (LONG_PTR)&CheckedProc);
+    g_savedUnder = &GameProc;
+    Reset();
+    g_deadPassed = 0;
+    SendMessageW(h, WM_KEYDOWN, 'E', 0);
+    Check(g_gameKeys['E'] == 1 && g_deadPassed == 0, "the procedure under ours alive: E reaches it through it");
+    VirtualProtect(rw, 4096, PAGE_READWRITE, &old);
+    g_savedUnder = (WNDPROC)rw;   // the one under ours now a page with no code (as report 500's 0x1A0001030)
+    Reset();
+    SendMessageW(h, WM_KEYDOWN, 'E', 0);
+    SendMessageW(h, WM_KEYDOWN, 'W', 0);
+    char b[200];
+    snprintf(b, sizeof b, "the one under ours gone: no crash, E reaches the window class's procedure (%d), W still kept (%d), passed over %d",
+             g_gameKeys['E'], g_gameKeys['W'], g_deadPassed);
+    Check(g_gameKeys['E'] == 1 && g_gameKeys['W'] == 0 && g_deadPassed >= 1, b);
+    DestroyWindow(h);
+    UnregisterClassW(L"wndproc_top_gone", wc.hInstance);
+    VirtualFree(rw, 0, MEM_RELEASE);
 }
 
 static void Reset() {
@@ -96,6 +167,7 @@ int main() {
     // the chain
     Chain(false);
     Chain(true);
+    Gone();
     std::printf("wndproc_top_test: %s\n", g_fail ? "FAILED" : "all passed");
     return g_fail ? 1 : 0;
 }

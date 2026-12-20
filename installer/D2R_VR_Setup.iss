@@ -75,8 +75,11 @@
 #define D2RLoaderZip "D2RLoader-1.4.1-beta.zip"
 #define D2RLoaderSha256 "7c7bae39ca2be7a24afe8e968bbf6166c0e6c9152c9d68d8718988d9e4a3b03b"
 ; D2RLoader.exe of the 1.3.1-beta ZIP (both of its packings): an install found with it is offered the update - never forced, D2R VR
-; still runs under 1.3.1. Any other D2RLoader.exe (1.4.0, 1.4.1, a newer one) is left alone.
+; still runs under 1.3.1. Any other D2RLoader.exe (1.4.1, a newer one) is left alone.
 #define D2RLoader131ExeSha256 "93021dad48533bcfca8a95c69a0cc00cdb9008a3ce6ceba1d04c7aca71985a10"
+; ... and of the 1.4.0-beta ZIP (GitHub release v1.4.0-beta): offered the update too since 0.233.1 (Serg, 2026-12-20: "1.4.0 is not used
+; any more", everything is tested on 1.4.1). Same save format as 1.4.1: no note about the characters.
+#define D2RLoader140ExeSha256 "ebca4731f2a9e0115b50efe397b0c4028c40d1f0da9f4d75905c0350ce2d12a5"
 ; Per user and writable: BodyWalk writes config.json, imgui.ini and plugins\ beside its exe.
 ; BodyWalk Portable is part of the mod, in the mod's folder (an earlier install's, beside D2R.exe, is moved there). It writes nothing
 ; beside itself (1.74 on): settings, configs and plugins go to %LOCALAPPDATA%\BodyWalkVR.
@@ -347,6 +350,7 @@ begin
     Exit;
   end;
   EnableGlobalExtensions(GameDir);
+  HideAssertDialogs(GameDir);
   Result := True;
 end;
 
@@ -364,6 +368,22 @@ begin
   end;
   Result := SameText(Sum, '{#D2RLoader131ExeSha256}');
   Log('D2RLoader.exe SHA-256 ' + Sum + ': ' + IntToStr(Ord(Result)) + ' = the 1.3.1-beta one');
+end;
+
+// ... the 1.4.0-beta one: the update to the current D2RLoader is offered as well.
+function D2RLoaderIs140(GameDir: String): Boolean;
+var
+  Sum: String;
+begin
+  Result := False;
+  if not FileExists(GameDir + '\D2RLoader.exe') then Exit;
+  try
+    Sum := GetSHA256OfFile(GameDir + '\D2RLoader.exe');
+  except
+    Sum := '';
+  end;
+  Result := SameText(Sum, '{#D2RLoader140ExeSha256}');
+  Log('D2RLoader.exe SHA-256 ' + Sum + ': ' + IntToStr(Ord(Result)) + ' = the 1.4.0-beta one');
 end;
 
 // ---------------------------------------------------------------- versions
@@ -685,6 +705,31 @@ begin
           Exit;
         end;
       end;
+    end
+    else if D2RLoaderIs140(Dir) then
+    begin
+      // D2RLoader 1.4.0 there: D2R VR is made and tested on {#D2RLoaderVersion} only now. Offered, not forced (silent: kept, no download without
+      // a click); the characters' format is the same.
+      case SuppressibleTaskDialogMsgBox('D2RLoader 1.4.0 is installed in this game folder',
+             'D2R VR is made and tested on D2RLoader {#D2RLoaderVersion}. Setup can download it from D2RLoader''s releases on GitHub, check it ' +
+             'against the SHA-256 published there and put it over 1.4.0; your D2RLoader settings and your characters stay as they are.',
+             mbConfirmation, MB_YESNOCANCEL, ['Update D2RLoader to {#D2RLoaderVersion}', 'Keep D2RLoader 1.4.0', 'Cancel'], 0, IDNO) of
+        IDYES:
+          if InstallD2RLoader(Dir) then
+            SuppressibleMsgBox('D2RLoader {#D2RLoaderVersion} is installed in the game''s folder. Setup goes on with D2R VR.', mbInformation, MB_OK, IDOK)
+          else
+          begin
+            Result := False;
+            Exit;
+          end;
+        IDNO:
+          Log('D2RLoader 1.4.0 kept (the player''s choice)');
+      else
+        begin
+          Result := False;
+          Exit;
+        end;
+      end;
     end;
     // Without the Visual C++ runtime D2RLoader stops with "could not start its loader. Reinstall the complete D2RLoader package" (a player's
     // PC, 2026-10-26: vc_redist.x64 fixed it). {sys}: the 64-bit System32 (Setup runs in 64-bit mode).
@@ -805,6 +850,7 @@ begin
   if CurStep <> ssPostInstall then Exit;
   Dir := ExpandConstant('{app}');
   EnableGlobalExtensions(Dir);
+  HideAssertDialogs(Dir);   // D2RLoader's assert dialogs held the game on a game check (crash reports 503-518)
   WriteModInfo(Dir);
   SetDefaultMod(Dir);
   PlaceReShade(Dir);

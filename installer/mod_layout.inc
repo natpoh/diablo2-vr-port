@@ -210,6 +210,30 @@ begin
   end;
 end;
 
+// assert_dialog_mode = false in <game>\d2rloader\config\d2rloader.toml (D2RLoader's own default; "recommended for mod creators while testing").
+// With it on, D2RLoader 1.4.1 holds the game's draw thread on a game check until its dialog is answered - and the dialog may not show over the
+// game: the picture stops and the game ends ("assert exit") or Windows closes it as hung. One player, 2026-12-19, crash reports 503-518: 14 times
+// on the game's own spot light shadow check (5 shadows where it supports 4: a warning that only skips a shadow; others' D2RLoader went on with
+// "Continuing because assertion dialogs are disabled"). A toml without the key, or with it false, is left as it is.
+procedure HideAssertDialogs(GameDir: String);
+var
+  Path: String;
+  Text: AnsiString;
+  S: String;
+  N: Integer;
+begin
+  Path := GameDir + '\d2rloader\config\d2rloader.toml';
+  if not LoadStringFromFile(Path, Text) then Exit;
+  S := String(Text);
+  N := StringChangeEx(S, 'assert_dialog_mode = true', 'assert_dialog_mode = false', True) +
+       StringChangeEx(S, 'assert_dialog_mode=true', 'assert_dialog_mode=false', True);
+  if N = 0 then Exit;
+  if SaveStringToFile(Path, AnsiString(S), False) then
+    Log('D2R VR: D2RLoader''s assert dialogs turned off (assert_dialog_mode = false in d2rloader\config\d2rloader.toml): with them a game check held the game')
+  else
+    Log('D2R VR: D2RLoader''s assert dialogs are on and d2rloader.toml could not be written');
+end;
+
 // ---------------------------------------------------------------- the mod's effect, and no ReShade
 // Needs the host's `ReShadeSetup: String` (kept for the host's shape; never set, nothing runs it).
 // Since 0.203 D2R VR uses no ReShade (vr/plugin/reshade_load.cpp): its own runtime builds D2R_DepthFog.fx from the mod's reshade folder ([Files], mod_files.inc).

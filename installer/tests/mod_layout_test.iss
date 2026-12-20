@@ -106,6 +106,7 @@ begin
   if CurStep <> ssPostInstall then Exit;
   Dir := ExpandConstant('{app}');
   EnableGlobalExtensions(Dir);
+  HideAssertDialogs(Dir);
   WriteModInfo(Dir);
   SetDefaultMod(Dir);
   PlaceReShade(Dir);

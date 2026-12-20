@@ -37,4 +37,28 @@ inline bool LoopBack(const Call& in, uint32_t msg, uintptr_t w, intptr_t l) {
     return in.depth > 0 && in.msg == msg && in.w == w && in.l == l;
 }
 
+// A saved window procedure (the one under ours, the one under ours at first) is called only while its code is there. Crash report 500
+// (0.233.0, D2RLoader 1.4.1, Steam overlay): the one under ours at first - D2RLoader 1.4's 0x1A0001030, not in a module - was no longer
+// executable a minute later, as the game was left, and our call to it was the crash (DEP). Every procedure ours calls is checked first;
+// a dead one is passed over to the window class's own procedure (the game's), or Windows' default.
+//
+// p: the procedure; queried: VirtualQuery answered for its address; state / protect: what it answered.
+constexpr uint32_t kMemCommit = 0x1000;
+inline bool CallProcHandle(uintptr_t p) {   // Windows' handle for an ANSI / Unicode thunk (GetWindowLongPtr gives it): CallWindowProc resolves it
+    return (p >> 32) == 0 && (p & 0xFFFF0000u) == 0xFFFF0000u;
+}
+inline bool Callable(uintptr_t p, bool queried, uint32_t state, uint32_t protect) {
+    if (!p) return false;
+    if (CallProcHandle(p)) return true;
+    if (!queried || state != kMemCommit) return false;
+    if (protect & (0x01u /*PAGE_NOACCESS*/ | 0x100u /*PAGE_GUARD*/)) return false;
+    return (protect & (0x10u | 0x20u | 0x40u | 0x80u)) != 0;   // PAGE_EXECUTE, _READ, _READWRITE, _WRITECOPY
+}
+
+// Which one gets the message: the saved procedure if it can be called, else the class's (callable, not ours, not the dead one), else Windows'.
+enum class Target { Saved, Class, Default };
+inline Target Pick(bool savedOk, bool classOk) {
+    return savedOk ? Target::Saved : classOk ? Target::Class : Target::Default;
+}
+
 }  // namespace wndproctop

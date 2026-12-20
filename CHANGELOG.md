@@ -1,5 +1,20 @@
 # What's new in D2R VR
 
+## 0.233.1
+
+- **Fixed: a crash with D2RLoader 1.4 when the game was left** (crash report, 0.233.0, with the Steam overlay on). D2R VR handed a
+  window message on to the window procedure that was under its own when the game's window opened; with D2RLoader 1.4 that
+  procedure's code can be gone later, and the call crashed the game. D2R VR now checks that the code is still there before each
+  call and otherwise hands the message to the game window's own procedure. Thanks to the player who sent the report.
+- **Fixed: the game stopped on a harmless check of its own shadows** (crash reports, 0.233.0, D2RLoader 1.4.1). With D2RLoader's
+  assert dialogs on (`assert_dialog_mode = true` in `d2rloader\config\d2rloader.toml`, meant for mod makers), D2RLoader held the game
+  on the game's warning that a place has more spot light shadows than it draws (5 of 4) - the picture stopped and the game closed,
+  over and over. D2R VR Setup now turns D2RLoader's assert dialogs off when they are on; nothing else in the file changes. Thanks
+  to the player who sent the reports.
+- **D2RLoader 1.4.0 is updated to 1.4.1** - D2R VR is made and tested on D2RLoader 1.4.1 only now. Setup offers the update over 1.4.0
+  as it did over 1.3.1 (your settings and characters stay; you can keep 1.4.0), and the D2R VR Launcher no longer takes 1.4.0 as
+  fitting: it puts 1.4.1 in its place.
+
 ## 0.233.0
 
 W A S D walk again in the flat game under D2RLoader 1.4, the sky over the 3D main menu, and one weapon a hand.

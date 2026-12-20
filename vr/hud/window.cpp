@@ -76,13 +76,44 @@ LRESULT CALLBACK GameWndProcBody(HWND h, UINT msg, WPARAM w, LPARAM l);
 // [input] wndproc_on_top (vr/wndproc_top.h): the procedure that was under ours when ours first went in (the game's, or what sat on it then) -
 // where a message goes that came back to ours through the one ours went in over later.
 WNDPROC g_belowFirst = nullptr;
+LRESULT CALLBACK GameWndProc(HWND h, UINT msg, WPARAM w, LPARAM l);
+const char* ModuleOf(const void* p, char* out, size_t n);   // (below)
+
+// A saved procedure's code still there (vr/wndproc_top.h Callable).
+bool ProcCallable(WNDPROC p) {
+    MEMORY_BASIC_INFORMATION mbi{};
+    const bool queried = p && VirtualQuery((const void*)p, &mbi, sizeof mbi) == sizeof mbi;
+    return wndproctop::Callable((uintptr_t)p, queried, queried ? (uint32_t)mbi.State : 0u, queried ? (uint32_t)mbi.Protect : 0u);
+}
+
+// Every call to a procedure under ours goes through here (crash report 500: the one under ours at first, D2RLoader 1.4's, had no code any
+// more as the game was left). A page being rewritten may be unexecutable for a moment: looked at twice more, the thread yielding, before
+// the message goes to the window class's procedure (the game's own) or Windows' default instead.
+LRESULT CallSaved(WNDPROC p, HWND h, UINT msg, WPARAM w, LPARAM l) {
+    bool ok = ProcCallable(p);
+    for (int i = 0; !ok && p && i < 2; ++i) { SwitchToThread(); ok = ProcCallable(p); }
+    if (ok) return CallWindowProcW(p, h, msg, w, l);
+    const WNDPROC cls = (WNDPROC)GetClassLongPtrW(h, GCLP_WNDPROC);
+    const bool clsOk = cls && cls != &GameWndProc && cls != p && ProcCallable(cls);
+    const wndproctop::Target to = wndproctop::Pick(false, clsOk);
+    static std::atomic<bool> told{false};
+    if (!told.exchange(true)) {
+        char where[160], whereCls[160];
+        LogF("vrcam: the window procedure under ours %p (%s) has no code any more (message 0x%04X) - its messages go to %s %p (%s) instead, "
+             "not to it (crash report 500)", (void*)p, ModuleOf((const void*)p, where, sizeof where), msg,
+             to == wndproctop::Target::Class ? "the window class's own procedure" : "Windows' default procedure, the class's not callable either:",
+             (void*)cls, ModuleOf((const void*)cls, whereCls, sizeof whereCls));
+    }
+    return to == wndproctop::Target::Class ? CallWindowProcW(cls, h, msg, w, l) : DefWindowProcW(h, msg, w, l);
+}
+
 LRESULT CALLBACK GameWndProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     static thread_local wndproctop::Call t_in;
     if (wndproctop::LoopBack(t_in, msg, (uintptr_t)w, (intptr_t)l) && g_belowFirst && g_belowFirst != g_gameWndProc) {
         static std::atomic<bool> told{false};
         if (!told.exchange(true))
             Log("vrcam: the window procedure ours went in over hands its messages back to ours - they go on to the one under ours at first, once each ([input] wndproc_on_top)");
-        return CallWindowProcW(g_belowFirst, h, msg, w, l);
+        return CallSaved(g_belowFirst, h, msg, w, l);
     }
     const wndproctop::Call saved = t_in;
     t_in.msg = msg; t_in.w = (uintptr_t)w; t_in.l = (intptr_t)l; ++t_in.depth;
@@ -234,7 +265,7 @@ LRESULT CALLBACK GameWndProcBody(HWND h, UINT msg, WPARAM w, LPARAM l) {
             if (GetRawInputData((HRAWINPUT)l, RID_HEADER, &hdr, &size, sizeof(RAWINPUTHEADER)) != (UINT)-1 && hdr.dwType == RIM_TYPEMOUSE)
                 return DefWindowProcW(h, msg, w, l);
         }
-        return CallWindowProcW(g_gameWndProc, h, msg, w, l);
+        return CallSaved(g_gameWndProc, h, msg, w, l);
     }
     // The mouse is ours too (KeysAsStick): the pointer kept in the middle would
     // flip the game to mouse mode - its pointer drawn there, a click a walk to it.
@@ -248,7 +279,7 @@ LRESULT CALLBACK GameWndProcBody(HWND h, UINT msg, WPARAM w, LPARAM l) {
                 return DefWindowProcW(h, msg, w, l);
         }
     }
-    return CallWindowProcW(g_gameWndProc, h, msg, w, l);
+    return CallSaved(g_gameWndProc, h, msg, w, l);
 }
 
 // D2R VR Settings' "Square game window" ([openxr] square_window, window_size): kept from our ini - the
@@ -582,15 +613,18 @@ void HookGameWindow() {
     EnumWindows(FindGameWindow, (LPARAM)&h);
     RECT rc{};
     if (!h || !GetClientRect(h, &rc) || rc.right < 320 || rc.bottom < 200) return;
+    vrres::g_callSaved.store(&CallSaved);   // [render] vr_resolution's calls to the procedure under ours checked too (crash report 500)
     g_gameWndProc = (WNDPROC)SetWindowLongPtrW(h, GWLP_WNDPROC, (LONG_PTR)&GameWndProc);
     if (g_gameWndProc) {
         g_belowFirst = g_gameWndProc;   // ([input] wndproc_on_top: where a message that came back round goes)
         g_gameWnd = h;
         const uint64_t seen = GetTickCount64();
         g_gameWndSeenAt.store(seen ? seen : 1);
-        char where[160];
-        LogF("vrcam: the game's window %p (client %ldx%ld) has our procedure first; the one before it %p (%s)", (void*)h, rc.right, rc.bottom,
-             (void*)g_gameWndProc, ModuleOf((const void*)g_gameWndProc, where, sizeof where));
+        char where[160], whereCls[160];
+        const WNDPROC cls = (WNDPROC)GetClassLongPtrW(h, GCLP_WNDPROC);
+        LogF("vrcam: the game's window %p (client %ldx%ld) has our procedure first; the one before it %p (%s); the window class's own %p (%s)",
+             (void*)h, rc.right, rc.bottom, (void*)g_gameWndProc, ModuleOf((const void*)g_gameWndProc, where, sizeof where), (void*)cls,
+             ModuleOf((const void*)cls, whereCls, sizeof whereCls));
         vrres::Attach(h);   // [render] vr_resolution: a size may be asked for this window now
         vrres::g_windowFollow.store(&SquareFollowNow);   // [openxr] square_window_one_step: the square made with the render size, one freeze
     }
