@@ -35,6 +35,10 @@ bool NoFogUnderground();      // [fog] caves=0 and the area off the outdoor list
 bool ArcaneOwnFog();          // [fog] arcane_own, in the Arcane Sanctuary: its own numbers and colour, not the caves'
 bool ArcaneHazeFog();         // the fog's colour is the Arcane Sanctuary's sky behind each point (its sky shown; arcane_into_sky with its own fog)
 bool OurSkyWanted();          // our post pass's act sky
+// [sky] game_sky as it counts on this card ([sky] old_sky_small_cards: sky_paths.h DomeHeldBack): `chosen` from the ini, false on a small card.
+// HoldDomeOnSmallCard: each present - the card is known only once the game has its device, after the ini was read. Only ever switches it off.
+bool GameSkyHere(bool chosen);
+void HoldDomeOnSmallCard();
 extern std::atomic<bool> g_campfireSky;   // [campfire] sky: the creation scene's void under our sky (vr/campfire_unleashed.cpp)
 // [frontend] fog: our effect's old fog in the main menu's act scene, whatever [fog] enabled / game_fog say (the menu has no world for the game's
 // fog pass; Serg 2026-11-26 "лучше старый") - its act (the colour) and distances; vr/campfire_unleashed.cpp Tick sets them

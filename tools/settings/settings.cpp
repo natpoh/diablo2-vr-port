@@ -2250,6 +2250,11 @@ std::vector<Item> g_items = {
            L"crosshair is, as a shot in place - not at the monster the game finds near the crosshair, the hero does not walk to it, and a held "
            L"button does not keep shooting it when you look away. Items, NPCs, hirelings, chests, doors and portals are clicked as ever. "
            L"Unticked: the game's own attack at the monster under the pointer.")),
+    Only(kFlat | kF5, Toggle(L"input", L"flat_spell_at_crosshair", L"Flat: a flying spell goes exactly into the crosshair", 0,
+           L"In first and third person a spell that flies (Bone Spear, Fire Ball, Teeth, Lightning ...) goes where the crosshair is - with the mouse "
+           L"buttons and with the skill keys (the game's Quick Cast) - not at a monster, a chest or a portal the game finds near the crosshair, and "
+           L"into the sky too. Spells that seek their target (Chain Lightning, Bone Spirit: the Auto-target list) keep the monster under the pointer. "
+           L"Curses, summons, Teleport and spells cast onto the ground are cast as ever. Unticked: the game's own aim.")),
     // [input] flat_pickup_key_on / flat_pickup_key / flat_pickup_reach_cells, flat_item_hitbox (vr/flat_pickup.h; a player's ask, 2026-11-09)
     Only(kFlat | kF5, Toggle(L"input", L"flat_pickup_key_on", L"Flat: a key picks up items (first and third person)", 0,
            L"In first and third person (F3, F2) with mouse look, the key below picks up an item from the ground: the one whose name is under the "
@@ -4744,6 +4749,10 @@ std::vector<Item> g_items = {
            L"in the void. Either goes with either fog (\"Fog drawn by\"): the sky's low part sinks into the fog's colour both ways. Live - the "
            L"game's sky dome's files are made by this program at its start: the first time after an install or an update, restart a game "
            L"already running."),
+    Needs(L"sky", L"game_sky", 1, Toggle(L"sky", L"old_sky_small_cards", L"Cards with 8 GB or less: our own sky, not the dome", 1,
+           L"With \"The game's dome (new)\" chosen, a graphics card with 8 GB of video memory or less draws our own sky (the old one) "
+           L"instead. It needs about 14 MB of pictures (28 MB with the night's) in place of about 170 MB: on such cards the game could "
+           L"hang and close when the video memory was full. Cards with more memory keep the dome. Off: the dome on every card. Live.")),
     Group(L"Sky", L"A sky in the black void beyond the world, only in the open air. Set the clouds, whether the sky turns slowly, the sky over the dark rim round roofs and trees, and the Arcane Sanctuary's own stars all round and its fog."),
     Toggle(L"sky", L"enabled", L"Sky outdoors", 0,
            L"A sky in the black void beyond the world. Only in the open air; hidden while a menu or side panel is open."),

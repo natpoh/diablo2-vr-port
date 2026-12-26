@@ -27,6 +27,7 @@ namespace dlsseyes { void Install(); }
 namespace noreshade {
 void Install();
 bool FxWaiting();
+bool DrawsOurSky();   // the plugin's own effects run and draw the sky and the fog ([render] native_effects, effect_world)
 // [stereo] native_replay: the left eye at the replay's hold - its depth copied and its effects drawn into the back buffer, no present
 void HoldEye(ID3D12Device* dev, ID3D12CommandQueue* q, ID3D12Resource* bb);
 }

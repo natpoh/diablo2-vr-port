@@ -9,9 +9,17 @@
 // again only for vr_resolution's size (VR); a flat game kept D2RCore's on top. Now ours goes in again whenever it is not first - up to
 // kMaxRetakes times a window, so two programs that each want to be first do not trade places forever. 0: as before.
 //
-// Ours on top calls the one it went in over (D2RCore's), which calls what IT went in over. If that is ours (a procedure that keeps the
-// one under it), the same message comes back to ours inside our own call: LoopBack sees it and hands it to the procedure that was under
-// ours when ours first went in (the game's), so nothing goes round twice.
+// Ours on top calls the one it went in over, which calls what IT went in over - and that may be ours (the mod already had the message then).
+// So ours goes in through an entry of its own each time (vr/wndproc_chain.h): entry 0 at first, 1 the first time again, and so on. One that
+// went in over entry k keeps entry k and hands its messages back THERE, while the window always calls the newest: a message at an entry
+// under the one ours is handing it down from was handed back (HandedBack) and goes on to what is under that entry - one step down each time.
+// Until 0.233.4 all of them were one procedure and a message that came back was known by being the same one again; it then went to the
+// procedure under ours at FIRST. Wrong twice (2026-12-25, reports 537 - 539; 500):
+//   - with a plugin that goes in through comctl32 (SetWindowSubclass) after D2RCore's, ours -> comctl32 -> ours -> the first one: D2RCore's, the
+//     one that calls the game, was left out. The first is D2RLoader's start-up window, gone by then: a crash (0.233.0), or no mouse and no
+//     keys in the game at all (0.233.1);
+//   - Windows sends the same message once more from inside the game's handling of it (WM_IME_SETCONTEXT, report 500): taken for one handed back.
+#include <atomic>
 #include <cstdint>
 
 namespace wndproctop {
@@ -25,22 +33,40 @@ inline bool Retake(bool on, int retakes, uint32_t sizeUnanswered) {
     return retakes == 0 && sizeUnanswered >= 2;
 }
 
-// One message on its way through our procedure (per thread): the same message back while ours is still in it came round through the one
-// ours went in over.
-struct Call {
-    uint32_t msg = 0xFFFFFFFFu;
-    uintptr_t w = 0;
-    intptr_t l = 0;
-    int depth = 0;
-};
-inline bool LoopBack(const Call& in, uint32_t msg, uintptr_t w, intptr_t l) {
-    return in.depth > 0 && in.msg == msg && in.w == w && in.l == l;
+constexpr int kEntries = kMaxRetakes + 1;   // ours at first, and each time again
+
+// at: the entry the message ours is handing down on this thread came in through (-1: none); entry: the one a message arrives at now. The window
+// calls the newest entry, so a message at an older one than `at` was handed back by a procedure that sits between the two.
+inline bool HandedBack(int at, int entry) { return at > entry; }
+
+// The one under entry `at` put itself in again, over ours: the window calls it, it calls ours, ours calls it... until ours is in again (2 s at
+// most). A message at the entry it is handed down from or a newer one, just as it was handed down, while the window does not call that entry (it
+// would be one sent anew from inside the game then): it goes on past the one under entry `at`. (With another program in
+// over ours for good - past kMaxRetakes - one sent anew is taken for this too, as it was before 0.233.5: it reaches the ones further down only.)
+inline bool WentRound(int at, int entry, bool windowCallsEntry, bool asHandedDown) {
+    return at >= 0 && at <= entry && !windowCallsEntry && asHandedDown;
 }
+
+// What is under each entry. Written by the plugin's tick, read by the window's thread.
+class Under {
+    std::atomic<uintptr_t> p_[kEntries]{};
+
+public:
+    uintptr_t At(int entry) const { return entry >= 0 && entry < kEntries ? p_[entry].load() : 0; }
+    // Entry `entry` goes in over `below`. One that was under an older entry already and put itself in again keeps only the last procedure it went
+    // in over (ours): its old place is left out, or the message would go round between the two for ever.
+    void Put(int entry, uintptr_t below) {
+        if (entry < 0 || entry >= kEntries) return;
+        for (int j = 0; j < entry; ++j)
+            if (below && p_[j].load() == below) p_[j].store(j ? p_[j - 1].load() : 0);
+        p_[entry].store(below);
+    }
+};
 
 // A saved window procedure (the one under ours, the one under ours at first) is called only while its code is there. Crash report 500
 // (0.233.0, D2RLoader 1.4.1, Steam overlay): the one under ours at first - D2RLoader 1.4's 0x1A0001030, not in a module - was no longer
 // executable a minute later, as the game was left, and our call to it was the crash (DEP). Every procedure ours calls is checked first;
-// a dead one is passed over to the window class's own procedure (the game's), or Windows' default.
+// a dead one is passed over to the one under the entry below, then the window class's own procedure, then Windows' default.
 //
 // p: the procedure; queried: VirtualQuery answered for its address; state / protect: what it answered.
 constexpr uint32_t kMemCommit = 0x1000;
@@ -55,7 +81,7 @@ inline bool Callable(uintptr_t p, bool queried, uint32_t state, uint32_t protect
     return (protect & (0x10u | 0x20u | 0x40u | 0x80u)) != 0;   // PAGE_EXECUTE, _READ, _READWRITE, _WRITECOPY
 }
 
-// Which one gets the message: the saved procedure if it can be called, else the class's (callable, not ours, not the dead one), else Windows'.
+// Which one gets the message: a saved procedure if one can be called, else the class's (callable, not ours), else Windows'.
 enum class Target { Saved, Class, Default };
 inline Target Pick(bool savedOk, bool classOk) {
     return savedOk ? Target::Saved : classOk ? Target::Class : Target::Default;

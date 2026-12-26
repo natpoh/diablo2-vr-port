@@ -1034,7 +1034,8 @@ void LoadSettings() {
         }
     }
     g_set.skyOn.store(IniB(L"sky", L"enabled", false));
-    g_set.gameSky.store(IniB(L"sky", L"game_sky", false));
+    g_set.oldSkySmallCards.store(IniB(L"sky", L"old_sky_small_cards", true));   // (before game_sky: it decides whether that counts here)
+    g_set.gameSky.store(fx::GameSkyHere(IniB(L"sky", L"game_sky", false)));   // ([sky] old_sky_small_cards: 0 on a card with 8 GB or less)
     {   // ([sky] enabled / game_sky as read, each change once: the test PC, 0.209.6, read game_sky 0 with 1 in its ini)
         static int told = -1;
         const int now = (g_set.skyOn.load() ? 1 : 0) | (g_set.gameSky.load() ? 2 : 0);
@@ -1221,6 +1222,7 @@ void LoadSettings() {
     g_set.flatPickupReach.store(std::clamp(IniF(L"input", L"flat_pickup_reach_cells", flatpickup::kDefaultReachCells), 0.0f, flatpickup::kMaxReachCells));
     g_set.flatItemHitbox.store(IniB(L"input", L"flat_item_hitbox", false));
     g_set.flatShotAtCrosshair.store(IniB(L"input", L"flat_shot_at_crosshair", false));   // no auto-aim for a flat shot (vr/flat_shot.h)
+    g_set.flatSpellAtCrosshair.store(IniB(L"input", L"flat_spell_at_crosshair", false));   // ... nor for a spell that flies (vr/flat_shot.h SpellClick)
     // [hud] loot_beams (vr/loot_beams.h; Serg 2026-12-02: loot dropped in a fight is hard to find from inside - "как в Дивижен"): off until tested
     g_set.lootBeams.store(IniB(L"hud", L"loot_beams", false));
     g_set.lootBeamsShow.store(std::clamp((int)IniF(L"hud", L"loot_beams_show", 1.0f), 0, 1));

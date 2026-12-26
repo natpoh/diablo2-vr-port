@@ -9,7 +9,8 @@
 //   6. the game's chosen but unable for good (its dome's files missing, refused, no model, not placed; a view it does not draw in; its fog
 //      not found): ours instead - not while it is on its way (no black sky, never both);
 //   7. our effect still being built: nothing stands in (the dome's model is the game's test pillar without our files - 2026-11-04);
-//   8. the Summits ([sky] game_skybox): our painted sky behind the game's sea of clouds whatever the choice, first and third person.
+//   8. the Summits ([sky] game_skybox): our painted sky behind the game's sea of clouds whatever the choice, first and third person;
+//   9. [sky] old_sky_small_cards: the dome held back on a card with 8 GB or less, only where our effect can draw the sky.
 #include "sky_paths.h"
 
 #include <cstdio>
@@ -124,6 +125,24 @@ int main() {
         CHECK(!GameDomeWanted(false, false));  // ours drawing: no dome
         CHECK(GameDomeWanted(true, false) && GameDomeWanted(true, true));
         CHECK(!OurSky(true, false, false, true));   // the dome still shown in the first frame ours draws again: ours waits a frame, never both
+    }
+    // 9. a small card: our sky, no dome - never a card not known, nor where our effect draws no sky (a black void)
+    {
+        constexpr uint64_t kMiB = 1ull << 20;
+        struct C { const char* name; uint64_t bytes; bool small; };
+        const C cards[] = {{"RTX 2060 6 GB", 5955 * kMiB, true}, {"RTX 2080 8 GB", 7989 * kMiB, true}, {"RX 6600 XT 8 GB", 8176 * kMiB, true},
+                           {"integrated", 512 * kMiB, true},    {"RTX 3080 10 GB", 10053 * kMiB, false}, {"RTX 2080 Ti 11 GB", 11048 * kMiB, false},
+                           {"RTX 4080 16 GB", 16072 * kMiB, false}, {"memory told as 0", 0, false}};
+        for (const C& c : cards) {
+            CHECK(DomeHeldBack(true, true, true, c.bytes) == c.small);
+            CHECK(!DomeHeldBack(false, true, true, c.bytes));   // the key off: the dome on every card
+            CHECK(!DomeHeldBack(true, false, true, c.bytes));   // our effect off: the dome stays
+            CHECK(!DomeHeldBack(true, true, false, c.bytes));   // the card not known yet
+            const bool gameSky = !DomeHeldBack(true, true, true, c.bytes);   // as it counts: one sky drawn, never both, never none
+            const bool dome = GameDomeWanted(gameSky, false), ours = OurSky(true, GameHolds(gameSky, nullptr), false, dome);
+            CHECK(dome != ours && ours == c.small);
+            std::printf("  %-18s %s\n", c.name, ours ? "our sky" : "the game's dome");
+        }
     }
     if (g_fail) { std::printf("sky_paths_test: %d FAILED\n", g_fail); return 1; }
     std::printf("sky_paths_test: one path draws the sky and the fog in every view, the Arcane Sanctuary ours, the interface by the eyes only in "

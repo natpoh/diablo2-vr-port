@@ -271,6 +271,7 @@ struct Settings {
     std::atomic<float> distanceBlurStrength{0.4f};
     std::atomic<bool>  skyOn{false};        // sky in the void, same shader as the fog
     std::atomic<bool>  gameSky{false};      // [sky] game_sky: our painted sky as the game's own dome (engitem::SkyDome)
+    std::atomic<bool>  oldSkySmallCards{true};  // [sky] old_sky_small_cards: game_sky on a card with 8 GB or less - our effect's sky, no dome (vr/sky_paths.h DomeHeldBack)
     std::atomic<bool>  domePastFar{false};      // [sky] dome_past_far: off F4, the dome laid past the game's depth range in every pixel (skydome::PastFarRadius)
     std::atomic<bool>  domeInGameColour{true};   // [sky] dome_in_game_colour: the game samples our baked picture for the dome (vr/sky/dome_atlas.h)
     std::atomic<bool>  domeAtlasTiled{false};    // [sky] dome_atlas_tiled: that picture reserved, only the shown bands backed (vr/sky/dome_backing.h); 0 = committed, whole
@@ -372,6 +373,7 @@ struct Settings {
     std::atomic<bool>  flatClickShoot{true}; // [input] flat_click_shoot: flat mouse look, a click with no target under the crosshair = a shot there, never a walk
     std::atomic<bool>  flatAimGround{true};  // [input] flat_aim_ground: flat with our camera, the mouse's point is the cell of the ground drawn under it (raised floors)
     std::atomic<bool>  flatShotAtCrosshair{true};   // [input] flat_shot_at_crosshair: flat mouse look, a ranged weapon's click on a hostile monster is a shot at the crosshair (vr/flat_shot.h)
+    std::atomic<bool>  flatSpellAtCrosshair{false};   // [input] flat_spell_at_crosshair: the same for a spell whose missile flies - and into the sky (vr/flat_shot.h)
     std::atomic<bool>  lootBeams{false};             // [hud] loot_beams: a pillar of light over the items on the floor, in their names' colour (vr/loot_beams.h)
     std::atomic<int>   lootBeamsShow{1};             // [hud] loot_beams_show: 0 always, 1 while the game shows the items' names (Alt)
     std::atomic<int>   lootBeamsWhich{0};            // [hud] loot_beams_which: 0 the valuable ones, 1 every item but the consumables

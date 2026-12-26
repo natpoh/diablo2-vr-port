@@ -856,6 +856,8 @@ input.flat_body_pick.label = Flat: click a monster, an NPC or a chest by its bod
 input.flat_body_pick.tip = Third and first person: monsters, NPCs, doors, shrines, chests and portals near you are clicked by their body, not only by their feet (from sajmonsoft's flat fork). Unticked: by the feet, as the game's own view from above has it.
 input.flat_shot_at_crosshair.label = Flat: a bow or throw goes exactly into the crosshair (no auto-aim)
 input.flat_shot_at_crosshair.tip = With a bow, a crossbow, a javelin or a throwing weapon in hand, in first and third person: a click on a monster goes where the crosshair is, as a shot in place - not at the monster the game finds near the crosshair, the hero does not walk to it, and a held button does not keep shooting it when you look away. Items, NPCs, hirelings, chests, doors and portals are clicked as ever. Unticked: the game's own attack at the monster under the pointer.
+input.flat_spell_at_crosshair.label = Flat: a flying spell goes exactly into the crosshair
+input.flat_spell_at_crosshair.tip = In first and third person a spell that flies (Bone Spear, Fire Ball, Teeth, Lightning ...) goes where the crosshair is - with the mouse buttons and with the skill keys (the game's Quick Cast) - not at a monster, a chest or a portal the game finds near the crosshair, and into the sky too. Spells that seek their target (Chain Lightning, Bone Spirit: the Auto-target list) keep the monster under the pointer. Curses, summons, Teleport and spells cast onto the ground are cast as ever. Unticked: the game's own aim.
 input.flat_pickup_key_on.label = Flat: a key picks up items (first and third person)
 input.flat_pickup_key_on.tip = In first and third person (F3, F2) with mouse look, the key below picks up an item from the ground: the one whose name is under the crosshair (Alt), else the one the crosshair is on, else the nearest one in front of you within the reach below. It is the game's own click on that item - the hero walks up and picks it up as with the mouse. The game does not get the key. Unticked: no pick-up key, the key is the game's.
 input.flat_pickup_key.label = Flat: the pick-up key
@@ -2515,6 +2517,8 @@ group.sky_and_fog.help = Who draws the sky and who draws the distance fog: the g
 render.game_drawn_flat.label = The game draws the sky in the flat game too
 render.game_drawn_flat.tip = The sky dome, the cave dome and ceiling the game draws itself, also when you play on the monitor without a headset (the flat first and third person views; from above stays as it is). Off: only in VR first person (F4). The fog has its own on the Fog tab. Live.
 @status.fog_moved_sky.label = Who draws the fog, the fog's colours and the sky's low part in the fog's colour are on the Fog tab.
+sky.old_sky_small_cards.label = Cards with 8 GB or less: our own sky, not the dome
+sky.old_sky_small_cards.tip = With "The game's dome (new)" chosen, a graphics card with 8 GB of video memory or less draws our own sky (the old one) instead. It needs about 14 MB of pictures (28 MB with the night's) in place of about 170 MB: on such cards the game could hang and close when the video memory was full. Cards with more memory keep the dome. Off: the dome on every card. Live.
 
 # --- Sky ---
 group.sky.help = A sky in the black void beyond the world, only in the open air. Set the clouds, whether the sky turns slowly, the sky over the dark rim round roofs and trees, and the Arcane Sanctuary's own stars all round and its fog.

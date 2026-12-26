@@ -1,5 +1,27 @@
 # What's new in D2R VR
 
+## 0.233.6
+
+The mouse and the keys back with other plugins, spells into the crosshair, and a lighter sky for small graphics cards.
+
+- **Fixed: no mouse and no keys in the game when another D2RLoader plugin puts its own handler on the game's window** (crash reports,
+  0.233.0 / 0.233.1; `[input] wndproc_on_top`). Such a plugin hands each window message back to D2R VR, and D2R VR passed it on to the
+  procedure that was under its own first, past the one that calls the game: 0.233.0 crashed on it, with 0.233.1 the game got no input at
+  all. Now a message handed back goes one step down, so the game gets every message exactly once. Also right now: a message Windows
+  sends a second time while the game handles the first one, and the mouse position with such a plugin (it was changed twice). Thanks to
+  the player who sent the reports.
+- **In the flat game a spell that flies goes exactly into the crosshair** (`[input] flat_spell_at_crosshair`, on; UI: Controls, "Flat: a
+  flying spell goes exactly into the crosshair"): in first and third person (F3, F2) Bone Spear, Fire Ball, Teeth, Lightning and the like
+  went to the cell of whatever the game found near the crosshair - a monster, the foot of a chest or a portal - and to the side of where
+  you looked; at the sky they were not cast at all. Now they go where the crosshair is, with the mouse buttons and with the skill keys
+  (Quick Cast). Spells that seek their target (Chain Lightning, Bone Spirit: the Auto-target list) keep the monster under the pointer;
+  curses, summons, Teleport and spells cast onto the ground are as they were. Untick it for the game's own aim. Thanks to the player who
+  reported it.
+- **Graphics cards with 8 GB of video memory or less draw D2R VR's own sky instead of the game's sky dome** (`[sky] old_sky_small_cards`,
+  on; UI: Sky, "Cards with 8 GB or less: our own sky, not the dome"): the dome needs about 170 MB of pictures, our own sky
+  about 14 MB (28 with the night's). On cards with 6 - 8 GB the game could hang and close while the dome's picture was made with the video
+  memory nearly full (crash reports). Cards with more memory keep the dome. Untick it for the dome on every card.
+
 ## 0.233.1
 
 - **Fixed: a crash with D2RLoader 1.4 when the game was left** (crash report, 0.233.0, with the Steam overlay on). D2R VR handed a

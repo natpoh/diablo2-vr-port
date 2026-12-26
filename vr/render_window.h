@@ -23,8 +23,8 @@ namespace vrres {
 // [openxr] square_window_one_step (vr/hud/window.cpp SquareFollowNow): on the window's own thread, as a new render size is handed to the game, the
 // square window made that size at once (SetWindowPos, not posted) - true when it resized the window. nullptr / false: the window is left to its own tick.
 inline std::atomic<bool (*)(HWND, Size)> g_windowFollow{nullptr};
-// The window procedure under ours called through the plugin's check (vr/hud/window.cpp CallSaved, vr/wndproc_top.h Callable: crash report 500 - a
-// saved procedure whose code was gone). nullptr: called as is.
+// The window procedure under ours called the plugin's way (vr/wndproc_chain.h CallUnder: the one under the entry the message is at, its code checked
+// first - crash report 500). nullptr: called as is.
 inline std::atomic<LRESULT (*)(WNDPROC, HWND, UINT, WPARAM, LPARAM)> g_callSaved{nullptr};
 
 // The real window calls.

@@ -1674,11 +1674,11 @@ add_executable(obj_box_test cleanroom/tests/obj_box_test.cpp)
 target_include_directories(obj_box_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/vr)
 target_compile_options(obj_box_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
 # [input] wasd_guard (vr/wasd_guard.h): W A S D's presses never the game's while they walk - Alt's system keys, a held key's repeats
-# [input] wndproc_on_top (vr/wndproc_top.h): ours first again over D2RLoader 1.4's window procedure; the chain with real procedures
+# [input] wndproc_on_top (vr/wndproc_top.h, wndproc_chain.h): ours first again over D2RLoader 1.4's window procedure; the plugin's chain on real windows
 add_executable(wndproc_top_test cleanroom/tests/wndproc_top_test.cpp)
 target_include_directories(wndproc_top_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/vr)
 target_compile_options(wndproc_top_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
-target_link_libraries(wndproc_top_test PRIVATE user32)
+target_link_libraries(wndproc_top_test PRIVATE user32 comctl32)
 # [hud] layer_state_kept: the game's interface layer's state followed around our copies (vr/hud/layer_state.h): hud_layer_state_test
 add_executable(hud_layer_state_test cleanroom/tests/hud_layer_state_test.cpp)
 target_include_directories(hud_layer_state_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/vr)
@@ -2837,7 +2837,7 @@ add_executable(loot_beams_fx_test cleanroom/tests/loot_beams_fx_test.cpp)
 target_compile_definitions(loot_beams_fx_test PRIVATE LOOTBEAMS_FX_PATH="${CMAKE_CURRENT_SOURCE_DIR}/reshade/D2R_DepthFog.fx")
 target_link_libraries(loot_beams_fx_test PRIVATE d3d11 d3dcompiler)
 target_compile_options(loot_beams_fx_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
-# [input] flat_shot_at_crosshair (vr/flat_shot.h): which flat clicks lose the hovered unit and go to the crosshair: flat_shot_test
+# [input] flat_shot_at_crosshair, flat_spell_at_crosshair (vr/flat_shot.h): which flat clicks lose the hovered unit and go to the crosshair, a flying spell's point: flat_shot_test
 add_executable(flat_shot_test cleanroom/tests/flat_shot_test.cpp)
 target_compile_options(flat_shot_test PRIVATE /utf-8 /W4 /EHsc /permissive-)
 # the shot at release (vr/shot_release.h): the hero's arrow turned at the server's create to the crosshair of that moment: shot_release_test

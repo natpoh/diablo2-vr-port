@@ -445,6 +445,8 @@ inline constexpr Sig kSigs[] = {
     {"SkillListHead", 0x34B70E, Kind::Code, "48 83 C4 20 5B C3 48 8B 81 00 01 00 00 48 83 C4 20 5B", 0x34B708, 6, 0, 0, 0, "48 8B 81 00 01 00 00 48 83 C4 20", nullptr, "skill wheel", "Skill wheel"},
     // a unit's left skill node (unit): [unit + 0x100] then the skill list's left one, called read-only
     {"UnitLeftSkill", 0x34A540, Kind::Ref, "E8 ?? ?? ?? ?? 41 B8 CE 08 00 00 EB 18 45 33 ED EB AE", 0x149708, 0, 1, 5, 0, "40 53 48 83 EC 20 48 8B D9", nullptr, "Direct hit as a joined player", "Skill wheel"},
+    // a unit's right skill node (unit): as UnitLeftSkill, the skill list's right one, called read-only
+    {"UnitRightSkill", 0x34B400, Kind::Ref, "E8 ?? ?? ?? ?? 48 3B C6 75 13 41 B9 FF FF FF FF 45 33 C0", 0x475F7C, 0, 1, 5, 0, "40 53 48 83 EC 20 48 8B D9", nullptr, "flat spells into the crosshair", "Skill wheel"},
     // cmp dword [node + 0x4C], -1 ... mov esi, [node + 0x40]: a skill node's owner and level
     {"SkillPositiveLevel", 0x33A68E, Kind::Code, "83 7A 4C FF 48 89 74 24 30 8B 72 40 48 89 7C 24 40 75 0A", 0x33A68E, 0, 0, 0, 0, "83 7A 4C FF 48 89 74 24 30", nullptr, "skill wheel", "Skill wheel"},
     // movzx eax, byte [row + 0x27]: the Skills row's left-hand flag byte

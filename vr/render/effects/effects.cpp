@@ -1818,6 +1818,7 @@ void Tell() {
                  "the plugin's own hooks are made for that mode - one pass two pictures went with ReShade (the pair is drawn in two passes); FlatVR's "
                  "picture and depth come from the plugin itself with [render] flatvr_feed");
     }
+    HoldDomeOnSmallCard();   // [sky] old_sky_small_cards: our effect's sky, not the game's dome, once the card is known
     natived3d::WatchIndexCount(g_set.gameSky.load() ? engitem::DomeIndexCount() : 0);
     natived3d::WatchDomeAtlas(g_set.gameSky.load());   // (the game's view of the domes' picture: told to the log - read only)   // [sky] game_sky: the game's draws of the dome's mesh
     static ULONGLONG since = 0;
@@ -1922,6 +1923,9 @@ void Tell() {
 // for the next present - as ReShade's begin effects / effects / finish effects. Nothing while its build is not there yet.
 // Since when our effect has not drawn (its build for this size not there yet; 0: it draws) - the game's dome stands in for its sky (FxWaiting)
 std::atomic<ULONGLONG> g_fxWaitSince{0};
+// ([sky] old_sky_small_cards: our sky only where it can be drawn - vr/sky/sky_choice.cpp GameSkyHere)
+std::atomic<bool> g_fxMade{false};   // g_fx made (Install)
+bool DrawsOurSky() { return g_fxMade.load(std::memory_order_acquire) && g_set.effectWorld.load(); }
 bool FxWaiting() {
     const ULONGLONG s = g_fxWaitSince.load(std::memory_order_relaxed);
     return s && GetTickCount64() - s > 300;
@@ -2524,6 +2528,7 @@ void Install() {
         } else {
             g_fx = new fxnative::Runtime(o);
             replay::g_nativeFx = g_fx;   // (its overlays apart: replay::XrPresent)
+            g_fxMade.store(true, std::memory_order_release);
             LogF("vrcam: native effects on ([render] native_effects): D2R_DepthFog.fx run by the plugin itself - %s", Utf8(o.effectFile.c_str()).c_str());
         }
     } else {

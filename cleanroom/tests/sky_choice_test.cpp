@@ -12,6 +12,7 @@
 #include "sky/sky_choice.h"
 #include "config/settings.h"
 #include "vrcam_internal.h"
+#include "gpu_fault.h"
 #include "../../shared/draw_distance.h"
 
 #include <cstdio>
@@ -27,6 +28,15 @@ static char g_case[256] = "";
 static bool w_overhead = false, w_third = false, w_menuFlat = false, w_effectsPaused = false, w_gameView = true, w_gameFogBad = false,
             w_gameFogActive = false, w_tableFull = false, w_topSky = false, w_topFog = false;
 static const char* w_skyCannot = nullptr;
+static bool w_cardKnown = false, w_ourSkyDrawn = true;   // [sky] old_sky_small_cards: the card, our effect
+static uint64_t w_cardBytes = 0;
+namespace gpufault {
+bool Adapter(adapterclass::Facts* f, char*, size_t) {
+    if (f && w_cardKnown) f->known = true, f->dedicatedBytes = w_cardBytes;
+    return w_cardKnown;
+}
+}  // namespace gpufault
+namespace vrc { namespace fx { namespace noreshade { bool DrawsOurSky() { return w_ourSkyDrawn; } } } }
 static const drawdistance::Stop* w_stop = nullptr;   // VR F3's own Draw distance stop ([table] draw_distance), nullptr: the shared keys
 namespace autotunerun { bool Forced(const wchar_t*, const wchar_t*, float*) { return false; } }   // (vrc::IniF: no Auto run here)
 namespace vrc {
@@ -210,6 +220,35 @@ int main() {
     w_stop = nullptr; g_underground.store(false); g_floorEyeH.store(0.0f);
     CHECK(fx::GameFogNumbersNow().start == g_set.gameFogStart.load() && fx::GameFogNumbersNow().end == g_set.gameFogEnd.load());   // 0: the shared keys
     w_tableFull = false;
+
+    // 10. [sky] old_sky_small_cards: the choice held as soon as the card is known, only on a small one, only while our effect draws
+    std::snprintf(g_case, sizeof g_case, "old_sky_small_cards");
+    w_tableFull = w_topSky = w_topFog = w_overhead = w_third = w_menuFlat = w_effectsPaused = false;
+    w_skyCannot = nullptr;
+    g_skyPalette.store(1);
+    fx::g_campfireSky.store(false);
+    g_set.oldSkySmallCards.store(true);
+    const uint64_t eight = 8176ull << 20, sixteen = 16072ull << 20;
+    w_cardKnown = false; w_cardBytes = eight;
+    g_set.gameSky.store(fx::GameSkyHere(true));   // the ini read before the game has its device
+    CHECK(g_set.gameSky.load() && !fx::OurSkyWanted());
+    fx::HoldDomeOnSmallCard();
+    CHECK(g_set.gameSky.load());                  // the card still not known: the dome as chosen
+    w_cardKnown = true;
+    fx::HoldDomeOnSmallCard();
+    CHECK(!g_set.gameSky.load() && fx::OurSkyWanted());   // our sky now, no dome
+    CHECK(!fx::GameSkyHere(true));                // the ini read again: at once, the dome never back in between
+    w_ourSkyDrawn = false;
+    CHECK(fx::GameSkyHere(true));                 // our effect draws no sky: the dome
+    w_ourSkyDrawn = true;
+    g_set.oldSkySmallCards.store(false);
+    CHECK(fx::GameSkyHere(true));                 // the key off
+    g_set.oldSkySmallCards.store(true);
+    w_cardBytes = sixteen;
+    g_set.gameSky.store(fx::GameSkyHere(true));
+    fx::HoldDomeOnSmallCard();
+    CHECK(g_set.gameSky.load() && !fx::OurSkyWanted());   // 16 GB: the dome
+    CHECK(!fx::GameSkyHere(false));               // game_sky=0 stays 0 on any card
 
     std::printf("sky_choice_test: %d cases, %d checks, %d failed\n", cases, g_checks, g_fail);
     return g_fail ? 1 : 0;

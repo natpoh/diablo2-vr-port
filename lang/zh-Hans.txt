@@ -851,6 +851,8 @@ input.flat_body_pick.label = 平面：点击怪物、NPC 或箱子的身体即�
 input.flat_body_pick.tip = 第三人称和第一人称：你附近的怪物、NPC、门、神殿、箱子和传送门都可以点击它们的身体来选中，而不只是脚下（来自 sajmonsoft 的平面分支）。取消勾选：只能点脚下，和游戏自己的俯视视角一样。
 input.flat_shot_at_crosshair.label = 平面：弓箭或投掷精确射向准星（无自动瞄准）
 input.flat_shot_at_crosshair.tip = 手持弓、弩、标枪或投掷武器时，在第一和第三人称中：点击怪物会射向准星所在处，作为原地射击 - 不是射向游戏在准星附近找到的怪物，英雄不会走向它，按住按钮也不会在你看向别处时继续射它。物品、NPC、雇佣兵、箱子、门和传送门照常点击。取消勾选：游戏自己对指针下怪物的攻击。
+input.flat_spell_at_crosshair.label = 平面：飞行的法术精确射向准星
+input.flat_spell_at_crosshair.tip = 在第一和第三人称中，会飞行的法术（Bone Spear、Fire Ball、Teeth、Lightning ……）会飞向准星所在处 - 用鼠标按键和技能键（游戏的 Quick Cast）施放都一样 - 而不是飞向游戏在准星附近找到的怪物、箱子或传送门，也可以射向天空。自己寻找目标的法术（Chain Lightning、Bone Spirit：“自动瞄准”选项卡中的列表）仍以指针下的怪物为目标。诅咒、召唤、Teleport 和施放在地面上的法术照常施放。取消勾选：游戏自己的瞄准。
 input.flat_pickup_key_on.label = 平面模式：用一个按键拾取物品（第一和第三人称）
 input.flat_pickup_key_on.tip = 在第一和第三人称（F3、F2）且使用鼠标视角时，下方的按键可拾取地上的物品：优先拾取名称位于准星下的物品（Alt），其次是准星所指的物品，再次是下方拾取范围内你前方最近的物品。这相当于游戏自身对该物品的点击——角色会走过去拾取，与使用鼠标时相同。游戏不会收到该按键。取消勾选：没有拾取键，该按键归游戏使用。
 input.flat_pickup_key.label = 平面模式：拾取键
@@ -2510,6 +2512,8 @@ group.sky_and_fog.help = 谁来绘制天空、谁来绘制远景雾：游戏自�
 render.game_drawn_flat.label = 平面模式的游戏也由游戏绘制天空
 render.game_drawn_flat.tip = 游戏自己绘制的天空穹顶、洞穴穹顶和天花板，在你不戴头显、用显示器玩游戏时也一样（平面第一和第三人称视角；俯视保持原样）。关闭：仅在 VR 第一人称（F4）中。雾在雾页有自己的开关。即时生效。
 @status.fog_moved_sky.label = 雾由谁绘制、雾的颜色以及天空低处的雾色都在雾页。
+sky.old_sky_small_cards.label = 8 GB 或更少显存的显卡：用我们自己的天空，不用穹顶
+sky.old_sky_small_cards.tip = 选择“游戏的穹顶（新）”时，显存为 8 GB 或更少的显卡会改为绘制我们自己的天空（旧）。它只需约 14 MB 的图片（加上夜晚的为 28 MB），而不是约 170 MB：在这类显卡上，显存占满时游戏可能会卡死并关闭。显存更大的显卡仍使用穹顶。关闭：所有显卡都用穹顶。即时生效。
 
 # --- Sky ---
 group.sky.help = 世界之外黑色虚空中的天空，仅限露天。可设置云、天空是否缓慢转动、屋顶和树木周围暗边之上的天空，以及秘法庇护所四周自己的星空及其雾。

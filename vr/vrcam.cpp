@@ -18,6 +18,7 @@
 // W A S D on / off, F10 skeleton dump. Middle mouse drag turns the view too.
 
 #include "vrcam_headers.h"   // the headers and the other files' declarations (docs/plan_modules.md M2)
+#include "wndproc_chain.h"    // the game's window given back at the end
 #include "game_version.h"    // the game data's version from D2RLoader's own log: older than 3.x said loudly (crash group K)
 
 #pragma intrinsic(_ReturnAddress)
@@ -1114,7 +1115,7 @@ int D2rvrWristUnitsState() { return engitem::WristUnitsState(); }   // (xr.cpp: 
 
 // The start without ReShade (LoadReShade: no ReShade loaded or joined since 0.203): vr/plugin/reshade_load.cpp
 
-static const char g_info_version[] = "0.233.1";
+static const char g_info_version[] = "0.233.6";
 
 // Who this is. D2RLoader prints "<name> <version> by <author>" for every plugin, and d2r-pcvr (a fork of our 0.152) carries the
 // same id, name and author as we did - "vrcam ... by BodyWalkVR" told a support log nothing. The id stays (the log file
@@ -1559,7 +1560,10 @@ D2RL_PLUGIN_EXPORT void D2RLoaderUnloadPlugin() noexcept {
     xr::Shutdown();   // the session before anything it runs on goes; FlatVR started again
     g_enabled.store(false);
     d2rcam::SetEnabled(false);
-    if (g_gameWnd && g_gameWndProc) SetWindowLongPtrW(g_gameWnd, GWLP_WNDPROC, (LONG_PTR)g_gameWndProc);
+    if (g_gameWnd && g_gameWndProc) {   // the window back to what is under the entry of ours it calls now (vr/wndproc_chain.h)
+        const uintptr_t under = wndprocchain::g_under.At(wndprocchain::IndexOf((WNDPROC)GetWindowLongPtrW(g_gameWnd, GWLP_WNDPROC)));
+        SetWindowLongPtrW(g_gameWnd, GWLP_WNDPROC, under ? (LONG_PTR)under : (LONG_PTR)g_gameWndProc);
+    }
     if (g_updateThreadId) PostThreadMessageW(g_updateThreadId, WM_QUIT, 0, 0);
     moddatawatch::Stop();   // [mods] restore_mod_data: its thread (Settings, if still busy, finishes on its own)
     rtsswatch::Stop();     // [support] rtss_warning: its thread (it ends by itself after the first minute), before the log goes)

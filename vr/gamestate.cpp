@@ -1367,6 +1367,7 @@ SharedEvents::UiMessageAction __cdecl OnUiMessage(const PluginContext* ctx, cons
 // once eight skills read back what skills.txt of 3.3.93787 says of them (SkillsCheckOut).
 constexpr uint32_t kSkillMax = 1024;
 std::atomic<uint64_t> g_skillAimed[kSkillMax / 64] = {};
+std::atomic<uint64_t> g_skillKeepsCells[kSkillMax / 64] = {};   // ... of them, those whose point's distance matters (SkillKeepsCells)
 std::atomic<uint32_t> g_skillCount{0};   // rows classified; 0 = not (yet)
 constexpr uint32_t kLob = 1u << 1, kPassive = 1u << 4, kTargetableOnly = 1u << 20, kTargetCorpse = 1u << 24;
 
@@ -1392,6 +1393,10 @@ bool Aimed(const SkillRow& r) {
         default: return false;
     }
 }
+
+// ... and those whose cast depends on how far its point is ([input] flat_spell_at_crosshair, vr/flat_shot.h SpellCells): server function 8 (0x557840) sets
+// its missiles side by side at the point, 118 (Twister, Tornado) - Tornado's row asks a free line to it (lineofsight 4).
+bool KeepsCells(const SkillRow& r) { return r.fn == 8 || r.fn == 118; }
 
 // The offsets above read back what skills.txt (3.3.93787, 2026-10-13) says of eight skills.
 bool SkillsCheckOut(const uint8_t* rows, uint32_t count, uint32_t rowSize) {
@@ -1431,7 +1436,7 @@ void ReadSkills() {
             Log(line);
             continue;
         }
-        uint64_t bits[kSkillMax / 64] = {};
+        uint64_t bits[kSkillMax / 64] = {}, keeps[kSkillMax / 64] = {};
         const uint32_t n = std::min(v.rowCount, kSkillMax);
         uint32_t aimed = 0;
         int at = snprintf(line, sizeof line, "gamestate: skills - bank %u, %u rows of %u bytes; fly along the hand:", (unsigned)bank, v.rowCount, v.rowSize);
@@ -1439,10 +1444,11 @@ void ReadSkills() {
             SkillRow r{};
             if (!ReadSkillRow(rows, v.rowSize, i, &r) || !Aimed(r)) continue;
             bits[i >> 6] |= 1ull << (i & 63);
+            if (KeepsCells(r)) keeps[i >> 6] |= 1ull << (i & 63);
             ++aimed;
             if (at > 0 && at < (int)sizeof line - 8) at += snprintf(line + at, sizeof line - at, " %u", i);
         }
-        for (uint32_t w = 0; w < kSkillMax / 64; ++w) g_skillAimed[w].store(bits[w]);
+        for (uint32_t w = 0; w < kSkillMax / 64; ++w) { g_skillAimed[w].store(bits[w]); g_skillKeepsCells[w].store(keeps[w]); }
         g_skillCount.store(n);
         used = bank; usedRev = v.revision; refused[b] = false;
         Log(line);
@@ -1604,6 +1610,10 @@ int MapMode() { g_mapModeAskedAt.store(GetTickCount64()); return g_mapModeLast.l
 // A skill whose missile flies along the hand (ReadSkills); false while the table is not read.
 bool SkillAimed(int skill) {
     return skill >= 0 && (uint32_t)skill < g_skillCount.load() && ((g_skillAimed[skill >> 6].load() >> (skill & 63)) & 1) != 0;
+}
+// ... one whose cast depends on its point's distance (Teeth's and Shock Wave's fan, Tornado's free line).
+bool SkillKeepsCells(int skill) {
+    return skill >= 0 && (uint32_t)skill < g_skillCount.load() && ((g_skillKeepsCells[skill >> 6].load() >> (skill & 63)) & 1) != 0;
 }
 
 // On the UI thread, as widget calls must be: the same message the game's own

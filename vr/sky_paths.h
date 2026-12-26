@@ -14,6 +14,8 @@
 // left raw in the void below it (PC1 2026-10-29, 43-45.webp / 47.webp: the row at y 1340 of 1913; "without the sky all is fine").
 #pragma once
 
+#include <cstdint>
+
 namespace skypaths {
 
 // Our post pass's sky: the act's sky wanted here and the game's not chosen - or the Arcane Sanctuary's own; never over the game's dome.
@@ -64,5 +66,15 @@ inline bool GameHolds(bool chosen, const char* cannot) { return chosen && !canno
 // them the game drew its own test pillar there, a grey rock at hip height for a minute and a half (playful_pony, 0.202.0, 2026-11-04 17:59:
 // "the game built for tests/pillar01: material rocks03"). Nothing while our effect builds rather than a picture that is not ours.
 inline bool GameDomeWanted(bool gameSkyChosen, bool /*ourEffectWaiting*/) { return gameSkyChosen; }
+
+// [sky] old_sky_small_cards: the game's dome chosen, but on a card with 8 GB or less our effect draws the sky (Serg, 2026-12-23: "instead of
+// the half-size sky, the old sky without the dome - it takes less room and looks better"). The GPU hangs of 6 - 8 GB cards stopped in the bake of
+// our picture of the dome (~134 MB, beside the game's own ~33 MB), their video memory 66 - 123 % full; our effect's sky keeps only the act's
+// pictures (~14 MB, ~28 with the night's), and nothing is baked. Held only while our effect can draw a sky (`ourSky`: the plugin's own effects
+// run, [render] effect_world on) - else the void would stay black; without them no picture of ours is made either (vr/sky/dome_atlas.h).
+// The card not known yet, or its memory told as 0: the dome as chosen. Nothing written to the ini.
+constexpr uint64_t kSmallCardBytes = 9ull << 30;   // an 8 GB card reports 7.9 - 8.0 GiB, a 10 GB one 9.7 and more
+inline bool SmallCard(bool cardKnown, uint64_t cardBytes) { return cardKnown && cardBytes && cardBytes < kSmallCardBytes; }
+inline bool DomeHeldBack(bool key, bool ourSky, bool cardKnown, uint64_t cardBytes) { return key && ourSky && SmallCard(cardKnown, cardBytes); }
 
 }  // namespace skypaths

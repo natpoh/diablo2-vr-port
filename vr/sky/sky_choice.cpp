@@ -5,6 +5,7 @@
 #include "../vrcam_internal.h"
 #include "../config/settings.h"
 #include "../view/view_state.h"
+#include "../gpu_fault.h"   // gpufault::Adapter: the graphics card's own memory
 #include "../sky_paths.h"
 #include "../../shared/draw_distance.h"
 
@@ -60,6 +61,21 @@ std::atomic<bool> g_frontFog{false};
 std::atomic<int> g_frontFogAct{0};
 std::atomic<float> g_frontFogStart{55.0f}, g_frontFogEnd{140.0f};
 bool OurSkyWanted() { return g_skyPalette.load() >= 0 && (g_campfireSky.load() || (!skypaths::GameHolds(g_set.gameSky.load(), engitem::SkyCannot()) && !GameSkyOverhead())); }   // ([campfire] sky: the scene has no dome of the game's)
+// [sky] old_sky_small_cards (sky_paths.h DomeHeldBack). Any thread: the settings' and the present's.
+bool GameSkyHere(bool chosen) {
+    if (!chosen) return false;
+    adapterclass::Facts card;
+    const bool known = gpufault::Adapter(&card, nullptr, 0);
+    if (!skypaths::DomeHeldBack(g_set.oldSkySmallCards.load(), noreshade::DrawsOurSky(), known, card.dedicatedBytes)) return true;
+    static std::atomic<bool> told{false};
+    if (!told.exchange(true))
+        LogF("vrcam: the sky - a card with %.1f GB of its own memory: our effect's sky, not the game's dome ([sky] old_sky_small_cards=1; "
+             "game_sky=1 in the ini stays) - no picture of the dome made or baked", (double)card.dedicatedBytes / (1024.0 * 1024.0 * 1024.0));
+    return false;
+}
+void HoldDomeOnSmallCard() {
+    if (g_set.gameSky.load() && !GameSkyHere(true)) g_set.gameSky.store(false);
+}
 // [render] distance_blur (D2R_DepthFog.fx DistBlur*): where our fog could be - first person, in the world, not from above (the ground is
 // all one distance there), not while the effects are paused - and whoever draws the fog: the blur rides on the picture as it is
 bool DistanceBlurWanted() {

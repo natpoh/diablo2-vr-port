@@ -1038,7 +1038,34 @@ bool FlatLobShown(pointcast::Arc* arc, float ring[3], float rgb[3]) {
     return true;
 }
 
+// [input] flat_spell_at_crosshair (vr/flat_shot.h): the skill a click of that hand casts - the hero's own left or right skill, by the game's getters (its map
+// click asks the same two); -1 not known. Read only, on the game's thread.
+constexpr uint64_t RVA_UNIT_LEFT_SKILL = 0x34A540, RVA_UNIT_RIGHT_SKILL = 0x34B400;
+uintptr_t HandSkillNode(uint64_t getter, void* unit) noexcept {
+    const uintptr_t fn = d2rsig::Addr(getter);
+    if (!fn || !unit) return 0;
+    __try { return reinterpret_cast<uintptr_t (*)(void*)>(fn)(unit); } __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
+}
+int HandSkill(void* unit, flatshot::Hand hand) {
+    if (hand == flatshot::Hand::None) return -1;
+    const uintptr_t node = HandSkillNode(hand == flatshot::Hand::Left ? RVA_UNIT_LEFT_SKILL : RVA_UNIT_RIGHT_SKILL, unit);
+    uintptr_t row = 0;
+    int16_t id = -1;   // (a node's row at +0, the row's id at +0: SkillNodeLayout)
+    return node >= 0x10000 && SafeRead(&row, (const void*)node, sizeof row) && row >= 0x10000 && SafeRead(&id, (const void*)row, sizeof id) ? id : -1;
+}
+bool FlatSpellsOn() {
+    return g_set.flatSpellAtCrosshair.load() && FlatRules() && g_enabled.load() && KeyMoveMode() && ShooterActive() && !gamestate::MenuOpen() && !g_portalForce.load();
+}
+// That hand's skill when it is a spell for the crosshair, else -1.
+int FlatSpell(void* unit, flatshot::Hand hand) {
+    const int skill = HandSkill(unit, hand);
+    return flatshot::SpellClick(true, RangedInHand(), gamestate::SkillAimed(skill)) ? skill : -1;
+}
+// The mouse's point just answered was the sky's, for a spell (HookMouseGround): the click that follows on the same thread asks whether it is that spell's.
+thread_local bool t_spellSky = false;
+
 bool HookMouseGround(void* mgr, float* x, float* y, uint64_t pixel) {
+    t_spellSky = false;
     const bool gameOk = OrigMouseGround(mgr, x, y, pixel);
     if (g_set.flatWalkEnter.load() && FlatRules()) WalkEnterGameTick();   // [input] flat_walk_enter: the game's reach / line test for the target offered (its thread)
     if (g_portalForce.load(std::memory_order_acquire) && x && y && FlatRules() && g_enabled.load()) {
@@ -1066,7 +1093,8 @@ bool HookMouseGround(void* mgr, float* x, float* y, uint64_t pixel) {
     const bool arrow = arrowflightwire::On() && ShooterActive();   // [bow] arrow_flight_flat: what the crosshair met, for the shot click
     // [input] flat_shot_at_crosshair: the same, for the heading of the shot click's point (and the sky's point below)
     const bool shotAim = g_set.flatShotAtCrosshair.load() && KeyMoveMode() && ShooterActive() && !gamestate::MenuOpen() && RangedInHand();
-    const bool keep = arrow || shotAim;
+    const bool spells = FlatSpellsOn();   // [input] flat_spell_at_crosshair: the same for a spell that flies
+    const bool keep = arrow || shotAim || spells;
     const bool items = FlatItemsWanted();   // [input] flat_pickup_key_on / flat_item_hitbox: the items the crosshair and the key would take
     const bool lob = FlatLobWanted();       // [input] flat_potion_arc: a throwing potion's arc and circle from the crosshair's ray
     if (!x || !y || !mgr || !(apply || bodyPick || keep || items || lob || g_set.flatPickLog.load()) || !FlatRules() || !g_enabled.load()) return gameOk;
@@ -1142,7 +1170,12 @@ bool HookMouseGround(void* mgr, float* x, float* y, uint64_t pixel) {
     g_mouseGroundSeen = s;
     ReleaseSRWLockExclusive(&g_mouseGroundLock);
     const bool ok = apply ? p.ok : gameOk;
-    if (!ok && shotAim && cross.ok && !floorOk && d[0] * d[0] + d[2] * d[2] > 1e-6f) {   // the sky: along the ray's heading, so the bow shoots
+    // [input] flat_spell_at_crosshair: with no point the game makes no click - the sky's point too when either hand holds such a spell (HookMapClick drops the
+    // other hand's click, as the game did)
+    bool spellSky = false;
+    if (!ok && !shotAim && spells && cross.ok && !floorOk)
+        if (void* hero = PortalHeroUnit()) spellSky = FlatSpell(hero, flatshot::Hand::Left) >= 0 || FlatSpell(hero, flatshot::Hand::Right) >= 0;
+    if (!ok && (shotAim || spellSky) && cross.ok && !floorOk && d[0] * d[0] + d[2] * d[2] > 1e-6f) {   // the sky: along the ray's heading, so the bow shoots
         float feet[3], hx, hz, sx, sz;
         AcquireSRWLockShared(&g_lookLock);
         memcpy(feet, g_lookAt, sizeof feet);
@@ -1150,8 +1183,13 @@ bool HookMouseGround(void* mgr, float* x, float* y, uint64_t pixel) {
         if (flatarrow::HeroCell(feet, &hx, &hz) && aimpoint::Point(hx, hz, d[0], d[2], kSkyCells, &sx, &sz)) {
             *x = sx;
             *y = sz;
-            static bool told = false;
-            if (!told) { told = true; Log("vrcam: flat: the crosshair is in the sky - with a ranged weapon the shot goes along its heading ([input] flat_shot_at_crosshair)"); }
+            t_spellSky = spellSky;
+            static bool told[2] = {};
+            if (!told[spellSky]) {
+                told[spellSky] = true;
+                Log(spellSky ? "vrcam: flat: the crosshair is in the sky - a spell that flies goes along its heading ([input] flat_spell_at_crosshair)"
+                             : "vrcam: flat: the crosshair is in the sky - with a ranged weapon the shot goes along its heading ([input] flat_shot_at_crosshair)");
+            }
             return true;
         }
     }
@@ -1464,6 +1502,19 @@ uint64_t HookMapClick(void* unit, int type, int x, int y, uint64_t flags) {
     const bool itemAim = g_itemAimId.load(std::memory_order_acquire) != 0;
     if (!itemAim && moveattack::HoldClick(unit, type, x, y, flags)) return 1;
     const bool mouseType = type == 0 || type == 1 || type == 3 || type == 4;
+    // [input] flat_spell_at_crosshair (vr/flat_shot.h): the click casts a spell that flies - a mouse button's, or a skill key's with the game's Quick Cast
+    const flatshot::Hand hand = flatshot::ClickHand(type);
+    const int spell = !itemAim && unit && hand != flatshot::Hand::None && FlatSpellsOn() ? FlatSpell(unit, hand) : -1;
+    const bool spellType = spell >= 0 && !flatshot::Release(type);
+    const bool skyPoint = t_spellSky;
+    t_spellSky = false;
+    static bool keyHeld[2] = {};   // (the game's thread: whether each hand's last press was a skill key's)
+    if (hand != flatshot::Hand::None && !flatshot::Release(type)) keyHeld[hand == flatshot::Hand::Right] = flatshot::QuickKey(type);
+    switch (flatshot::DecideSky(skyPoint, spell >= 0, type, keyHeld[hand == flatshot::Hand::Right])) {
+        case flatshot::SkyClick::Go: break;
+        case flatshot::SkyClick::Drop: return 0;   // the other hand's click into the sky: none, as the game has it
+        case flatshot::SkyClick::NoPoint: x = y = 0; break;
+    }
     // nothing under the pointer? the game's own lookup (HoverUnit), asked once for whoever needs it
     int bareKnown = -1;
     auto bare = [&]() {
@@ -1485,21 +1536,26 @@ uint64_t HookMapClick(void* unit, int type, int x, int y, uint64_t flags) {
     // [input] flat_shot_at_crosshair: a hostile monster hovered with a ranged weapon in hand - the click as on bare ground, Stand Still, the hover hidden from it
     bool noHover = false;
     // (not on the click of an item of ours: [input] flat_pickup_key_on / flat_item_hitbox answer its lookup with the item - it stays a pick-up)
-    if (unit && mouseType && FlatRules() && (g_set.flatShotAtCrosshair.load() || lobOk) && g_enabled.load() &&
+    // ([input] flat_spell_at_crosshair: the same for a spell that flies)
+    if (unit && (mouseType || spellType) && FlatRules() && (g_set.flatShotAtCrosshair.load() || lobOk || spellType) && g_enabled.load() &&
         !(ClickLookupHooked() && FlatItemClickAnswer(0))) {
         flatshot::ClickIn in;
+        in.spell = spellType;
+        in.onlyPoint = hand == flatshot::Hand::Right || flatshot::QuickKey(type);
+        in.seeks = spellType && spell < 1024 && ((g_set.autoKeep[spell >> 6].load() >> (spell & 63)) & 1);
         in.flat = true;
         in.shooter = KeyMoveMode() && ShooterActive();
         in.portal = g_portalForce.load();
         in.menu = gamestate::MenuOpen();
         in.mouseType = true;
         in.ranged = RangedInHand();
-        if (in.shooter && in.ranged && !in.portal && !in.menu) {
+        if (in.shooter && (in.ranged || in.spell) && !in.portal && !in.menu) {
             const int idx = ((ClientIndexFn)d2rsig::Addr(RVA_CLIENT_INDEX))(unit);
             void* hover = idx >= 0 && idx < 8 ? ((HoverUnitFn)d2rsig::Addr(RVA_HOVER_UNIT))(idx) : nullptr;
             // [input] flat_potion_arc: the body the crosshair's ray meets (flat_body_target's answer to the click's lookup) counts as the hover - a hostile one
             // takes the circle's point too, an NPC, a hireling or an object keeps the game's click
-            if (!hover && lobOk && ClickLookupHooked()) hover = reinterpret_cast<void*>(FlatClickTarget(0));
+            // (a spell: the same - the click's lookup is answered nothing then, it is shot along the ray that met the body)
+            if (!hover && (lobOk || spellType) && ClickLookupHooked()) hover = reinterpret_cast<void*>(FlatClickTarget(0));
             HoverFacts(unit, hover, &in);
             bareKnown = hover ? 0 : 1;
         }
@@ -1512,8 +1568,9 @@ uint64_t HookMapClick(void* unit, int type, int x, int y, uint64_t flags) {
                 static ULONGLONG told = 0;
                 if (const ULONGLONG now = GetTickCount64(); now - told >= 2000) {
                     told = now;
-                    LogF("vrcam: flat click type %d on a hostile monster - a shot at the crosshair, not at the unit ([input] %s)", type,
-                         lobOk ? "flat_potion_arc: the circle's point" : "flat_shot_at_crosshair");
+                    LogF("vrcam: flat click type %d on %s - a shot at the crosshair, not at the unit ([input] %s)", type,
+                         in.type == flatshot::kTypeMonster ? "a hostile monster" : in.type == flatshot::kTypeItem ? "an item" : "an object",
+                         lobOk ? "flat_potion_arc: the circle's point" : spellType ? "flat_spell_at_crosshair" : "flat_shot_at_crosshair");
                 }
             } else {
                 static bool told = false;
@@ -1541,9 +1598,14 @@ uint64_t HookMapClick(void* unit, int type, int x, int y, uint64_t flags) {
             }
         }
     }
+    // [input] flat_spell_at_crosshair: a spell on nothing (or with its hover hidden) - along the crosshair. A skill key's cast stays in place as a mouse button's
+    // does (Stand Still: its left hand's click on bare ground is a walk without it); the left button without Stand Still (flat_click_shoot off) stays the walk it is
+    bool spellShot = spellType && (noHover || bare());
+    if (spellShot && flatshot::QuickKey(type)) flags |= 1;
+    if (spellShot && hand == flatshot::Hand::Left && !(flags & 0xFF)) spellShot = false;
     if (g_set.flatPickLog.load() && unit && (type == 0 || type == 3) && KeyMoveMode() && ShooterActive()) FlatPickClick(unit, type, x, y, flags);
     // a ranged weapon's shot click in flat mouse look (nothing hovered, or a hostile monster's hover hidden from it): its line from what the crosshair met
-    const bool rangedShot = unit && mouseType && FlatRules() && g_enabled.load() && KeyMoveMode() && ShooterActive() && !g_portalForce.load() &&
+    const bool rangedShot = !spellShot && unit && mouseType && FlatRules() && g_enabled.load() && KeyMoveMode() && ShooterActive() && !g_portalForce.load() &&
                             !gamestate::MenuOpen() && RangedInHand() && (noHover || bare());
     flatarrow::Line line;
     flatarrow::LineIn lineIn;
@@ -1583,6 +1645,25 @@ uint64_t HookMapClick(void* unit, int type, int x, int y, uint64_t flags) {
                 told = now;
                 LogF("vrcam: flat shot: the point %d, %d -> %d, %d (%.0f cells out along the crosshair, heading %.1f deg, %s)", x, y, nx, ny, flatarrow::kFarCells,
                      line.theta * 57.2957795f, line.monster ? "it met a body" : line.stick ? "it met the floor" : line.target ? "it met an object" : "it met nothing");
+            }
+            x = nx;
+            y = ny;
+        }
+    }
+    // [input] flat_spell_at_crosshair: the spell's point along the same heading, as far out as its kind wants it (vr/flat_shot.h SpellCells)
+    if (spellShot && FlatShotLine(&line, &lineIn)) {
+        const bool keeps = gamestate::SkillKeepsCells(spell);
+        const float cells = flatshot::SpellCells(keeps, line.target, line.gridDist / flatarrow::kPerCell, flatarrow::kFarCells);
+        float hx, hz, fx, fz;
+        if (flatarrow::HeroCell(lineIn.feet, &hx, &hz) && aimpoint::Point(hx, hz, cosf(line.theta), sinf(line.theta), cells, &fx, &fz)) {
+            const int nx = (int)lroundf(fx), ny = (int)lroundf(fz);
+            static ULONGLONG told = 0;
+            if (const ULONGLONG now = GetTickCount64(); now - told >= 2000) {
+                told = now;
+                const float was = atan2f((float)y - hz, (float)x - hx) - line.theta;
+                LogF("vrcam: flat spell: skill %d, click type %d: the point %d, %d -> %d, %d (%.0f cells out along the crosshair, heading %.1f deg, the game's %+.1f off; %s)",
+                     spell, type, x, y, nx, ny, cells, line.theta * 57.2957795f, atan2f(sinf(was), cosf(was)) * 57.2957795f,
+                     line.monster ? "it met a body" : line.stick ? "it met the floor" : line.target ? "it met an object" : "it met nothing");
             }
             x = nx;
             y = ny;
