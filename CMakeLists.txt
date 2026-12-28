@@ -1342,6 +1342,15 @@ add_executable(party_cmd_test tools/party_cmd_test.cpp)
 target_include_directories(party_cmd_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/vr ${CMAKE_CURRENT_SOURCE_DIR}/shared ${BODYWALK_SDK_INCLUDE})
 target_compile_definitions(party_cmd_test PRIVATE D2RVR_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_options(party_cmd_test PRIVATE /utf-8 /W4 /EHsc /permissive- /D_CRT_SECURE_NO_WARNINGS)
+# The vendor's "repair all?" window: its Yes with another deal pending closes it (the game crashed: reports 277, 547); vr/vendor_repair.h is the decision
+target_sources(d2rl-vrcam PRIVATE vr/vendor_repair_wire.cpp)
+# ... tested with the game's image snapshot when there is one. Run: vendor_repair_test.exe [<snapshot>]
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/vendor_repair_test.cpp")
+    add_executable(vendor_repair_test tools/vendor_repair_test.cpp)
+    target_include_directories(vendor_repair_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/vr)
+    target_compile_definitions(vendor_repair_test PRIVATE D2RVR_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_options(vendor_repair_test PRIVATE /utf-8 /W4 /EHsc /permissive- /D_CRT_SECURE_NO_WARNINGS)
+endif()
 # The T-pose measurement of the eye height and arm span (vr/body_calibration.h is its pure detector, tested below)
 target_sources(d2rl-vrcam PRIVATE vr/calibration.cpp vr/calibration_panel.cpp vr/calibration_input.cpp)
 # [onboarding] the first-start guide in the headset: when it asks the settings window for its Guide tab (the flow vr/first_start.h, tested: first_start_test; the page

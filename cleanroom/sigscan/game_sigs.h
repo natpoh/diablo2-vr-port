@@ -501,6 +501,12 @@ inline constexpr Sig kSigs[] = {
     {"PartyInvite", 0x136CB0, Kind::Code, "48 85 C9 0F 84 ?? ?? ?? ?? 48 89 5C 24 10 48 89 7C 24 18 55", 0x136CB0, 0, 0, 0, 0, "48 85 C9 0F 84 ?? ?? ?? ?? 48 89 5C 24 10", nullptr, "Party in the headset", "Party in the headset"},
     // the Party panel's LeaveParty (), called
     {"PartyLeave", 0x1367E0, Kind::Code, "48 83 EC 28 E8 ?? ?? ?? ?? B9 07 00 00 00 8B 50 48 48 83 C4 28", 0x1367E0, 0, 0, 0, 0, "48 83 EC 28 E8 ?? ?? ?? ?? B9 07 00 00 00", nullptr, "Party in the headset", "Party in the headset"},
+    // the RepairAllConfirmation window's Yes (how), hooked
+    {"RepairAllYes", 0x111070, Kind::Code, "40 53 48 83 EC 20 0F B6 D9 48 8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ??", 0x111070, 0, 0, 0, 0, "40 53 48 83 EC 20 0F B6 D9", nullptr, "no crash at the vendor's repair all", "Vendor's windows"},
+    // the RepairAllConfirmation window's No (how), called
+    {"RepairAllNo", 0x110740, Kind::Code, "48 89 5C 24 18 55 48 8D AC 24 E0 FD FF FF 48 81 EC 20 03 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 85 10 02 00 00 0F B6 D9 48 8B 0D ?? ?? ?? ??", 0x110740, 0, 0, 0, 0, "48 89 5C 24 18 55 48 8D AC 24 E0 FD FF FF 48 81 EC 20 03 00 00", nullptr, "no crash at the vendor's repair all", "Vendor's windows"},
+    // int32: the vendor panel's pending deal (1 buy, 2 sell, 3 repair), read only
+    {"PendingDealKind", 0x2A48768, Kind::Ref, "83 3D ?? ?? ?? ?? 05 48 C7 05 ?? ?? ?? ?? 00 00 00 00 75 0D", 0x110775, 0, 2, 7, 0, nullptr, nullptr, "no crash at the vendor's repair all", "Vendor's windows"},
     // the server's start of a mode by direction (game, unit, mode, dir, mag, x, y): command 0x42, hooked - a walk in an attack sets the path, the mode kept
     {"ModeByDir", 0x42CED0, Kind::Code, "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 40 48 63 42 0C 49 8B E9", 0x42CED0, 0, 0, 0, 0, "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18", nullptr, "the swing does not stop the hero", "The swing does not stop the hero"},
     // the server's point of a direction (unit, packed x y, dir, out vector, out point): true = a straight path, called

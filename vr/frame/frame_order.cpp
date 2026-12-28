@@ -12,6 +12,7 @@
 #include "pace_clock.h"     // a pass's "since the last one" clock: started again when the path changes or a cinematic came between (no 422 s "hitches")
 #include "../f2_map.h"      // [hud_third] map_x / map_y / map_size: F2's map toward the middle, down, its size
 #include "../npc_box.h"
+#include "../vendor_repair_wire.h"   // the vendor's "repair all?" window: no crash when the deal behind it changed
 #include "../npc_box_place.h"   // [hud] npc_dialog_box_depth: the slider's shift (DepthShiftUv)     // [hud] npc_dialog_box_middle: the NPC's talk box in the view's middle (its hook)
 namespace gamestate { bool InventoryOpen(); }   // [render] ui_band_16x9 2 (vr/gamestate.cpp: the inventory among the open panels)
 
@@ -949,6 +950,7 @@ static DWORD UpdateThreadBody() {
                 vrres::SetBandForHelpers(frontWide && campfire::FrontBandAll());
             }
             InstallLabelWidthGuard();   // the hover label's SetMaxSize: no negative width (a hung game), whatever made it
+            vendorrepair::Install();    // the vendor's "repair all?" window: its Yes with another deal pending closes it (the game crashed)
             ApplyRender();
             ApplyPools();
             HookGameWindow();

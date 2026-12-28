@@ -1240,6 +1240,13 @@ std::vector<Item> g_items = {
            L"unticked or rebuilt (a player's crash: Reimagined's misc.txt beside the game's own tables stopped the game at its start) is "
            L"moved to mods\\D2R-VR\\data_mods_left at the next START - never deleted. Only exact copies of a table in another mod's folder "
            L"are moved: tables you build with D2RMM straight into D2R-VR stay. Unticked: left as they are, as before."),
+    // [mods] merge_guard (shared/data_mods_guard.h, crash reports 548 / 551 / 552): a mod whose data stopped the game is not merged in again
+    Toggle(L"mods", L"merge_guard", L"Leave out other mods whose data stopped the game", 1,
+           L"A mod with a broken data table or text file closes the game a few seconds after its start, every time. On: when the last start "
+           L"ended so, this program reads the reason in D2RLoader's log, leaves that mod out at the next START and says which mod and why on "
+           L"the Other mods row. Build the mod again in D2RMM (or update it) and it is tried again by itself. Data tables in D2R VR's mod that "
+           L"belong to no mod any more are moved to mods\\D2R-VR\\data_mods_left then. A start that ended for another reason blames no mod. "
+           L"Off: your mods are merged at every START, as before."),
     // [mods] restore_mod_data: D2R VR's files in mods\D2R-VR\D2R-VR.mpq gone at the game's start (D2RMM with its output named D2R-VR deletes
     // that folder whole at every build - barti4033, 2026-11-17): the plugin runs this program's makers again (shared/mod_data_check.h)
     Toggle(L"mods", L"restore_mod_data", L"Make D2R VR's game files again when they are gone", 1,
@@ -14567,7 +14574,9 @@ datamods::Result SyncDataMods() {
         return r;
     }
     // [mods] merge_left_tables: another mod's data tables an earlier merge left behind moved out (crash report 461, 2026-12-08)
-    r = datamods::Sync(game, modRoot, on, skip, datamods::OurChange, GetPrivateProfileIntW(L"mods", L"merge_left_tables", 1, g_ini) != 0);
+    // [mods] merge_guard: a mod whose data stopped the game at its last start (D2RLoader's log says so) is left out until it is built again
+    const std::wstring loaderLog = GetPrivateProfileIntW(L"mods", L"merge_guard", 1, g_ini) != 0 ? game + L"d2rloader\\logs\\d2rloader.log" : std::wstring();
+    r = datamods::Sync(game, modRoot, on, skip, datamods::OurChange, GetPrivateProfileIntW(L"mods", L"merge_left_tables", 1, g_ini) != 0, loaderLog);
     if (r.state != datamods::kNotHere && (!r.mods.empty() || r.wrote || r.failed)) {   // (no other mods, nothing changed: no file)
         SYSTEMTIME t;
         GetLocalTime(&t);
@@ -14586,6 +14595,7 @@ datamods::Result SyncDataMods() {
 }
 
 int DataModsState(const datamods::Result& r) {
+    if (!r.blocked.empty()) return kWarn;   // [mods] merge_guard: a mod left out, said on the row
     return r.state == datamods::kMerged || r.state == datamods::kUpToDate ? kOk : r.state == datamods::kFailed ? kBad : kUnknown;
 }
 

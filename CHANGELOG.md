@@ -1,5 +1,22 @@
 # What's new in D2R VR
 
+## 0.233.7
+
+No crash at the vendor's "repair all", and a mod with broken data no longer stops the game at every start.
+
+- **Fixed: the game crashed on "Yes" in the vendor's "repair all?" window** (crash reports). With that window open, a buy asked behind
+  it (the A button on an item of the vendor's grid) took the place of the waiting repair, and "Yes" then ran it with no item:
+  the game's own crash. Now "Yes" does the repair only when the repair is still what waits; otherwise it closes the window as "No" does.
+  Nothing is bought, and the repair can be asked again. Thanks to the players who sent the reports.
+- **Another mod whose data stopped the game is left out at the next START** (`[mods] merge_guard`, on; UI: Home, Other mods, "Leave out
+  other mods whose data stopped the game"). With "Load my other mods with D2R VR (D2RMM)" ticked, a table that D2RMM built with a row
+  twice closed the game a few seconds after every start (crash reports), and installing D2R VR or D2RLoader again did not help: the
+  same files were merged in again. Settings now reads the reason in D2RLoader's log, leaves that mod out and says which one and why on
+  the Other mods row. Build the mod again in D2RMM and it is tried again by itself. The first start with a broken mod still ends: the
+  tables are not checked beforehand. A start that ended for another reason blames no mod.
+- **Data of mods you removed does not stop the game any more**: when a start ended on broken data, data tables and text files in D2R VR's
+  mod that belong to no mod any more are moved out to `mods\D2R-VR\data_mods_left`. Nothing is deleted.
+
 ## 0.233.6
 
 The mouse and the keys back with other plugins, spells into the crosshair, and a lighter sky for small graphics cards.

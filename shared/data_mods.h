@@ -46,6 +46,7 @@
 #include <vector>
 
 #include "arcane_sky.h"
+#include "data_mods_guard.h"   // [mods] merge_guard: data that stopped the game at its last start is left out
 #include "kurast_boat.h"
 #include "../tools/settings/lang.h"   // lang::TX: Settings' status line in the player's language (English in the tests)
 
@@ -69,10 +70,13 @@ struct Mod {
     int files = 0;          // files of it in D2R VR's mod now
     std::wstring tablesFrom;   // its data tables (data/global/excel) left out because this mod's are used (TablesOf); "" = none left out
     int tablesLeft = 0;        // how many of its table files were left out
+    bool blocked = false;      // left out whole: its data stopped the game at its last start ([mods] merge_guard, data_mods_guard.h)
 };
 
 // A path of the game's data tables (the .txt / .bin of data/global/excel, every folder under it): key as from detail::Key.
 inline bool IsTable(const std::string& key) { return key.compare(0, 18, "data/global/excel/") == 0; }
+// What the game reads whole at its start and stops on when it is wrong: the tables and the string tables (D2R VR ships neither)
+inline bool IsStartData(const std::string& key) { return IsTable(key) || key.compare(0, 23, "data/local/lng/strings/") == 0; }
 
 enum State { kOff, kNone, kMerged, kUpToDate, kFailed, kNotHere };
 
@@ -83,6 +87,7 @@ struct Result {
     std::wstring text;                // one line for the Status row
     int placed = 0, removed = 0, kept = 0, failed = 0;
     int leftTables = 0;               // tables an earlier merge left behind, moved to data_mods_left (leftTables)
+    std::wstring blocked, blockedWhy; // [mods] merge_guard: the mods left out because their data stopped the game, and D2RLoader's words
     bool wrote = false;               // anything in D2R VR's mod changed
 };
 
@@ -331,6 +336,29 @@ inline bool SaveRecord(const std::wstring& path, const std::map<std::string, Pla
 
 }  // namespace detail
 
+namespace detail {
+// A mod's data the game stops on (IsStartData), as one number: its files' names and contents. "" = it has none.
+inline std::string StartDataSig(const std::wstring& mpq, std::map<std::string, std::pair<uint64_t, uint64_t>>* stats = nullptr) {
+    std::vector<std::wstring> f;
+    Files(mpq, L"data\\", &f);
+    std::map<std::string, std::wstring> sorted;
+    for (const std::wstring& rel : f)
+        if (!ToolPath(rel) && IsStartData(Key(rel))) sorted[Key(rel)] = rel;
+    if (sorted.empty()) return "";
+    uint64_t h = 14695981039346656037ull;
+    for (const auto& [k, rel] : sorted) {
+        std::string text;
+        Read(mpq + rel, &text);
+        h = Fnv(Fnv(h, k), text);
+        uint64_t s = 0, t = 0;
+        if (stats && Stat(mpq + rel, &s, &t)) (*stats)[k] = {s, t};
+    }
+    char hex[20];
+    snprintf(hex, sizeof hex, "%016llx", (unsigned long long)h);
+    return hex;
+}
+}  // namespace detail
+
 // The mods in <game>\mods that D2R VR could load with it, and why the others are not (no files touched).
 // Order: D2RMM first, then by name; `used` ones only when `on`.
 inline std::vector<Mod> Find(const std::wstring& game, const std::wstring& skipList) {
@@ -379,8 +407,9 @@ inline std::vector<Mod> Find(const std::wstring& game, const std::wstring& skipL
 // Brings D2R VR's mod in line with the other mods as they are now (on), or takes every file of theirs out again (off).
 // game: the game's folder; modRoot: <game>\mods\D2R-VR\ ("" = not installed as the mod: nothing done). The game must not be running.
 // leftTables ([mods] merge_left_tables): another mod's data tables left in D2R VR's mod by an earlier merge are moved out (see the head).
+// loaderLog ([mods] merge_guard): D2RLoader's log of the last start; a mod whose data stopped the game there is left out ("" = not asked).
 inline Result Sync(const std::wstring& game, const std::wstring& modRoot, bool on, const std::wstring& skipList, const Merger& merge,
-                   bool leftTables = true) {
+                   bool leftTables = true, const std::wstring& loaderLog = std::wstring()) {
     using namespace detail;
     Result r;
     const std::wstring mpq = modRoot.empty() ? std::wstring() : Slash(modRoot) + kOurMod + L".mpq\\";
@@ -409,6 +438,82 @@ inline Result Sync(const std::wstring& game, const std::wstring& modRoot, bool o
             continue;
         }
         ++it;
+    }
+    // [mods] merge_guard (data_mods_guard.h): the last start stopped on a mod's data - what is in no record goes to data_mods_left; with
+    // none of that, the mod that was merged is left out until its data is another
+    if (!loaderLog.empty()) {
+        const std::wstring blockedPath = Slash(modRoot) + kBlocked;
+        std::string text;
+        Read(blockedPath, &text);
+        Blocks blocks = ParseBlocks(text);
+        const std::string before = text;
+        auto mpqOf = [&](const Mod& m) { return Slash(game) + L"mods\\" + m.name + L"\\" + m.name + L".mpq\\"; };
+        auto nameOf = [](const Mod& m) { return Utf8(Lower(m.name)); };
+        for (auto it = blocks.mods.begin(); it != blocks.mods.end();) {   // a mod that is gone: nothing of it is kept
+            const bool here = std::any_of(r.mods.begin(), r.mods.end(), [&](const Mod& m) { return nameOf(m) == it->first; });
+            it = here ? std::next(it) : blocks.mods.erase(it);
+        }
+        uint64_t logSize = 0, logTime = 0, recSize = 0, recTime = 0;
+        if (Stat(loaderLog, &logSize, &logTime) && logTime != blocks.judged) {
+            Read(loaderLog, &text);
+            const StartStop stop = ReadStart(text, Utf8(kOurMod));
+            if (stop.stopped) {
+                r.log.push_back(L"the last start stopped while loading " + Wide(stop.step) + L": " + Wide(stop.reason));
+                int moved = 0;
+                std::vector<std::wstring> f;
+                Files(mpq, L"data\\", &f);
+                for (const std::wstring& rel : f) {
+                    if (!IsStartData(Key(rel)) || record.count(Key(rel))) continue;
+                    const std::wstring dst = Slash(modRoot) + kLeft + rel;
+                    if (MakeDirs(Parent(dst)) && MoveFileExW((mpq + rel).c_str(), dst.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+                        r.log.push_back(rel + L": in D2R VR's mod, but neither D2R VR's nor a merged mod's (a mod that is gone, or built into "
+                                        L"D2R-VR) - moved to mods\\D2R-VR\\data_mods_left");
+                        ++moved;
+                        r.wrote = true;
+                        PruneUp(Parent(mpq + rel), mpq + L"data");
+                    } else {
+                        r.log.push_back(rel + L": could not be moved out (error " + std::to_wstring(GetLastError()) + L")");
+                        ++r.failed;
+                    }
+                }
+                r.leftTables += moved;
+                // (the record is written at every run: one newer than the log is not what that start had)
+                if (!moved && Stat(recordPath, &recSize, &recTime) && recTime <= logTime) {
+                    for (const Mod& m : r.mods) {
+                        if (!m.used) continue;
+                        std::map<std::string, std::pair<uint64_t, uint64_t>> now;
+                        const std::string sig = StartDataSig(mpqOf(m), &now);
+                        int had = 0;
+                        bool same = !sig.empty();
+                        for (const auto& [k, p] : record) {
+                            if (!IsStartData(k) || _wcsicmp(p.mod.c_str(), m.name.c_str()) != 0) continue;
+                            ++had;
+                            const auto n = now.find(k);
+                            same = same && n != now.end() && n->second.first == p.srcSize && n->second.second == p.srcTime;
+                        }
+                        if (had && same) blocks.mods[nameOf(m)] = Block{sig, stop.reason};   // (built again since: not what stopped it)
+                    }
+                }
+            }
+            blocks.judged = logTime;
+        }
+        for (Mod& m : r.mods) {
+            const auto b = blocks.mods.find(nameOf(m));
+            if (b == blocks.mods.end() || !m.used || !on) continue;
+            if (StartDataSig(mpqOf(m)) != b->second.sig) {
+                r.log.push_back(m.name + L": left out at the last start(s), its data is another now - tried again");
+                blocks.mods.erase(b);
+                continue;
+            }
+            m.used = false;
+            m.blocked = true;
+            m.why = L"left out ([mods] merge_guard): its data stopped the game at a start (" + Wide(b->second.reason) +
+                    L") - build the mod again (or update it) and the next START tries it again";
+            r.blocked += (r.blocked.empty() ? L"" : L", ") + m.name;
+            if (r.blockedWhy.empty()) r.blockedWhy = Wide(b->second.reason);
+        }
+        const std::string after = BlocksText(blocks);
+        if (after != before && (blocks.judged || !blocks.mods.empty()) && !Write(blockedPath, after)) r.log.push_back(L"mods\\D2R-VR\\data_mods_blocked.txt could not be written");
     }
     // Tables left behind by an earlier merge: byte for byte another mod's, in no record - moved to data_mods_left (see the head)
     if (leftTables) {
@@ -656,6 +761,9 @@ inline Result Sync(const std::wstring& game, const std::wstring& modRoot, bool o
                                        {{L"used", tablesUsed}, {L"left", tablesLeftOf}});
         if (otherSaves) r.text += L"; " + lang::TX(L"data_mods.saves", L"characters stay in D2R VR's save folder");
     }
+    if (!r.blocked.empty())
+        r.text += L"; " + lang::TX(L"data_mods.blocked", L"{mods} LEFT OUT: its data stopped the game at its last start ({why}). Build your mods again "
+                                   L"(or update them): the next START tries them again", {{L"mods", r.blocked}, {L"why", r.blockedWhy}});
     if (r.leftTables)
         r.text += L"; " + lang::TX(L"data_mods.left_tables", L"{n} data table file(s) an earlier merge left behind moved out of D2R VR's mod (data_mods_left)",
                                    {{L"n", std::to_wstring(r.leftTables)}});
